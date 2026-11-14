@@ -1418,10 +1418,13 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 	 * Absolute path to the Stripe-specific onboarding connect partial.
 	 *
 	 * @since 1.0.0
+	 * @since 1.3.1 Renamed from connect/stripe.php: WordPress.org's automated review
+	 *              flagged that template as a bundled library, most likely because of
+	 *              its name (tests/test-library-lookalike-filenames.php).
 	 * @return string
 	 */
 	public static function get_onboarding_partial(): string {
-		return SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/onboarding/connect/stripe.php';
+		return SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/onboarding/connect/stripe-key.php';
 	}
 
 	/**
@@ -1614,12 +1617,43 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 	}
 
 	/**
+	 * The namespace the release build prefixes the bundled SDK into (scoper.inc.php).
+	 *
+	 * @since 1.3.1
+	 */
+	const SCOPED_SDK_NAMESPACE = 'SadAnalytics\\Vendor\\Stripe\\';
+
+	/**
+	 * The SDK's own namespace, which the bundled copy keeps in development.
+	 *
+	 * @since 1.3.1
+	 */
+	const UNSCOPED_SDK_NAMESPACE = 'Stripe\\';
+
+	/**
+	 * This plugin's Composer PSR-4 map, relative to the plugin directory.
+	 *
+	 * @since 1.3.1
+	 */
+	const COMPOSER_PSR4_MAP = 'vendor/composer/autoload_psr4.php';
+
+	/**
+	 * Whether the bundled SDK is the unscoped development copy; null until
+	 * bundled_sdk_is_unscoped() first reads the Composer map.
+	 *
+	 * @since 1.3.1
+	 * @var bool|null
+	 */
+	private static $bundled_sdk_unscoped = null;
+
+	/**
 	 * Development-only autoloader aliasing the prefixed Stripe SDK namespace to
 	 * the real one.
 	 *
 	 * In a built release the bundled SDK is namespace-isolated to
 	 * \SadAnalytics\Vendor\Stripe\ (see scoper.inc.php / bin/build-release.sh) and
-	 * Composer autoloads those classes directly, so this never fires. When
+	 * Composer's classmap autoloads every one of those classes first, so this is
+	 * reached only for a prefixed name the SDK does not have. When
 	 * running unscoped — development, or the test suite — the bundled SDK is
 	 * still under \Stripe\, so map the prefixed name onto it via a class alias.
 	 * Registered after Composer's autoloader so the built (prefixed) classes
@@ -1633,18 +1667,57 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 	 *               says "All Stripe SDK usage is contained within this class",
 	 *               and a global function in the shared helpers file that
 	 *               existed solely to resolve Stripe SDK names contradicted it.
+	 * @since 1.3.1  Does nothing unless the bundled SDK is the unscoped copy
+	 *               (bundled_sdk_is_unscoped()). In a built release it used to
+	 *               resolve \Stripe\ names through every registered autoloader, so a
+	 *               scoped class Composer could not find would have been taken from
+	 *               another plugin's copy of the SDK.
 	 * @param string $class Fully-qualified class name being autoloaded.
 	 * @return void
 	 */
 	public static function sdk_dev_alias( $class ): void {
-		$prefix = 'SadAnalytics\\Vendor\\Stripe\\';
-		if ( 0 !== strpos( $class, $prefix ) ) {
+		if ( 0 !== strpos( $class, self::SCOPED_SDK_NAMESPACE ) || ! self::bundled_sdk_is_unscoped() ) {
 			return;
 		}
-		$original = 'Stripe\\' . substr( $class, strlen( $prefix ) );
+		$original = self::UNSCOPED_SDK_NAMESPACE . substr( $class, strlen( self::SCOPED_SDK_NAMESPACE ) );
 		if ( class_exists( $original ) || interface_exists( $original ) || trait_exists( $original ) ) {
 			class_alias( $original, $class );
 		}
+	}
+
+	/**
+	 * Whether the bundled Stripe SDK is the unscoped development copy, read once per
+	 * request from this plugin's own Composer map (psr4_map_serves_unscoped_sdk()).
+	 * Reached only when sdk_dev_alias() gets a \SadAnalytics\Vendor\Stripe\ name no
+	 * earlier autoloader resolved; a release's classmap resolves every SDK class, so a
+	 * release reads the map only for a name the SDK does not have (and finds false).
+	 *
+	 * @since 1.3.1
+	 * @return bool
+	 */
+	private static function bundled_sdk_is_unscoped(): bool {
+		if ( null === self::$bundled_sdk_unscoped ) {
+			self::$bundled_sdk_unscoped = self::psr4_map_serves_unscoped_sdk( SADANALYTICS_PLUGIN_DIR . self::COMPOSER_PSR4_MAP );
+		}
+		return self::$bundled_sdk_unscoped;
+	}
+
+	/**
+	 * Whether a Composer PSR-4 map serves the SDK's own \Stripe\ namespace: true in
+	 * development, where the bundled SDK is unscoped; false in a built release,
+	 * whose map serves only SCOPED_SDK_NAMESPACE (bin/build-release.sh), and false
+	 * when the map cannot be read.
+	 *
+	 * @since 1.3.1
+	 * @param string $map_file Absolute path to an autoload_psr4.php.
+	 * @return bool
+	 */
+	private static function psr4_map_serves_unscoped_sdk( string $map_file ): bool {
+		if ( ! is_readable( $map_file ) ) {
+			return false;
+		}
+		$map = include $map_file;
+		return is_array( $map ) && isset( $map[ self::UNSCOPED_SDK_NAMESPACE ] );
 	}
 }
 

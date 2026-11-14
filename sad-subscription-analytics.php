@@ -3,7 +3,7 @@
  * Plugin Name:       Sad Subscription Analytics
  * Plugin URI:        https://sadanalytics.com
  * Description:       MRR, churn, LTV and cohorts for your subscription business, right inside WordPress.
- * Version:           1.3.0
+ * Version:           1.3.1
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Sadik Bhimani
@@ -41,7 +41,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * 2026-11-11 for the release that puts SadAnalytics Pro on sale). With it on, the SDK
  * also adds an Add-Ons link to this plugin's row on the Plugins screen; neither shows
  * while the opt-in is still unanswered. Pricing and affiliation are set off too, so an
- * affiliate programme or a paid plan added in the Freemius dashboard cannot add one.
+ * affiliate programme or a paid plan added in the Freemius dashboard cannot add a menu
+ * entry (the SDK's affiliate-programme notice is turned off separately, in
+ * SadAnalytics_Freemius::init()).
  * Account stays reachable, unlisted, from the Settings Diagnostics tab
  * (SadAnalytics_Freemius::account_url()), and its tab bar links to Add-Ons. Contact is
  * off because free users are supported on the WordPress.org forum. The Add-Ons page
@@ -103,11 +105,6 @@ if ( ! defined( 'WP_TESTS_DOMAIN' ) && ! function_exists( 'sadanalytics_fs' ) ) 
 	// Signal to the SadAnalytics Pro add-on that the parent SDK is initiated.
 	do_action( 'sadanalytics_fs_loaded' );
 }
-
-/**
- * Plugin version.
- */
-define( 'SADANALYTICS_VERSION', '1.3.0' );
 
 /**
  * Database version for migrations.
@@ -249,6 +246,15 @@ define( 'SADANALYTICS_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 define( 'SADANALYTICS_MIN_PHP_VERSION', '7.4' );
 
 /**
+ * PHP extensions SadAnalytics cannot run without: curl and mbstring for the bundled
+ * Stripe SDK, and openssl for encrypting the stored API key. (WordPress itself
+ * requires json.) Checked right after the PHP version, below.
+ *
+ * @since 1.3.1
+ */
+define( 'SADANALYTICS_REQUIRED_PHP_EXTENSIONS', array( 'curl', 'mbstring', 'openssl' ) );
+
+/**
  * Minimum WordPress version: the bundled Action Scheduler 4.2 requires 6.9.
  */
 define( 'SADANALYTICS_MIN_WP_VERSION', '6.9' );
@@ -269,6 +275,62 @@ define( 'SADANALYTICS_REVIEW_URL', 'https://wordpress.org/support/plugin/sad-sub
 if ( version_compare( PHP_VERSION, SADANALYTICS_MIN_PHP_VERSION, '<' ) ) {
 	add_action( 'admin_notices', 'sadanalytics_php_version_notice' );
 	return;
+}
+
+/**
+ * Check the PHP extensions before proceeding: without one, the plugin would fail
+ * later, with a fatal error when a key is saved or Stripe is called.
+ */
+if ( array() !== sadanalytics_missing_php_extensions() ) {
+	add_action( 'admin_notices', 'sadanalytics_php_extensions_notice' );
+	return;
+}
+
+/**
+ * The required PHP extensions this server does not have.
+ *
+ * @since 1.3.1
+ * @param string[] $required The extensions to check (SADANALYTICS_REQUIRED_PHP_EXTENSIONS).
+ * @return string[] The missing ones, in the order given.
+ */
+function sadanalytics_missing_php_extensions( array $required = SADANALYTICS_REQUIRED_PHP_EXTENSIONS ): array {
+	$missing = array();
+	foreach ( $required as $extension ) {
+		if ( ! extension_loaded( $extension ) ) {
+			$missing[] = $extension;
+		}
+	}
+	return $missing;
+}
+
+/**
+ * Display the missing PHP extensions error notice.
+ *
+ * @since 1.3.1
+ * @param string[]|string $missing The missing extensions; anything else (WordPress
+ *                                 passes an empty string) means work them out.
+ * @return void
+ */
+function sadanalytics_php_extensions_notice( $missing = '' ) {
+	if ( ! is_array( $missing ) ) {
+		$missing = sadanalytics_missing_php_extensions();
+	}
+	if ( array() === $missing ) {
+		return;
+	}
+	?>
+	<div class="notice notice-error">
+		<p>
+			<?php
+			printf(
+				/* translators: %s: comma-separated list of PHP extension names */
+				esc_html__( 'Sad Subscription Analytics needs these PHP extensions, which this server does not have: %s. Ask your host to enable them.', 'sad-subscription-analytics' ),
+				esc_html( implode( ', ', $missing ) )
+			);
+			?>
+		</p>
+	</div>
+	<?php
 }
 
 /**
@@ -334,6 +396,16 @@ if ( file_exists( SADANALYTICS_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
 	add_action( 'admin_notices', 'sadanalytics_missing_composer_deps_notice' );
 	return;
 }
+
+/**
+ * Plugin version.
+ *
+ * Defined only once every guard above has passed (PHP version, PHP extensions,
+ * Composer, Action Scheduler): SadAnalytics Pro takes this constant as the sign that
+ * the core has loaded, so defining it before a guard returned would let Pro run
+ * against a core whose classes never loaded (a fatal error on every request).
+ */
+define( 'SADANALYTICS_VERSION', '1.3.1' );
 
 /**
  * Load the autoloader.

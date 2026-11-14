@@ -11,7 +11,9 @@
  * (Earlier 1.3.0 builds, including the one first sent to WordPress.org for
  * review, also hid the account page's Account/Add-Ons tab bar, because the
  * Add-Ons menu entry was off in them.) It also tells SadAnalytics' notice stripper which of
- * Freemius's notices are SadAnalytics' own (is_own_notice_callback()).
+ * Freemius's notices are SadAnalytics' own (is_own_notice_callback()), keeps this
+ * plugin's own Freemius notices to the screens where SadAnalytics shows its own
+ * (show_admin_notice()), and turns off the SDK's affiliate-programme notice.
  *
  * init() and account_url() return early when sadanalytics_fs() is not defined, which is
  * the case under the PHPUnit suite (the plugin file skips the SDK there), so
@@ -71,6 +73,15 @@ class SadAnalytics_Freemius {
 	const CHECKOUT_REFUND_BADGE_PARAM = 'show_refund_badge';
 
 	/**
+	 * A regex matching the screen id of a page slugged PAGE_SLUG or PAGE_SLUG-<page>
+	 * (is_sdk_page()). PAGE_SLUG holds no regex metacharacter.
+	 *
+	 * @since 1.3.1
+	 * @var string
+	 */
+	const SDK_PAGE_SCREEN_PATTERN = '/_page_' . SadAnalytics_Admin::PAGE_SLUG . '(?:-[a-z0-9-]+)?$/';
+
+	/**
 	 * The Freemius module slugs whose notices are SadAnalytics' own: the free
 	 * plugin (Freemius id 39878) and SadAnalytics Pro (id 39879). Freemius gives each
 	 * module its own notice manager, whose id is the module slug: the 'slug' given to
@@ -106,6 +117,10 @@ class SadAnalytics_Freemius {
 		$fs->add_filter( 'connect-header', array( __CLASS__, 'connect_header' ) );
 		$fs->add_filter( 'connect_message', array( __CLASS__, 'connect_message' ) );
 		$fs->add_filter( 'checkout/parameters', array( __CLASS__, 'checkout_parameters' ) );
+		$fs->add_filter( 'show_admin_notice', array( __CLASS__, 'show_admin_notice' ) );
+		// The SDK's one-time affiliate-programme promotion: the menu's
+		// 'affiliation' => false hides only the menu entry, not this notice.
+		$fs->add_filter( 'show_affiliate_program_notice', '__return_false' );
 
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_optin_styles' ) );
 	}
@@ -185,6 +200,60 @@ class SadAnalytics_Freemius {
 
 		$params[ self::CHECKOUT_REFUND_BADGE_PARAM ] = true;
 		return $params;
+	}
+
+	/**
+	 * Show this plugin's own Freemius notices only where SadAnalytics shows its own:
+	 * the screens in SadAnalytics_Admin::SITE_NOTICE_SCREENS (the Plugins screen),
+	 * SadAnalytics' pages, and the SDK's own pages for this plugin (is_sdk_page()).
+	 *
+	 * Out of the box the SDK shows them on every admin screen, WordPress's Dashboard
+	 * included. The one a new install meets is "Complete Activation Now", shown until
+	 * the opt-in is answered, with no close button; WordPress.org's Guideline 11 asks
+	 * plugins to keep notices to their own pages or to the context they are about.
+	 *
+	 * The filter is the free plugin's instance's own, so other Freemius-powered
+	 * plugins' notices, the SDK's shared notice managers and SadAnalytics Pro's
+	 * instance are not affected.
+	 *
+	 * @since 1.3.1
+	 * @param mixed $show Whether the SDK would show the notice.
+	 * @return mixed false away from those screens or with no current screen;
+	 *               otherwise $show unchanged.
+	 */
+	public static function show_admin_notice( $show ) {
+		if ( true !== $show ) {
+			return $show;
+		}
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen ) {
+			return false;
+		}
+
+		$screen_id = (string) $screen->id;
+		if ( in_array( $screen_id, SadAnalytics_Admin::SITE_NOTICE_SCREENS, true ) || self::is_sdk_page( $screen_id ) ) {
+			return true;
+		}
+		return sadanalytics()->admin instanceof SadAnalytics_Admin && sadanalytics()->admin->is_sadanalytics_page( $screen_id );
+	}
+
+	/**
+	 * Whether a screen is one of the SDK's own pages for this plugin (Account,
+	 * Add-Ons and the like), which SadAnalytics_Admin::is_sadanalytics_page() does not
+	 * count: the SDK slugs them <menu slug>-<page> (FS_Admin_Menu_Manager::get_slug()),
+	 * and WordPress ids a page <parent>_page_<slug>, listed in a menu or not. The menu
+	 * slug given to fs_dynamic_init() in sad-subscription-analytics.php is PAGE_SLUG;
+	 * change the two together. The pattern also matches SadAnalytics' dashboard and
+	 * Settings, whose slugs are PAGE_SLUG and PAGE_SLUG-settings. Anchored on "_page_"
+	 * and the end, so a page whose slug only contains PAGE_SLUG is not one.
+	 *
+	 * @since 1.3.1
+	 * @param string $screen_id Screen id.
+	 * @return bool
+	 */
+	private static function is_sdk_page( string $screen_id ): bool {
+		return 1 === preg_match( self::SDK_PAGE_SCREEN_PATTERN, $screen_id );
 	}
 
 	/**

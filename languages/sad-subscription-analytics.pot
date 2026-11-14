@@ -2,7 +2,7 @@
 # This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sad Subscription Analytics 1.3.0\n"
+"Project-Id-Version: Sad Subscription Analytics 1.3.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sad-subscription-analytics\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1440,25 +1440,25 @@ msgstr ""
 msgid "You are receiving this because your address is on the weekly digest recipient list."
 msgstr ""
 
-#: admin/views/partials/onboarding/connect/stripe.php:26
+#: admin/views/partials/onboarding/connect/stripe-key.php:26
 msgid "Connect Stripe"
 msgstr ""
 
-#: admin/views/partials/onboarding/connect/stripe.php:29
+#: admin/views/partials/onboarding/connect/stripe-key.php:29
 msgid "Paste your Stripe secret key. We'll verify it and start pulling your subscription data."
 msgstr ""
 
 #. translators: the phrase "Live / Test" is emphasised.
-#: admin/views/partials/onboarding/connect/stripe.php:35
+#: admin/views/partials/onboarding/connect/stripe-key.php:35
 msgid "We will detect <strong>Live / Test</strong> mode from the key you paste."
 msgstr ""
 
-#: admin/views/partials/onboarding/connect/stripe.php:43
+#: admin/views/partials/onboarding/connect/stripe-key.php:43
 msgid "Secret key"
 msgstr ""
 
 #. translators: link to the Stripe dashboard API keys page
-#: admin/views/partials/onboarding/connect/stripe.php:59
+#: admin/views/partials/onboarding/connect/stripe-key.php:59
 msgid "<a href=\"https://dashboard.stripe.com/apikeys\" target=\"_blank\" rel=\"noopener noreferrer\">Get your Stripe API key</a>"
 msgstr ""
 
@@ -3673,6 +3673,12 @@ msgstr ""
 #: sad-subscription-analytics.php:280
 #, php-format
 msgid "Sad Subscription Analytics requires PHP %1$s or higher. You are running PHP %2$s. Please upgrade your PHP version."
+msgstr ""
+
+#. translators: %s: comma-separated list of PHP extension names
+#: sad-subscription-analytics.php:327
+#, php-format
+msgid "Sad Subscription Analytics needs these PHP extensions, which this server does not have: %s. Ask your host to enable them."
 msgstr ""
 
 #: sad-subscription-analytics.php:297

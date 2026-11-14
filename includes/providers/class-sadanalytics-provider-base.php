@@ -550,7 +550,7 @@ abstract class SadAnalytics_Provider_Base implements SadAnalytics_Provider_Inter
 	 * Absolute path to the provider-specific onboarding connect partial.
 	 *
 	 * Concrete providers override this to return a real path, e.g.:
-	 *   SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/onboarding/connect/stripe.php'
+	 *   SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/onboarding/connect/stripe-key.php'
 	 * The wizard's step-connect.php uses SadAnalytics_Provider_Manager::get_onboarding_partial()
 	 * to resolve this. Return empty string when the provider has no onboarding UI.
 	 *

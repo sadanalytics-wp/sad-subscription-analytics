@@ -494,6 +494,7 @@ class ApiRequestor
         if (!$myApiKey) {
             $myApiKey = Stripe::$apiKey;
         }
+        Util\RequestOptions::assertApiKeyAttached($myApiKey);
         if (!$myApiKey) {
             $msg = 'No API key provided.  (HINT: set your API key using ' . '"Stripe::setApiKey(<API-KEY>)".  You can generate API keys from ' . 'the Stripe web interface.  See https://stripe.com/api for ' . 'details, or email support@stripe.com if you have any questions.';
             throw new Exception\AuthenticationException($msg);
@@ -545,6 +546,10 @@ class ApiRequestor
             throw new Exception\InvalidArgumentException('Unknown API mode: ' . $apiMode);
         }
         $combinedHeaders = \array_merge($defaultHeaders, $headers);
+        // Remove the explicit-clear sentinel after it overrides the process-global account.
+        if (isset($combinedHeaders['Stripe-Account']) && Util\RequestOptions::STRIPE_ACCOUNT_UNSET === $combinedHeaders['Stripe-Account']) {
+            unset($combinedHeaders['Stripe-Account']);
+        }
         $rawHeaders = [];
         foreach ($combinedHeaders as $header => $value) {
             self::assertNoHeaderInjection($header, $value);

@@ -48,7 +48,7 @@ class Stripe
     private static $maxNetworkRetryDelay = 2.0;
     /** @var float Initial delay between retries, in seconds */
     private static $initialNetworkRetryDelay = 0.5;
-    const VERSION = '22.1.0';
+    const VERSION = '23.0.0';
     /**
      * @return string the API key used for requests
      */

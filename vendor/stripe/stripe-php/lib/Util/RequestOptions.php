@@ -9,6 +9,12 @@ namespace SadAnalytics\Vendor\Stripe\Util;
  */
 class RequestOptions
 {
+    const API_KEY_SERIALIZATION_CONSTANT = 'API_KEY_SERIALIZATION_CONSTANT';
+    /**
+     * @internal Explicitly clears Stripe-Account, including the process-global fallback.
+     * An empty string cannot identify an account and is removed before sending headers.
+     */
+    const STRIPE_ACCOUNT_UNSET = '';
     /**
      * @var array<string> a list of headers that should be persisted across requests
      */
@@ -35,6 +41,25 @@ class RequestOptions
         $this->maxNetworkRetries = $maxNetworkRetries;
     }
     /**
+     * Serializes request options without the API key.
+     */
+    public function __serialize() : array
+    {
+        return ['apiKey' => self::API_KEY_SERIALIZATION_CONSTANT, 'headers' => $this->headers, 'apiBase' => $this->apiBase, 'maxNetworkRetries' => $this->maxNetworkRetries];
+    }
+    /**
+     * Restores request options with a placeholder, discarding API keys embedded
+     * by older SDK versions too. Restored resources require reattachApiKey()
+     * before making requests.
+     */
+    public function __unserialize(array $data) : void
+    {
+        $this->apiKey = self::API_KEY_SERIALIZATION_CONSTANT;
+        $this->headers = $data['headers'] ?? [];
+        $this->apiBase = $data['apiBase'] ?? null;
+        $this->maxNetworkRetries = $data['maxNetworkRetries'] ?? null;
+    }
+    /**
      * @return array<string, string>
      */
     public function __debugInfo()
@@ -52,6 +77,7 @@ class RequestOptions
      */
     public function merge($options, $strict = \false)
     {
+        self::assertApiKeyAttached($this->apiKey);
         $other_options = self::parse($options, $strict);
         if (null === $other_options->apiKey) {
             $other_options->apiKey = $this->apiKey;
@@ -69,6 +95,19 @@ class RequestOptions
             unset($other_options->headers['Stripe-Context']);
         }
         return $other_options;
+    }
+    /**
+     * @internal
+     *
+     * @param null|string $apiKey
+     *
+     * @throws \Stripe\Exception\AuthenticationException
+     */
+    public static function assertApiKeyAttached($apiKey)
+    {
+        if (self::API_KEY_SERIALIZATION_CONSTANT === $apiKey) {
+            throw new \SadAnalytics\Vendor\Stripe\Exception\AuthenticationException('This object was unserialized without API credentials. Call ' . 'reattachApiKey($apiKey) on the object before making requests. ' . 'Global and per-call API keys do not reattach credentials ' . 'to an unserialized object.');
+        }
     }
     /**
      * Discards all headers that we don't want to persist across requests.
@@ -120,9 +159,8 @@ class RequestOptions
                 unset($options['idempotency_key']);
             }
             if (\array_key_exists('stripe_account', $options)) {
-                if (null !== $options['stripe_account']) {
-                    $headers['Stripe-Account'] = $options['stripe_account'];
-                }
+                // Preserve explicit null so ApiRequestor can suppress the global fallback.
+                $headers['Stripe-Account'] = null !== $options['stripe_account'] ? $options['stripe_account'] : self::STRIPE_ACCOUNT_UNSET;
                 unset($options['stripe_account']);
             }
             if (\array_key_exists('stripe_context', $options)) {

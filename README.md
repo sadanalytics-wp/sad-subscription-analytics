@@ -4,7 +4,7 @@ Subscription analytics for WordPress. Connect your payment provider once and Sad
 
 SadAnalytics reads your data on a background schedule and stores pre calculated results, so your dashboards load instantly and your site's front end is never touched.
 
-- **Version:** 1.3.0
+- **Version:** 1.3.1
 - **Requires WordPress:** 6.9 or higher
 - **Requires PHP:** 7.4 or higher
 - **Database:** MySQL 5.7+ or MariaDB 10.2+

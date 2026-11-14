@@ -4,7 +4,7 @@ Tags: stripe, subscriptions, membership, mrr, churn
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -176,10 +176,18 @@ SadAnalytics' own code is not minified. Two bundled libraries ship compiled file
 
 == Changelog ==
 
+= 1.3.1 =
+* The bundled Stripe PHP library is now 23.0.0. Stripe data that SadAnalytics caches during a sync no longer holds a copy of your Stripe key.
+* The Freemius opt-in and other Freemius notices for this plugin now show only on the Plugins screen and SadAnalytics' own pages.
+* If the server lacks a PHP extension SadAnalytics needs (curl, mbstring or openssl), SadAnalytics now says which one instead of failing later.
+
 = 1.3.0 =
 * First public release.
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+Updates the bundled Stripe library, so data SadAnalytics caches during a sync no longer holds a copy of your Stripe key, and shows its own Freemius notices only on the Plugins screen and SadAnalytics' pages.
 
 = 1.3.0 =
 First public release.
