@@ -1,0 +1,3684 @@
+# Copyright (C) 2026 Sadik Bhimani
+# This file is distributed under the GPL v2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Sad Subscription Analytics 1.3.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sad-subscription-analytics\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-11-02T14:58:55+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: sad-subscription-analytics\n"
+
+#. Plugin Name of the plugin
+#: sad-subscription-analytics.php
+#: admin/views/partials/email-digest/digest-template.php:225
+#: admin/views/partials/sadanalytics-header.php:80
+#: includes/class-sadanalytics-privacy.php:72
+msgid "Sad Subscription Analytics"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: sad-subscription-analytics.php
+msgid "https://sadanalytics.com"
+msgstr ""
+
+#. Description of the plugin
+#: sad-subscription-analytics.php
+msgid "MRR, churn, LTV and cohorts for your subscription business, right inside WordPress."
+msgstr ""
+
+#. Author of the plugin
+#: sad-subscription-analytics.php
+msgid "Sadik Bhimani"
+msgstr ""
+
+#. Author URI of the plugin
+#: sad-subscription-analytics.php
+msgid "https://sadanalytics.com/about/"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:363
+#: admin/class-sadanalytics-admin-pages.php:366
+#: admin/class-sadanalytics-admin-pages.php:579
+#: admin/class-sadanalytics-admin-pages.php:580
+msgid "Dashboard"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:370
+#: admin/class-sadanalytics-admin-pages.php:608
+#: admin/class-sadanalytics-admin-pages.php:609
+msgid "Revenue"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:373
+msgid "Revenue & MRR"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:374
+#: admin/class-sadanalytics-admin-pages.php:761
+msgid "Upcoming Payments"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:375
+#: admin/class-sadanalytics-admin-pages.php:617
+#: admin/class-sadanalytics-admin-pages.php:618
+#: includes/class-sadanalytics-report-reactivation.php:31
+msgid "Reactivations"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:376
+#: admin/class-sadanalytics-admin-pages.php:626
+#: admin/class-sadanalytics-admin-pages.php:627
+#: includes/class-sadanalytics-report-recovery.php:51
+msgid "Payment Recovery"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:380
+#: admin/class-sadanalytics-admin-pages.php:383
+#: admin/class-sadanalytics-admin-pages.php:635
+#: admin/class-sadanalytics-admin-pages.php:636
+#: admin/views/partials/dashboard/hero.php:326
+#: includes/class-sadanalytics-report-customers.php:48
+#: includes/providers/class-sadanalytics-provider-stripe.php:418
+msgid "Customers"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:384
+#: admin/class-sadanalytics-admin-pages.php:644
+#: admin/class-sadanalytics-admin-pages.php:645
+#: admin/views/partials/dashboard/hero.php:295
+#: admin/views/partials/email-digest/digest-template.php:358
+#: includes/class-sadanalytics-report-subscriptions.php:39
+#: includes/class-sadanalytics-report-subscriptions.php:400
+#: includes/providers/class-sadanalytics-provider-stripe.php:419
+msgid "Subscriptions"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:385
+#: admin/class-sadanalytics-admin-pages.php:653
+#: admin/class-sadanalytics-admin-pages.php:654
+#: includes/class-sadanalytics-report-transactions.php:44
+msgid "Transactions"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:386
+#: admin/class-sadanalytics-admin-pages.php:662
+#: admin/class-sadanalytics-admin-pages.php:663
+#: includes/class-sadanalytics-report-conversions.php:32
+msgid "Trial Conversions"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:390
+msgid "Retention"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:393
+#: admin/class-sadanalytics-admin-pages.php:671
+#: admin/class-sadanalytics-admin-pages.php:672
+msgid "Cohorts"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:397
+#: includes/class-sadanalytics-core.php:525
+#: includes/class-sadanalytics-report-cell.php:261
+#: includes/providers/class-sadanalytics-provider-manual.php:42
+msgid "Manual"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:400
+#: admin/class-sadanalytics-admin-pages.php:748
+msgid "Manual Payments"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:404
+#: admin/class-sadanalytics-admin-pages.php:700
+#: admin/class-sadanalytics-admin-pages.php:701
+#: admin/class-sadanalytics-admin.php:556
+#: admin/views/settings-page.php:121
+#: admin/views/settings-page.php:122
+msgid "Settings"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:407
+#: admin/views/tabs/tab-general.php:33
+msgid "General"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:408
+#: admin/views/tabs/tab-providers.php:17
+msgid "Payment Providers"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:409
+#: admin/views/tabs/tab-sync.php:24
+msgid "Data Sync"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:410
+#: admin/views/tabs/tab-email-digest.php:40
+msgid "Email Digest"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:411
+#: admin/views/tabs/tab-diagnostics.php:90
+msgid "Diagnostics"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:412
+#: admin/views/tabs/tab-connectors.php:59
+msgid "Connectors"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:413
+msgid "Access"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:565
+#: admin/class-sadanalytics-admin-pages.php:566
+msgid "SadAnalytics"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:749
+msgid "Manual Payments is a Pro feature"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:750
+msgid "Record revenue collected outside your payment provider, such as bank transfers or invoiced payments, directly in SadAnalytics. Upgrade to SadAnalytics Pro to unlock manual payments."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:762
+msgid "Upcoming Payments is a Pro feature"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:763
+msgid "See every renewal due in a forward window as a sortable, filterable chase list, with expected cash and auto vs manual collection. Upgrade to SadAnalytics Pro to unlock the Upcoming Payments report."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1116
+msgid "Sending…"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1117
+msgid "Test email sent successfully."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1118
+msgid "Could not send test email."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1119
+msgid "Request failed. Check your connection."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1120
+msgid "Generating…"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1121
+#: admin/views/tabs/tab-email-digest.php:108
+msgid "Send test email now"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1122
+msgid "Could not load preview."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1260
+msgid "No cohort data yet. Run a sync first."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1261
+msgid "No cohort data yet."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1262
+#: admin/views/partials/cohorts/heatmap.php:26
+msgid "Cohort data appears after at least one full month of sync history."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1263
+msgid "Most-retained cohort"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1264
+msgid "Least-retained cohort"
+msgstr ""
+
+#. translators: %1$s: month-3 retention percent, %2$s: finished "N new member(s) started." sentence.
+#: admin/class-sadanalytics-admin-pages.php:1269
+#, php-format
+msgid "%1$s% still active at month 3 · %2$s"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1270
+msgid "Provider"
+msgstr ""
+
+#. translators: %s: the active payment provider's display name.
+#: admin/class-sadanalytics-admin-pages.php:1272
+#, php-format
+msgid "%s cancellation reason"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1340
+msgid "Retry"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1341
+msgid "Loading…"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1342
+msgid "Could not load customer details."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1343
+msgid "Drawer template unavailable."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1344
+msgid "Network error loading customer details."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1345
+msgid "An error occurred."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1346
+#: includes/class-sadanalytics-onboarding-wizard.php:272
+msgid "Network error. Please try again."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1347
+msgid "Subscription confirmed."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1348
+msgid "Marked as one-time. Re-sync will not recreate this pattern."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1353
+msgid "Referral source saved."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1354
+msgid "Could not save."
+msgstr ""
+
+#. translators: %s: number of rows
+#: admin/class-sadanalytics-admin-pages.php:1406
+#, php-format
+msgid "View all %s in this period"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1407
+msgid "Collapse all"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1408
+#: admin/views/partials/report/table-collapsible.php:62
+msgid "Expand all"
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1409
+msgid "Could not load these rows. Collapse and re-open to retry."
+msgstr ""
+
+#: admin/class-sadanalytics-admin-pages.php:1429
+msgid "This page could not be displayed because of an error. The error has been logged. Please check Settings, then Diagnostics."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:485
+msgid "Testing connection..."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:486
+msgid "Connected successfully!"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:487
+#: includes/class-sadanalytics-ajax-handler.php:333
+msgid "Connection failed. Please check your API key."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:488
+msgid "Saving..."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:489
+#: includes/class-sadanalytics-ajax-handler.php:710
+msgid "Settings saved."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:490
+msgid "Syncing..."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:491
+msgid "Sync complete!"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:492
+msgid "Sync failed. Please try again."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:493
+#: includes/class-sadanalytics-ajax-handler.php:3428
+msgid "Sync was cancelled."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:494
+msgid "Sync timed out. Please try again."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:495
+msgid "Are you sure you want to disconnect this provider? Your synced data will be retained."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:496
+msgid "API key does not match the selected environment. Check your key or switch modes."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:497
+#: admin/views/partials/connection-status.php:118
+msgid "Test Connection"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:498
+msgid "Provider connected successfully!"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:499
+#: includes/class-sadanalytics-onboarding-wizard.php:276
+msgid "Failed to connect provider."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:500
+#: includes/class-sadanalytics-ajax-handler.php:436
+msgid "Provider disconnected."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:501
+#: includes/class-sadanalytics-ajax-handler.php:439
+#: includes/providers/class-sadanalytics-provider-stripe.php:458
+msgid "Failed to disconnect provider."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:502
+msgid "Connected (Test)"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:503
+msgid "Connected (Live)"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:504
+msgid "Not connected"
+msgstr ""
+
+#. translators: shown in the connector preview's Gateway column when a PMPro order has no gateway recorded.
+#: admin/class-sadanalytics-admin.php:506
+#: admin/views/partials/customers/drawer-body.php:74
+#: admin/views/partials/report/filter-chips.php:143
+msgid "(none)"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:507
+#: includes/class-sadanalytics-onboarding-wizard.php:278
+msgid "Failed to save settings."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:508
+msgid "Starting sync..."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:509
+msgid "Sync Now"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:510
+msgid "Yes, Disconnect"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:511
+#: admin/views/partials/dashboard/target-modal.php:78
+#: admin/views/settings-page.php:176
+msgid "Cancel"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:512
+msgid "Cancelling…"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:513
+msgid "Cancel Sync"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:514
+msgid "Never synced"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:515
+msgid "Synced"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:516
+msgid "Last sync failed"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:517
+#: includes/class-sadanalytics-onboarding-wizard.php:286
+msgid "Sync cancelled"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:518
+msgid "Syncing…"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:519
+msgid "Processing…"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:520
+msgid "Sync complete. Refresh to see your data."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:521
+msgid "Refresh"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:522
+#: admin/class-sadanalytics-admin.php:661
+#: admin/views/shared/first-sync-panel.php:70
+msgid "Dismiss"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:523
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:527
+#: includes/class-sadanalytics-ajax-handler.php:2281
+msgid "Enter an amount as digits with an optional decimal point, for example 1500 or 1,500.00."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:543
+msgid "The settings page could not be displayed because of an error. The error has been logged."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:657
+msgid "Enjoying SadAnalytics? Please leave a review. It really helps."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:659
+msgid "Leave a review"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:842
+msgid "Your data synced, but some dashboard figures could not be recalculated. If this message keeps coming back, the problem is repeating and will not clear on its own."
+msgstr ""
+
+#. translators: %s: number of subscriptions
+#: admin/class-sadanalytics-admin.php:917
+#, php-format
+msgid "%s subscription in another currency is left out of MRR because its currency could not be converted."
+msgid_plural "%s subscriptions in other currencies are left out of MRR because their currency could not be converted."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of subscriptions
+#: admin/class-sadanalytics-admin.php:929
+#, php-format
+msgid "%s subscription on a tiered plan is left out of MRR because its prices could not be read. Give your payment provider API key read access to products and prices."
+msgid_plural "%s subscriptions on tiered plans are left out of MRR because their prices could not be read. Give your payment provider API key read access to products and prices."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number of subscriptions, 2: link reading "add an exchange rate API key"
+#: admin/class-sadanalytics-admin.php:948
+#, php-format
+msgid "%1$s subscription in another currency is left out of MRR until you %2$s."
+msgid_plural "%1$s subscriptions in other currencies are left out of MRR until you %2$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/class-sadanalytics-admin.php:958
+msgid "add an exchange rate API key"
+msgstr ""
+
+#. translators: %s: link to Payment Providers settings tab
+#: admin/class-sadanalytics-admin.php:1049
+#: admin/views/settings-page.php:81
+#, php-format
+msgid "Sad Subscription Analytics needs to be configured. %s to connect your payment provider."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:1052
+#: admin/views/settings-page.php:84
+msgid "Go to Settings"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:1066
+msgid "SadAnalytics could not authenticate with your payment provider. Your API key may have been revoked or is missing a permission. Reconnect on the Payment Providers settings tab to resume syncing."
+msgstr ""
+
+#. translators: %s: link to General settings tab
+#: admin/class-sadanalytics-admin.php:1110
+#, php-format
+msgid "Sad Subscription Analytics detected multiple currencies in your payment data. %s to enable automatic currency conversion."
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:1116
+msgid "Add an exchange rate API key"
+msgstr ""
+
+#: admin/class-sadanalytics-admin.php:1151
+msgid "Scheduled tasks on this site are running well behind schedule, so data syncs and email reports may be delayed. Low-traffic sites often need a real server cron. Ask your host to run WordPress cron on a schedule (or make sure the site gets regular traffic) to keep your analytics up to date."
+msgstr ""
+
+#. translators: %s: today's date
+#: admin/views/cohorts-page.php:47
+#, php-format
+msgctxt "page caption"
+msgid "COHORTS · %s"
+msgstr ""
+
+#: admin/views/cohorts-page.php:52
+msgid "How well are members sticking around?"
+msgstr ""
+
+#: admin/views/cohorts-page.php:53
+msgid "How long members stay after signing up, and why some leave."
+msgstr ""
+
+#: admin/views/cohorts-page.php:58
+msgid "Connect a payment provider in Settings to populate cohort retention metrics."
+msgstr ""
+
+#. translators: %s: last sync date+time
+#: admin/views/cohorts-page.php:81
+#, php-format
+msgid "Cohorts update with each successful sync. Last synced %s."
+msgstr ""
+
+#. translators: %s: today's date
+#: admin/views/dashboard-page.php:137
+#, php-format
+msgctxt "page caption"
+msgid "DASHBOARD · %s"
+msgstr ""
+
+#: admin/views/dashboard-page.php:142
+msgid "Your business at a glance."
+msgstr ""
+
+#: admin/views/dashboard-page.php:143
+msgid "A live view of your subscription revenue, retention, and recent movement."
+msgstr ""
+
+#: admin/views/dashboard-page.php:148
+msgid "Connect a payment provider or add manual payments to populate the Dashboard."
+msgstr ""
+
+#: admin/views/dashboard-page.php:197
+#: includes/class-sadanalytics-report-group.php:229
+msgid "Period"
+msgstr ""
+
+#. translators: %s: today's date, with a short month name (e.g. "Oct 17, 2026").
+#: admin/views/dashboard-page.php:206
+#: admin/views/partials/dashboard/hero.php:177
+msgid "Compare to"
+msgstr ""
+
+#: admin/views/dashboard-page.php:272
+msgid "Upcoming payments"
+msgstr ""
+
+#: admin/views/dashboard-page.php:273
+msgid "Looking ahead"
+msgstr ""
+
+#: admin/views/dashboard-page.php:276
+#: admin/views/partials/dashboard/churn-band.php:50
+#: admin/views/partials/dashboard/flow-band.php:62
+#: admin/views/partials/dashboard/mrr-trend.php:24
+msgid "View report"
+msgstr ""
+
+#. translators: 1: last sync date+time, 2: sync schedule label (e.g. "Daily")
+#: admin/views/dashboard-page.php:321
+#, php-format
+msgid "Last synced %1$s · Sync schedule: %2$s."
+msgstr ""
+
+#: admin/views/dashboard-page.php:352
+#: admin/views/partials/components/breakdown-pie.php:270
+#: includes/class-sadanalytics-report-conversions.php:45
+#: includes/class-sadanalytics-report-customers.php:67
+#: includes/class-sadanalytics-report-reactivation.php:43
+#: includes/class-sadanalytics-report-subscriptions.php:57
+#: includes/class-sadanalytics-report-subscriptions.php:403
+msgid "MRR"
+msgstr ""
+
+#: admin/views/dashboard-page.php:353
+msgid "Could not save your target. Please try again."
+msgstr ""
+
+#: admin/views/partials/cohorts/heatmap.php:19
+msgid "Cohort retention heatmap"
+msgstr ""
+
+#: admin/views/partials/cohorts/heatmap.php:21
+msgid "For each monthly group of new members, how many are still paying at 1, 3, 6 and 12 months. Darker pink = better retention."
+msgstr ""
+
+#: admin/views/partials/cohorts/heatmap.php:32
+msgid "Cohort"
+msgstr ""
+
+#: admin/views/partials/cohorts/heatmap.php:33
+#: includes/class-sadanalytics-report-subscriptions.php:58
+msgid "Started"
+msgstr ""
+
+#: admin/views/partials/cohorts/heatmap.php:50
+msgid "Empty cells mark cohorts that haven't yet reached that month marker. New cohorts appear automatically after each sync."
+msgstr ""
+
+#: admin/views/partials/cohorts/hero.php:32
+#: admin/views/partials/dashboard/hero.php:360
+msgid "90-day retention"
+msgstr ""
+
+#. translators: 1: minimum cohort count, 2: minimum pooled subscriber count
+#: admin/views/partials/cohorts/hero.php:50
+#, php-format
+msgid "Need more cohort data. Thresholds: %1$s cohorts and %2$s pooled subscribers."
+msgstr ""
+
+#: admin/views/partials/cohorts/hero.php:58
+msgid "12-month month-1 retention trend"
+msgstr ""
+
+#: admin/views/partials/cohorts/hero.php:60
+msgid "MONTH-1 RETENTION · LAST 12 COHORTS"
+msgstr ""
+
+#: admin/views/partials/cohorts/hero.php:66
+msgid "Average tenure"
+msgstr ""
+
+#: admin/views/partials/cohorts/hero.php:80
+msgid "How long a typical member stays before cancelling. Derived from your combined monthly churn rate."
+msgstr ""
+
+#: admin/views/partials/cohorts/hero.php:86
+#: admin/views/partials/customers/drawer-body.php:97
+msgid "Lifetime value"
+msgstr ""
+
+#: admin/views/partials/cohorts/hero.php:99
+msgid "What an average member will pay over their entire time as a customer. ARPU divided by combined churn."
+msgstr ""
+
+#: admin/views/partials/cohorts/why-leaving.php:20
+msgid "Why members are leaving"
+msgstr ""
+
+#: admin/views/partials/cohorts/why-leaving.php:22
+msgid "From cancellation reasons across all providers, last 90 days."
+msgstr ""
+
+#: admin/views/partials/cohorts/why-leaving.php:28
+msgid "Cancellation reasons by count"
+msgstr ""
+
+#: admin/views/partials/cohorts/why-leaving.php:30
+msgid "No cancellation reasons recorded for the last 90 days."
+msgstr ""
+
+#: admin/views/partials/cohorts/why-leaving.php:36
+msgid "WHERE THE REASONS COME FROM"
+msgstr ""
+
+#: admin/views/partials/cohorts/why-leaving.php:41
+msgid "Provider cancellation reason"
+msgstr ""
+
+#: admin/views/partials/cohorts/why-leaving.php:48
+msgid "Total"
+msgstr ""
+
+#. translators: %s: title of the chart the toggle belongs to
+#: admin/views/partials/components/breakdown-pie.php:259
+#, php-format
+msgid "%s: chart value mode"
+msgstr ""
+
+#: admin/views/partials/components/breakdown-pie.php:262
+msgid "Chart value mode"
+msgstr ""
+
+#: admin/views/partials/components/breakdown-pie.php:271
+#: admin/views/partials/report/table-collapsible.php:69
+#: admin/views/tabs/tab-diagnostics.php:102
+#: includes/class-sadanalytics-report-transactions.php:353
+msgid "Count"
+msgstr ""
+
+#: admin/views/partials/components/breakdown-pie.php:278
+msgid "No MRR to show for this view yet."
+msgstr ""
+
+#: admin/views/partials/components/breakdown-pie.php:281
+msgid "No customers to show for this view yet."
+msgstr ""
+
+#: admin/views/partials/components/drawer.php:28
+#: admin/views/partials/dashboard/target-modal.php:47
+#: admin/views/partials/onboarding/wizard-modal.php:36
+msgid "Close"
+msgstr ""
+
+#: admin/views/partials/components/notice.php:68
+msgid "Dismiss this notice."
+msgstr ""
+
+#: admin/views/partials/components/pagination.php:86
+msgid "&laquo; Previous"
+msgstr ""
+
+#: admin/views/partials/components/pagination.php:87
+msgid "Next &raquo;"
+msgstr ""
+
+#: admin/views/partials/components/pagination.php:91
+msgid "Pagination"
+msgstr ""
+
+#. translators: 1: first row index on the current page; 2: last row index; 3: total rows.
+#: admin/views/partials/components/pagination.php:96
+#, php-format
+msgid "Showing %1$s–%2$s of %3$s"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:21
+#: admin/views/partials/connection-status.php:140
+msgid "Payment processor"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:25
+msgid "Not Connected"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:33
+#: admin/views/tabs/tab-connectors.php:143
+msgid "Environment"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:36
+msgid "Test"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:38
+msgid "Live"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:40
+msgid "Use Test to verify with sandbox data before going live."
+msgstr ""
+
+#: admin/views/partials/connection-status.php:46
+msgid "Secret API Key"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:58
+msgid "Toggle key visibility"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:73
+#: admin/views/tabs/tab-general.php:53
+msgid "Change key"
+msgstr ""
+
+#. translators: %s: link to Stripe dashboard
+#: admin/views/partials/connection-status.php:81
+#, php-format
+msgid "Find your keys in the %s. Only the Secret Key is required."
+msgstr ""
+
+#: admin/views/partials/connection-status.php:85
+msgid "Stripe Dashboard"
+msgstr ""
+
+#. translators: %s: link to Stripe restricted keys documentation
+#: admin/views/partials/connection-status.php:95
+#, php-format
+msgid "Prefer a restricted key (rk_…)? %s"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:99
+msgid "Learn more &rarr;"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:110
+msgid "This key does not match the selected environment. Check your key or switch environments."
+msgstr ""
+
+#: admin/views/partials/connection-status.php:121
+msgid "Connect"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:124
+msgid "Disconnect"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:132
+msgid "Coming Soon"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:147
+msgid "PayPal support is planned for a future release. No action required. This provider will appear fully configurable here once available."
+msgstr ""
+
+#: admin/views/partials/connection-status.php:162
+msgid "Need a provider or a feature that is not here? Tell us."
+msgstr ""
+
+#: admin/views/partials/connection-status.php:167
+msgid "SadAnalytics feature suggestion"
+msgstr ""
+
+#: admin/views/partials/connection-status.php:170
+msgid "Suggest a feature"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:55
+msgid "Linked to"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:60
+msgid "Not linked to a WordPress account"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:66
+#: admin/views/partials/report/toolbar.php:30
+#: includes/class-sadanalytics-report-customers.php:70
+msgid "Referral source"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:100
+msgid "Total successful payments minus refunds, all time."
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:113
+msgid "Member for"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:119
+msgid "Came back"
+msgstr ""
+
+#. translators: %1$s: date the customer left, %2$s: date they returned.
+#: admin/views/partials/customers/drawer-body.php:130
+#, php-format
+msgid "Left %1$s · returned %2$s"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:140
+msgid "Past due now"
+msgstr ""
+
+#. translators: %1$s: the scheduled cancellation date.
+#: admin/views/partials/customers/drawer-body.php:143
+#, php-format
+msgid "Cancels on %1$s"
+msgstr ""
+
+#. translators: %1$s: number of failed payments in the last 90 days (this branch is always exactly 1).
+#: admin/views/partials/customers/drawer-body.php:168
+#, php-format
+msgid "%1$s failed payment in 90 days"
+msgstr ""
+
+#. translators: %1$s: number of failed payments in the last 90 days.
+#: admin/views/partials/customers/drawer-body.php:171
+#, php-format
+msgid "%1$s failed payments in 90 days"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:183
+msgid "Active subscriptions"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:188
+msgid "(unnamed plan)"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:196
+msgid "Detected"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:214
+msgid "Confirm as subscription"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:217
+msgid "Mark as one-time"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:230
+msgid "Cancellation reasons"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:244
+msgid "Last 20 payments"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:273
+msgid "One or more subscriptions above were detected from recurring payment patterns. Use Confirm or Mark as one-time to review each one."
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:281
+msgid "Edit WP account"
+msgstr ""
+
+#: admin/views/partials/customers/drawer-body.php:291
+msgid "Open in"
+msgstr ""
+
+#: admin/views/partials/dashboard/churn-band.php:46
+msgid "Churn & retention"
+msgstr ""
+
+#: admin/views/partials/dashboard/churn-band.php:47
+#: admin/views/partials/dashboard/flow-band.php:59
+msgid "Over a period"
+msgstr ""
+
+#: admin/views/partials/dashboard/churn-band.php:55
+#: admin/views/partials/email-digest/digest-template.php:376
+msgid "Voluntary churn"
+msgstr ""
+
+#: admin/views/partials/dashboard/churn-band.php:57
+msgid "Members who chose to cancel."
+msgstr ""
+
+#: admin/views/partials/dashboard/churn-band.php:60
+#: admin/views/partials/email-digest/digest-template.php:382
+msgid "Involuntary churn"
+msgstr ""
+
+#: admin/views/partials/dashboard/churn-band.php:62
+msgid "Lost to failed payments."
+msgstr ""
+
+#: admin/views/partials/dashboard/churn-band.php:65
+msgid "MRR churn"
+msgstr ""
+
+#. translators: %s: number of cancellations counted (subscriptions active at the start of the range that cancelled during it; a subscription that also started during the range is not counted here)
+#: admin/views/partials/dashboard/churn-band.php:71
+#, php-format
+msgid "%s cancellation among subscriptions active at the start of the range."
+msgid_plural "%s cancellations among subscriptions active at the start of the range."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/partials/dashboard/conversion-band.php:36
+msgid "no trial role selected"
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:43
+#: admin/views/tabs/tab-general.php:85
+msgid "Trial → paid conversion"
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:44
+msgid "Last 90 days"
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:46
+msgid "View conversions"
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:51
+msgid "WordPress signup rate"
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:61
+msgid "Free accounts that became paying customers."
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:64
+msgid "Trial accounts"
+msgstr ""
+
+#. translators: %s: comma-separated list of WordPress role names selected as trial roles.
+#: admin/views/partials/dashboard/conversion-band.php:69
+#, php-format
+msgid "WordPress users with the %s role."
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:74
+msgid "Converted to paid"
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:76
+msgid "Made a payment after signing up."
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:79
+msgid "Provider trial rate"
+msgstr ""
+
+#: admin/views/partials/dashboard/conversion-band.php:89
+msgid "Native provider trials that became paying."
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:58
+msgid "What changed"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:67
+msgid "Cash collected"
+msgstr ""
+
+#. translators: 1: cash from new customers, 2: cash from returning customers
+#: admin/views/partials/dashboard/flow-band.php:73
+#, php-format
+msgid "%1$s new, %2$s returning"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:82
+msgid "New customers"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:87
+#: admin/views/partials/email-digest/digest-template.php:328
+msgid "Cancellations"
+msgstr ""
+
+#. translators: 1: voluntary cancellation count, 2: involuntary cancellation count
+#: admin/views/partials/dashboard/flow-band.php:93
+#, php-format
+msgid "%1$s voluntary, %2$s involuntary"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:102
+msgid "New Customers MRR"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:115
+msgid "MRR movement"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:118
+#: includes/class-sadanalytics-report-revenue.php:272
+msgid "Reactivation"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:122
+#: includes/class-sadanalytics-report-revenue.php:273
+msgid "Expansion"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:126
+#: includes/class-sadanalytics-report-revenue.php:274
+msgid "Contraction"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:130
+#: includes/class-sadanalytics-report-revenue.php:275
+msgid "Churn"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:134
+#: includes/class-sadanalytics-report-revenue.php:276
+#: includes/class-sadanalytics-report-revenue.php:819
+msgid "Net new MRR"
+msgstr ""
+
+#: admin/views/partials/dashboard/flow-band.php:139
+msgid "Net new MRR = New Customers MRR + Reactivation + Expansion − Contraction − Churn"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:175
+msgid "Where the business stands"
+msgstr ""
+
+#. translators: %s: today's date, with a short month name (e.g. "Oct 17, 2026").
+#: admin/views/partials/dashboard/hero.php:176
+#, php-format
+msgid "As of %s · Live"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:202
+msgid "Monthly recurring revenue"
+msgstr ""
+
+#. translators: %s: number of subscriptions
+#: admin/views/partials/dashboard/hero.php:207
+#, php-format
+msgid "Across %s subscription."
+msgid_plural "Across %s subscriptions."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/partials/dashboard/hero.php:239
+msgid "Set a target"
+msgstr ""
+
+#. translators: %s: number of subscriptions for this provider
+#: admin/views/partials/dashboard/hero.php:264
+#, php-format
+msgid "%s subscription"
+msgid_plural "%s subscriptions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/partials/dashboard/hero.php:277
+msgid "Annual run rate · 12 × MRR"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:282
+msgid "ARPU · MRR ÷ paying customers"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:310
+msgid "Avg lifetime value"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:312
+msgid "Needs more closed history."
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:312
+msgid "Per customer, all-time."
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:341
+msgid "At-risk MRR"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:343
+msgid "View at-risk subscriptions"
+msgstr ""
+
+#. translators: %s: minimum cohort count
+#: admin/views/partials/dashboard/hero.php:379
+#, php-format
+msgid "Fewer than %s measurable cohorts yet."
+msgstr ""
+
+#. translators: 1: pooled subscriber count, 2: required minimum
+#: admin/views/partials/dashboard/hero.php:385
+#, php-format
+msgid "Sample too small: %1$s of the %2$s subscribers needed."
+msgstr ""
+
+#. translators: 1: provider name, 2: why retention could not be published.
+#: admin/views/partials/dashboard/hero.php:401
+#, php-format
+msgid "%1$s: %2$s"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:408
+msgid "Not enough history yet."
+msgstr ""
+
+#. translators: 1: subscriber count, 2: month count
+#: admin/views/partials/dashboard/hero.php:420
+#, php-format
+msgid "Of %1$s subscriber over %2$s months."
+msgid_plural "Of %1$s subscribers over %2$s months."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: pooled subscriber count for the retention figure
+#: admin/views/partials/dashboard/hero.php:423
+#, php-format
+msgid "Of %s pooled subscriber."
+msgid_plural "Of %s pooled subscribers."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/partials/dashboard/hero.php:438
+#: admin/views/partials/email-digest/digest-template.php:499
+msgid "Net revenue retention (live)"
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:441
+msgid "Needs a prior month of history."
+msgstr ""
+
+#: admin/views/partials/dashboard/hero.php:444
+msgid "Last month's revenue base, re-measured now."
+msgstr ""
+
+#: admin/views/partials/dashboard/mrr-trend.php:21
+msgid "MRR over time"
+msgstr ""
+
+#: admin/views/partials/dashboard/mrr-trend.php:22
+msgid "Trend"
+msgstr ""
+
+#: admin/views/partials/dashboard/mrr-trend.php:28
+msgid "Monthly recurring revenue over time"
+msgstr ""
+
+#: admin/views/partials/dashboard/mrr-trend.php:30
+msgid "Not enough history yet. The trend fills in as months are synced."
+msgstr ""
+
+#: admin/views/partials/dashboard/splits-band.php:186
+msgid "Nothing to break down yet."
+msgstr ""
+
+#: admin/views/partials/dashboard/splits-band.php:212
+msgid "MRR by billing period"
+msgstr ""
+
+#: admin/views/partials/dashboard/splits-band.php:281
+msgid "No customers are tagged with a referral source yet."
+msgstr ""
+
+#: admin/views/partials/dashboard/splits-band.php:283
+msgid "Tag customers in the Customers report."
+msgstr ""
+
+#. translators: %s: number of customers included in this chart
+#: admin/views/partials/dashboard/splits-band.php:313
+#, php-format
+msgid "%s customer is tagged and included here."
+msgid_plural "%s customers are tagged and included here."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number of customers included in this chart, 2: total customer count
+#: admin/views/partials/dashboard/splits-band.php:324
+#, php-format
+msgid "%1$s of %2$s customer is tagged and included here."
+msgid_plural "%1$s of %2$s customers are tagged and included here."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of tagged customers excluded because they have no qualifying subscription
+#: admin/views/partials/dashboard/splits-band.php:353
+#, php-format
+msgid "%s more tagged customer has no active subscription from a connected source and is not shown here."
+msgid_plural "%s more tagged customers have no active subscription from a connected source and are not shown here."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/partials/dashboard/splits-band.php:369
+msgid "Where customers come from"
+msgstr ""
+
+#: admin/views/partials/dashboard/target-modal.php:46
+msgid "Set your MRR target"
+msgstr ""
+
+#: admin/views/partials/dashboard/target-modal.php:53
+msgid "Pick the monthly recurring revenue you are aiming for. SadAnalytics shows the gap on your Dashboard. Leave it blank (or 0) and save to remove the target."
+msgstr ""
+
+#: admin/views/partials/dashboard/target-modal.php:56
+#: admin/views/partials/onboarding/step-target-mrr.php:43
+msgid "Monthly target"
+msgstr ""
+
+#: admin/views/partials/dashboard/target-modal.php:64
+#: admin/views/partials/onboarding/step-target-mrr.php:52
+#: admin/views/tabs/tab-general.php:113
+msgid "0.00"
+msgstr ""
+
+#. translators: %s: currency code, e.g. USD
+#: admin/views/partials/dashboard/target-modal.php:69
+#, php-format
+msgid "Amount in %s."
+msgstr ""
+
+#: admin/views/partials/dashboard/target-modal.php:79
+msgid "Save target"
+msgstr ""
+
+#: admin/views/partials/dashboard/upcoming-band.php:66
+msgid "Renewals due"
+msgstr ""
+
+#: admin/views/partials/dashboard/upcoming-band.php:68
+msgid "Across the selected window."
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:136
+msgid "vs last month"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:228
+msgid "Weekly Digest"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:241
+msgid "Monthly Recurring Revenue"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:318
+msgid "This Week"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:322
+msgid "New subscribers"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:334
+msgid "Net change"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:354
+msgid "Health"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:388
+msgid "ARPU"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:458
+msgid "Attention Needed"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:463
+msgid "Failed payment MRR at risk"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:471
+msgid "Pending cancellations"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:479
+msgid "Paused MRR"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:494
+msgid "Cohort Retention"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:506
+msgid "3-month retention"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:512
+msgid "6-month retention"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:542
+#: admin/views/shared/pro-adds-hint.php:62
+msgid "What SadAnalytics Pro adds"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:556
+#: admin/views/shared/first-sync-findings.php:66
+#: admin/views/shared/pro-adds-hint.php:72
+msgid "See what Pro adds"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:590
+msgid "Open full dashboard &rarr;"
+msgstr ""
+
+#: admin/views/partials/email-digest/digest-template.php:634
+msgid "You are receiving this because your address is on the weekly digest recipient list."
+msgstr ""
+
+#: admin/views/partials/onboarding/connect/stripe.php:26
+msgid "Connect Stripe"
+msgstr ""
+
+#: admin/views/partials/onboarding/connect/stripe.php:29
+msgid "Paste your Stripe secret key. We'll verify it and start pulling your subscription data."
+msgstr ""
+
+#. translators: the phrase "Live / Test" is emphasised.
+#: admin/views/partials/onboarding/connect/stripe.php:35
+msgid "We will detect <strong>Live / Test</strong> mode from the key you paste."
+msgstr ""
+
+#: admin/views/partials/onboarding/connect/stripe.php:43
+msgid "Secret key"
+msgstr ""
+
+#. translators: link to the Stripe dashboard API keys page
+#: admin/views/partials/onboarding/connect/stripe.php:59
+msgid "<a href=\"https://dashboard.stripe.com/apikeys\" target=\"_blank\" rel=\"noopener noreferrer\">Get your Stripe API key</a>"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-connect.php:48
+#: admin/views/partials/onboarding/step-provider-select.php:51
+#: admin/views/partials/onboarding/step-sync.php:103
+msgid "Back"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-connect.php:54
+#: admin/views/partials/onboarding/step-provider-select.php:54
+msgid "Continue"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-provider-select.php:23
+msgid "Choose your payment provider"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-provider-select.php:26
+msgid "Select the provider you want to connect first. You can add more later in Settings."
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:33
+msgid "your payment provider"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:63
+msgid "Initial sync"
+msgstr ""
+
+#. translators: 1: historical window phrase such as "2 years"; 2: payment provider name such as Stripe.
+#: admin/views/partials/onboarding/step-sync.php:70
+#, php-format
+msgid "We'll pull the last %1$s of payments data from %2$s. This will take 2–10 minutes depending on volume."
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:81
+msgid "Historical window"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:106
+msgid "Start initial sync"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:127
+msgid "Syncing your data…"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:130
+msgid "Starting…"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:135
+msgid "records"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:142
+msgid "Data sync started. It will continue in the background. You can click Close to go to the SadAnalytics Dashboard."
+msgstr ""
+
+#: admin/views/partials/onboarding/step-sync.php:150
+msgid "Close & open dashboard"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-target-mrr.php:34
+msgid "Set a monthly revenue target"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-target-mrr.php:38
+msgid "Pick the monthly recurring revenue you are aiming for. SadAnalytics shows you the gap on your Dashboard. You can change or remove it any time in Settings."
+msgstr ""
+
+#: admin/views/partials/onboarding/step-target-mrr.php:54
+msgid "Enter the amount in your own currency. Leave it blank (or 0) and skip if you would rather not set one now."
+msgstr ""
+
+#: admin/views/partials/onboarding/step-target-mrr.php:64
+#: admin/views/partials/onboarding/step-trial-roles.php:57
+msgid "Skip for now"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-target-mrr.php:67
+#: admin/views/partials/onboarding/step-trial-roles.php:60
+msgid "Save and continue"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-trial-roles.php:40
+msgid "Which roles are trial members?"
+msgstr ""
+
+#: admin/views/partials/onboarding/step-trial-roles.php:44
+msgid "Pick the WordPress role(s) that represent a free or trial member. They power the Trial to paid conversion metric on your dashboard. You can change this any time under Settings. This step is optional."
+msgstr ""
+
+#. translators: 1: current step number, 2: total number of steps.
+#: admin/views/partials/onboarding/wizard-modal.php:65
+#: includes/class-sadanalytics-onboarding-wizard.php:283
+#, php-format
+msgid "Step %1$d of %2$d"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:51
+msgid "All customers"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:72
+#: admin/views/partials/report/filter-chips.php:90
+msgid "All statuses"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:101
+msgid "All types"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:106
+msgid "All plans"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:111
+#: admin/views/partials/report/filter-chips.php:144
+msgid "All sources"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:118
+msgid "All currencies"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:124
+msgid "All methods"
+msgstr ""
+
+#: admin/views/partials/report/filter-chips.php:129
+msgid "All trial sources"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:51
+msgid "Previous period"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:52
+msgid "Same period last year"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:53
+msgid "Custom dates"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:55
+msgid "Compare to dates"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:58
+msgid "Last month"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:59
+msgid "Same month last year"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:60
+msgid "Pick a month"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:62
+msgid "Compare to month"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:139
+msgid "Custom range"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:141
+msgid "Start date"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:143
+msgid "End date"
+msgstr ""
+
+#: admin/views/partials/report/range-picker.php:145
+msgid "Apply"
+msgstr ""
+
+#: admin/views/partials/report/table-collapsible.php:77
+#: admin/views/partials/report/table-grouped.php:96
+msgid "No records match these filters."
+msgstr ""
+
+#: admin/views/partials/report/table-collapsible.php:117
+#: admin/views/partials/report/table-grouped.php:153
+msgid "Grand total"
+msgstr ""
+
+#. translators: %s: group name
+#: admin/views/partials/report/table-grouped.php:44
+#, php-format
+msgid "Subtotal: %s"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:18
+#: includes/class-sadanalytics-report-transactions.php:64
+msgid "Plan / product"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:19
+#: admin/views/tabs/tab-connectors.php:144
+#: includes/class-sadanalytics-report-customers.php:64
+#: includes/class-sadanalytics-report-recovery.php:72
+#: includes/class-sadanalytics-report-subscriptions.php:56
+#: includes/class-sadanalytics-report-transactions.php:66
+msgid "Status"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:20
+#: admin/views/partials/report/toolbar.php:21
+#: includes/class-sadanalytics-report-customers.php:66
+#: includes/class-sadanalytics-report-subscriptions.php:55
+#: includes/class-sadanalytics-report-transactions.php:65
+msgid "Source"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:22
+msgid "Billing interval"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:23
+#: includes/class-sadanalytics-report-group.php:228
+#: includes/class-sadanalytics-report-subscriptions.php:61
+#: includes/class-sadanalytics-report-transactions.php:63
+msgid "Tenure"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:24
+#: includes/class-sadanalytics-report-revenue.php:270
+msgid "Month"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:25
+msgid "Due month"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:26
+msgid "Due week"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:27
+#: includes/class-sadanalytics-report-transactions.php:62
+msgid "Type"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:28
+msgid "New vs returning"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:29
+msgid "Payment method"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:31
+#: includes/class-sadanalytics-report-conversions.php:42
+msgid "Trial source"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:45
+msgid "Group by"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:47
+msgid "None"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:58
+msgid "Search"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:81
+msgid "Export CSV"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:81
+#: admin/views/tabs/tab-access.php:43
+msgid "Pro"
+msgstr ""
+
+#: admin/views/partials/report/toolbar.php:81
+msgid "Exporting to CSV is a Pro feature"
+msgstr ""
+
+#: admin/views/partials/sadanalytics-header.php:89
+msgid "Setup Wizard"
+msgstr ""
+
+#. translators: 1: number of completed onboarding steps; 2: total number of steps.
+#: admin/views/partials/sadanalytics-header.php:94
+#, php-format
+msgid "%1$d of %2$d steps done"
+msgstr ""
+
+#: admin/views/partials/sadanalytics-header.php:111
+msgid "SadAnalytics navigation"
+msgstr ""
+
+#: admin/views/partials/trial-roles-field.php:31
+#: admin/views/tabs/tab-general.php:78
+msgid "Trial roles"
+msgstr ""
+
+#: admin/views/report-page.php:90
+msgid "Connect a payment provider or add manual payments to populate this report."
+msgstr ""
+
+#: admin/views/settings-page.php:123
+msgid "Configuration for how SadAnalytics connects, syncs, and reports back."
+msgstr ""
+
+#: admin/views/settings-page.php:178
+msgid "Save changes"
+msgstr ""
+
+#: admin/views/shared/connector-upsell.php:60
+msgid "Detected. Import automatically with SadAnalytics Pro"
+msgstr ""
+
+#: admin/views/shared/connector-upsell.php:62
+msgid "Get SadAnalytics Pro"
+msgstr ""
+
+#: admin/views/shared/filter-multi.php:87
+msgctxt "separator between ticked filter labels on the button"
+msgid ", "
+msgstr ""
+
+#. translators: %s: number of ticked filter options.
+#: admin/views/shared/filter-multi.php:93
+#, php-format
+msgid "%s status"
+msgid_plural "%s statuses"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/shared/first-sync-findings.php:48
+msgid "Your first sync is complete. There is nothing else to import right now."
+msgstr ""
+
+#: admin/views/shared/first-sync-findings.php:53
+msgid "Your first sync is complete. SadAnalytics Pro would also import and manage this activity the free core can only glimpse:"
+msgstr ""
+
+#: admin/views/shared/first-sync-panel.php:65
+msgid "Your first sync is complete"
+msgstr ""
+
+#: admin/views/shared/first-sync-panel.php:67
+#: admin/views/shared/pro-adds-hint.php:63
+msgid "Upgrade"
+msgstr ""
+
+#: admin/views/shared/first-sync-panel.php:70
+msgid "Dismiss this panel"
+msgstr ""
+
+#: admin/views/shared/first-sync-panel.php:74
+msgid "Checking what SadAnalytics Pro would add..."
+msgstr ""
+
+#: admin/views/shared/pro-adds-hint.php:67
+msgid "SadAnalytics Pro turns what the free core can only glimpse into full reports and imports."
+msgstr ""
+
+#: admin/views/shared/pro-placeholder.php:42
+#: admin/views/tabs/tab-access.php:48
+msgid "Upgrade to SadAnalytics Pro"
+msgstr ""
+
+#: admin/views/tabs/tab-access.php:42
+msgid "Who can see SadAnalytics"
+msgstr ""
+
+#: admin/views/tabs/tab-access.php:46
+msgid "Choosing who can see SadAnalytics is a Pro feature. Right now every administrator can see it and nobody else can. SadAnalytics Pro lets you pick the people who can, and give people who are not administrators view-only access."
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:60
+msgid "Connectors pull data from membership plugins on this site. They turn on automatically when a supported plugin is detected."
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:63
+msgid "No connectors are available yet."
+msgstr ""
+
+#. translators: %s: detected plugin version number
+#: admin/views/tabs/tab-connectors.php:77
+#, php-format
+msgid "Detected, version %s"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:84
+msgid "Not installed"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:90
+#: admin/views/tabs/tab-connectors.php:91
+msgid "On"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:90
+#: admin/views/tabs/tab-connectors.php:91
+msgid "Off"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:114
+msgid "Your payment gateways, grouped by how SadAnalytics handles each one. Orders is the number of matching orders. Amount is their combined total."
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:120
+msgid "Imported"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:121
+msgid "Manual or off-processor payments such as cheque, bank transfer, or admin-added orders. SadAnalytics imports these because no other connected source covers them."
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:124
+msgid "Skipped"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:125
+msgid "Payments taken by an online payment processor. Those from your connected payment provider already reach SadAnalytics directly, so importing them here would count them twice. SadAnalytics does not read other payment processors yet, so their payments are not counted."
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:128
+msgid "Needs review"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:129
+msgid "Orders from a gateway SadAnalytics does not recognize. Not imported. If it is a manual or offline method, add it to the offline list. If it is a card processor, you can leave it."
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:142
+msgid "Gateway"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:145
+msgid "Orders"
+msgstr ""
+
+#: admin/views/tabs/tab-connectors.php:146
+#: includes/class-sadanalytics-report-transactions.php:67
+msgid "Amount"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:32
+msgid "Error reporting"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:33
+msgid "Send a copy of errors that happen inside this plugin to the developer, to help fix them faster. Off by default. Before a report is sent, email addresses, your payment provider's secret keys and account ID, and this server's WordPress and plugin folder paths are removed from its text, and fields named for personal details or secrets (such as names, phone numbers and passwords) are blanked."
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:42
+msgid "Send error reports to the developer"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:43
+msgid "A report holds the error message, where in the plugin it happened, what the plugin was doing, and the plugin and PHP versions. It can quote an ID from your payment provider, such as a customer or subscription ID."
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:52
+msgid "Data removal"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:53
+msgid "Control whether plugin data is removed when the plugin is deleted."
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:62
+msgid "Remove all SadAnalytics data when the plugin is deleted"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:63
+msgid "Off by default. When on, deleting the plugin permanently drops all SadAnalytics tables and settings. Manually entered payments cannot be recovered."
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:78
+msgid "Account and licence"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:79
+msgid "This site opted in to Freemius. Your account page shows your account details and your SadAnalytics Pro licence if you have one, and lets you disconnect this site. To pause or resume sharing, use the Opt Out or Opt In link under Sad Subscription Analytics on the Plugins page."
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:82
+msgid "Open account page"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:91
+msgid "Recent errors captured inside Sad Subscription Analytics. Other plugins and WordPress core are not affected by this list."
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:94
+msgid "No errors recorded. Nice and quiet."
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:99
+msgid "Level"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:100
+msgid "Message"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:101
+msgid "Location"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:103
+msgid "Last seen"
+msgstr ""
+
+#: admin/views/tabs/tab-diagnostics.php:128
+msgid "Clear all errors"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:25
+msgid "Monday"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:26
+msgid "Tuesday"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:27
+msgid "Wednesday"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:28
+msgid "Thursday"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:29
+msgid "Friday"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:30
+msgid "Saturday"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:31
+msgid "Sunday"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:41
+msgid "Receive a weekly summary of your subscription metrics delivered straight to your inbox."
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:53
+msgid "Enter at least one email address to receive the digest."
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:60
+msgid "Recipient emails"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:74
+msgid "name@example.com, name2@example.com"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:75
+msgid "Comma-separated email addresses. Only the addresses listed here receive the digest."
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:79
+msgid "Send day"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:87
+msgid "Day of the week on which the digest is sent."
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:93
+msgid "Send hour (site timezone)"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:101
+msgid "Time of day (site timezone) when the digest email is dispatched."
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:111
+msgid "Preview content"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:118
+msgid "Next scheduled:"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:122
+msgid "Retry pending:"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:137
+msgid "Digest Preview"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:138
+msgid "Close preview"
+msgstr ""
+
+#: admin/views/tabs/tab-email-digest.php:142
+msgid "Email digest preview"
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:34
+msgid "Overview of your data environment and global plugin behaviour."
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:38
+msgid "Primary currency"
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:40
+msgid "Not yet detected. Run a sync first."
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:42
+msgid "Detected automatically from your payment data after the first sync. Used as the display currency across all analytics."
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:49
+msgid "Exchange rate API key"
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:56
+#: admin/views/tabs/tab-general.php:60
+msgid "fca_live_…"
+msgstr ""
+
+#. translators: %s: Link to freecurrencyapi.com.
+#: admin/views/tabs/tab-general.php:67
+#, php-format
+msgid "Get a free key at %s. The free tier supports up to 5,000 requests/month, enough for daily syncs."
+msgstr ""
+
+#. translators: %s: "Trial → paid conversion" in bold.
+#: admin/views/tabs/tab-general.php:84
+#, php-format
+msgid "The WordPress role(s) that represent a free / trial member. Select one or more. They power the %s metric on your Dashboard. Roles with administrative capabilities are automatically excluded."
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:96
+msgid "Referral sources"
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:98
+msgid "One per line. These are the options you can assign to a customer in the customer panel. Removing a line does not clear customers already tagged with it."
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:104
+msgid "Exempted accounts"
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:106
+msgid "One email per line. Everything the plugin holds for these accounts is removed and they are skipped by every sync. If you want to include transactions from an email address in this list again, remove the email and manually run a full sync from Settings. If any line is not a valid email address, clicking Save changes saves nothing until you fix it."
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:112
+msgid "Target MRR"
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:114
+msgid "Your monthly recurring revenue goal. Shown on the Dashboard as a gap-to-target. Set 0 to hide."
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:125
+msgid "Debug mode"
+msgstr ""
+
+#: admin/views/tabs/tab-general.php:126
+msgid "Log provider API errors and sync diagnostics to the PHP error log. Disable in production to keep logs clean."
+msgstr ""
+
+#: admin/views/tabs/tab-providers.php:18
+msgid "Connect one or more payment providers to begin syncing subscription data."
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:25
+msgid "Configure how and when subscription data is pulled from your connected providers."
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:29
+msgid "Sync frequency"
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:35
+msgid "How often background syncs run automatically."
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:39
+msgid "Historical data limit"
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:45
+msgid "How far back to import data on the first full sync."
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:55
+msgid "Pattern detection"
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:56
+msgid "Detect recurring payments that do not use native subscriptions."
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:61
+msgid "Manual sync"
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:67
+msgid "Sync now"
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:70
+msgid "Cancel sync"
+msgstr ""
+
+#: admin/views/tabs/tab-sync.php:76
+msgid "records processed"
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:63
+msgid "Database Migration Error"
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:191
+msgid "Subscription Analytics is a single-site plugin and does not support WordPress Multisite. Please activate it on an individual site rather than network-wide."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:192
+msgid "Multisite Not Supported"
+msgstr ""
+
+#. translators: 1: Required WordPress version, 2: Current WordPress version
+#: includes/class-sadanalytics-activator.php:211
+#, php-format
+msgid "Sad Subscription Analytics requires WordPress %1$s or higher. You are running WordPress %2$s."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:215
+#: includes/class-sadanalytics-activator.php:273
+msgid "Plugin Activation Error"
+msgstr ""
+
+#. translators: %s: detected database server version string.
+#: includes/class-sadanalytics-activator.php:270
+#, php-format
+msgid "Sad Subscription Analytics requires MySQL 5.7+ or MariaDB 10.2+ (for JSON functions). Detected: %s. Please upgrade your database server."
+msgstr ""
+
+#. translators: %s: comma-separated list of SadAnalytics table names to drop.
+#: includes/class-sadanalytics-activator.php:347
+#, php-format
+msgid "Sad Subscription Analytics: schema mismatch. The <code>wp_sadanalytics_metrics.value</code> column is <code>NOT NULL</code> but plugin v1.6 requires it to be nullable. <code>dbDelta()</code> cannot relax this constraint in place, so an upgrade migration is not supported for this change. Please drop the SadAnalytics tables manually (<code>DROP TABLE IF EXISTS %s</code>) and reactivate the plugin. This will recreate the schema at version 1.6 with the correct column types."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:350
+msgid "SadAnalytics Activation: Schema Drop Required"
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:385
+msgid "Sad Subscription Analytics: wp_sadanalytics_pattern_ignores table was not created. Drop all SadAnalytics tables and reactivate the plugin."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:386
+#: includes/class-sadanalytics-activator.php:440
+msgid "SadAnalytics Activation: Schema Error"
+msgstr ""
+
+#. translators: 1: table name, 2: current engine, 3: table name repeated for ALTER TABLE example
+#: includes/class-sadanalytics-activator.php:418
+#, php-format
+msgid "Sad Subscription Analytics: <code>%1$s</code> is not using the InnoDB storage engine (found: %2$s). SadAnalytics requires InnoDB on transactional tables. Convert via <code>ALTER TABLE %3$s ENGINE=InnoDB</code> and reactivate."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:423
+msgid "SadAnalytics Activation: InnoDB Required"
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:439
+msgid "Sad Subscription Analytics: interval_days column is missing from wp_sadanalytics_subscriptions. Drop all SadAnalytics tables and reactivate the plugin."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:949
+msgid "SadAnalytics v1.5 migration failed dropping wp_sadanalytics_sync_log."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:960
+msgid "SadAnalytics v1.5 migration failed dropping legacy provider_id index on wp_sadanalytics_sync_jobs."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:966
+msgid "SadAnalytics v1.5 migration failed dropping legacy status index on wp_sadanalytics_sync_jobs."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1027
+msgid "SadAnalytics v1.3 migration failed on birth event timestamp fix."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1051
+msgid "SadAnalytics v1.3 migration failed on cancellation event timestamp fix."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1076
+msgid "SadAnalytics v1.9 migration failed backfilling tombstone currency."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1101
+msgid "SadAnalytics v1.12 migration failed adding run_id column."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1111
+msgid "SadAnalytics v1.12 migration failed adding idx_run_id."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1116
+msgid "SadAnalytics v1.12 migration failed adding idx_provider_id."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1133
+msgid "SadAnalytics v1.12 migration failed backfilling run_id."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1141
+msgid "SadAnalytics v1.12 migration failed adding idx_sub_occurred."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1165
+msgid "SadAnalytics v1.13 migration failed adding idx_customer_status."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1191
+msgid "SadAnalytics v1.14 migration failed adding idx_payment_date."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1221
+msgid "SadAnalytics v1.15 migration failed dropping a redundant payments index."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1250
+msgid "SadAnalytics v1.16 migration failed adding customer_id index on wp_sadanalytics_pattern_ignores."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1277
+msgid "SadAnalytics v1.17 migration failed adding referral_source on wp_sadanalytics_customers."
+msgstr ""
+
+#: includes/class-sadanalytics-activator.php:1315
+msgid "SadAnalytics v1.18 migration failed adding idx_referral_source on wp_sadanalytics_customers."
+msgstr ""
+
+#. translators: 1: database table name, 2: the same table name, for the ALTER TABLE example.
+#: includes/class-sadanalytics-activator.php:1386
+#, php-format
+msgid "SadAnalytics v1.19 migration failed converting %1$s to the InnoDB storage engine. If this repeats, run it manually: ALTER TABLE %2$s ENGINE=InnoDB"
+msgstr ""
+
+#. translators: 1: database table name, 2: MySQL error message.
+#: includes/class-sadanalytics-activator.php:1412
+#, php-format
+msgid "SadAnalytics v1.19 migration could not read the cancel_at_period_end column type on %1$s: %2$s"
+msgstr ""
+
+#. translators: %s: database table name.
+#: includes/class-sadanalytics-activator.php:1424
+#, php-format
+msgid "SadAnalytics v1.19 migration failed removing the cancel_at_period_end display width on %s."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:261
+msgid "Something went wrong. The error has been logged."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:294
+#: includes/class-sadanalytics-ajax-handler.php:361
+msgid "API key is required."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:330
+msgid "Connection successful."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:348
+msgid "Cannot save credentials: WordPress security keys are not properly configured. Please define AUTH_KEY and SECURE_AUTH_KEY in wp-config.php."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:391
+msgid "Provider connected successfully."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:397
+msgid "Failed to connect. Please verify your API key and try again."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:548
+msgid "Your settings could not be saved because the exchange-rate API key could not be encrypted. Please define AUTH_KEY and SECURE_AUTH_KEY in wp-config.php."
+msgstr ""
+
+#. translators: %s: the underlying error while storing the exempted-accounts list, ended with a full stop
+#: includes/class-sadanalytics-ajax-handler.php:670
+#, php-format
+msgid "Settings saved, but storing the exempted-accounts list failed: %s Save again to retry."
+msgstr ""
+
+#. translators: %s: the underlying error while removing the exempted accounts, ended with a full stop
+#: includes/class-sadanalytics-ajax-handler.php:687
+#, php-format
+msgid "Settings saved, but removing the exempted accounts failed: %s Save again to retry the removal."
+msgstr ""
+
+#. translators: %s: number of accounts removed
+#: includes/class-sadanalytics-ajax-handler.php:716
+#, php-format
+msgid "Settings saved. %s exempted account removed."
+msgid_plural "Settings saved. %s exempted accounts removed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-sadanalytics-ajax-handler.php:722
+msgid "Exchange rates updated; your figures are being recalculated."
+msgstr ""
+
+#. translators: %s: why the exchange rates could not be fetched, ended with a full stop
+#: includes/class-sadanalytics-ajax-handler.php:726
+#, php-format
+msgid "Exchange rates could not be fetched: %s"
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:743
+#: includes/class-sadanalytics-ajax-handler.php:795
+#: includes/class-sadanalytics-ajax-handler.php:823
+msgid "Sync engine unavailable. Please install Action Scheduler."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:754
+msgid "A sync is already running."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:757
+msgid "No active providers found. Please connect a provider first."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:801
+#: includes/class-sadanalytics-ajax-handler.php:838
+msgid "Invalid job ID."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:808
+msgid "Sync cancelled."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:811
+msgid "Failed to cancel sync job."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:892
+msgid "Diagnostics cleared."
+msgstr ""
+
+#. translators: %s: number of new members who started in this cohort.
+#: includes/class-sadanalytics-ajax-handler.php:944
+#, php-format
+msgid "%s new member started."
+msgid_plural "%s new members started."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %1$s: number of recent cohorts averaged, %2$s: average month-3 retention percentage.
+#: includes/class-sadanalytics-ajax-handler.php:979
+#, php-format
+msgid "Average M3 retention across the last %1$s cohort: %2$s%%."
+msgid_plural "Average M3 retention across the last %1$s cohorts: %2$s%%."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1013
+#: includes/class-sadanalytics-ajax-handler.php:1064
+msgid "All providers"
+msgstr ""
+
+#. translators: %s: number of cancellations for this reason in the last 90 days.
+#: includes/class-sadanalytics-ajax-handler.php:1050
+#, php-format
+msgid "%s cancellation"
+msgid_plural "%s cancellations"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1118
+msgid "Unknown preference key."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1131
+msgid "Invalid date range."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1140
+msgid "Invalid value."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1148
+msgid "Invalid notice ID."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1207
+msgid "Unknown connector."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1380
+msgid "Unauthorized."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:1444
+msgid "Unknown report."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:2328
+msgid "Provider type is required."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:2333
+msgid "Unknown provider."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:2444
+msgid "Subscription not found."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:2448
+msgid "Subscription is not a detected pattern."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:2542
+#: includes/class-sadanalytics-ajax-handler.php:2919
+msgid "Invalid customer ID."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:2593
+msgid "Customer not found."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:2971
+#: includes/class-sadanalytics-ajax-handler.php:3075
+msgid "Invalid subscription ID."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:3348
+msgid "No valid recipient email addresses configured."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:3366
+msgid "Email could not be sent. Check your server mail configuration."
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:3404
+msgid "Sync queued. Waiting for background runner."
+msgstr ""
+
+#. translators: %d: number of records processed so far
+#: includes/class-sadanalytics-ajax-handler.php:3408
+#, php-format
+msgid "Syncing… %d record processed."
+msgid_plural "Syncing… %d records processed."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: total number of records synced
+#: includes/class-sadanalytics-ajax-handler.php:3414
+#, php-format
+msgid "Sync complete. %d record synced."
+msgid_plural "Sync complete. %d records synced."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-sadanalytics-ajax-handler.php:3420
+msgid "Sync failed."
+msgstr ""
+
+#. translators: %s: the reason the sync failed, as a sentence.
+#: includes/class-sadanalytics-ajax-handler.php:3424
+#, php-format
+msgid "Sync failed: %s"
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:3430
+msgid "Finalizing sync (calculating metrics)…"
+msgstr ""
+
+#: includes/class-sadanalytics-ajax-handler.php:3432
+msgid "No sync job found."
+msgstr ""
+
+#: includes/class-sadanalytics-core.php:225
+msgid "Cannot unserialize singleton."
+msgstr ""
+
+#: includes/class-sadanalytics-core.php:490
+#: includes/class-sadanalytics-core.php:522
+msgid "Every 6 hours"
+msgstr ""
+
+#: includes/class-sadanalytics-core.php:495
+#: includes/class-sadanalytics-core.php:523
+msgid "Every 12 hours"
+msgstr ""
+
+#: includes/class-sadanalytics-core.php:500
+msgid "Once a month (SadAnalytics full sync)"
+msgstr ""
+
+#: includes/class-sadanalytics-core.php:505
+msgid "Every minute (SadAnalytics sync tick)"
+msgstr ""
+
+#: includes/class-sadanalytics-core.php:524
+msgid "Daily"
+msgstr ""
+
+#: includes/class-sadanalytics-core.php:634
+msgid "Sad Subscription Analytics: Action Scheduler failed to initialise. Please deactivate and reactivate the plugin, or run composer install in the plugin directory."
+msgstr ""
+
+#. translators: %s: comma-separated currency codes with no exchange rate
+#: includes/class-sadanalytics-currency-converter.php:246
+#, php-format
+msgid "Amounts in %s excluded from totals: no exchange rate."
+msgstr ""
+
+#: includes/class-sadanalytics-customer-tab.php:93
+msgid "Subscribers"
+msgstr ""
+
+#: includes/class-sadanalytics-customer-tab.php:95
+msgid "One-time"
+msgstr ""
+
+#: includes/class-sadanalytics-customer-tab.php:97
+#: includes/class-sadanalytics-report-customers.php:466
+msgid "Unmatched"
+msgstr ""
+
+#: includes/class-sadanalytics-customer-tab.php:100
+msgid "All"
+msgstr ""
+
+#. translators: 1: database table name, 2: MySQL error message.
+#: includes/class-sadanalytics-db-helper.php:180
+#, php-format
+msgid "Could not read the storage engine for %1$s: %2$s"
+msgstr ""
+
+#. translators: 1: site name, 2: week-of date e.g. "May 26"
+#: includes/class-sadanalytics-email-digest-builder.php:138
+#, php-format
+msgid "%1$s: Weekly digest (week of %2$s)"
+msgstr ""
+
+#. translators: %s: signed integer e.g. "+3" or "-1"
+#: includes/class-sadanalytics-email-digest-builder.php:257
+#, php-format
+msgid "%s net subscriber this week"
+msgid_plural "%s net subscribers this week"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-sadanalytics-encryption.php:83
+msgid "Encryption failed: no encryption key is available."
+msgstr ""
+
+#: includes/class-sadanalytics-encryption.php:91
+msgid "Encryption failed: insufficient entropy."
+msgstr ""
+
+#: includes/class-sadanalytics-encryption.php:98
+msgid "Encryption failed."
+msgstr ""
+
+#: includes/class-sadanalytics-encryption.php:118
+msgid "Decryption failed: no encryption key is available."
+msgstr ""
+
+#: includes/class-sadanalytics-encryption.php:123
+msgid "Decryption failed: invalid ciphertext."
+msgstr ""
+
+#: includes/class-sadanalytics-encryption.php:131
+msgid "Decryption failed: ciphertext too short."
+msgstr ""
+
+#: includes/class-sadanalytics-encryption.php:140
+msgid "Decryption failed: authentication tag mismatch."
+msgstr ""
+
+#. translators: 1: line number, 2: the maximum length allowed
+#: includes/class-sadanalytics-exempt-accounts.php:123
+#, php-format
+msgid "Line %1$d is too long (the limit is %2$d characters)."
+msgstr ""
+
+#. translators: 1: line number, 2: the text on that line
+#: includes/class-sadanalytics-exempt-accounts.php:138
+#, php-format
+msgid "Line %1$d is not an email address: %2$s"
+msgstr ""
+
+#. translators: %s: MySQL error message.
+#: includes/class-sadanalytics-exempt-accounts.php:308
+#, php-format
+msgid "Failed to look up exempted-account customers: %s"
+msgstr ""
+
+#. translators: 1: which table's rows failed to delete, 2: MySQL error message.
+#: includes/class-sadanalytics-exempt-accounts.php:365
+#, php-format
+msgid "Failed to remove exempted-account %1$s: %2$s"
+msgstr ""
+
+#: includes/class-sadanalytics-freemius.php:101
+msgid "Thanks for installing Sad Subscription Analytics"
+msgstr ""
+
+#. translators: %s: link to freemius.com
+#: includes/class-sadanalytics-freemius.php:124
+#, php-format
+msgid "Opt in to get emails about security fixes, new features and occasional offers, and to share some basic details about your WordPress setup through %s. It helps us make SadAnalytics work well on sites like yours. The opt-in never sends your payment data or your customers' details. If you skip, SadAnalytics works exactly the same."
+msgstr ""
+
+#: includes/class-sadanalytics-gap-detector-pmpro.php:190
+msgid "Offline PMPro payments"
+msgstr ""
+
+#: includes/class-sadanalytics-gap-detector-renewals.php:99
+msgid "Upcoming renewals"
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:46
+msgid "Monthly recurring revenue: the predictable revenue your active subscriptions bill each month. One-off and lifetime payments are not included."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:47
+msgid "Subscriptions that are currently active, trialing, or past due. Paused and cancelled subscriptions are excluded."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:48
+msgid "Average lifetime value: the total revenue a typical customer brings in over their whole relationship with you."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:49
+msgid "Everyone who has ever paid you at least once, whatever their current status."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:50
+msgid "Monthly recurring revenue from subscriptions whose payment has failed and has not yet been recovered."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:53
+msgid "Of the customers who signed up, the share still subscribed 90 days later. Comes from the cohort engine, so the period control does not change it."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:54
+msgid "Live net revenue retention: last month's revenue base re-measured today (renewals kept, churn removed, upgrades/downgrades applied), divided by that base's starting MRR. Excludes brand-new customers, so it isolates retention of existing revenue."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:55
+msgid "The average number of months a customer stays subscribed before cancelling."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:58
+msgid "The actual money received in this period (all successful charges minus refunds), including one-off and annual payments. This is cash in the door, not recurring run-rate."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:59
+msgid "Customers whose first-ever payment landed inside this period."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:60
+msgid "Subscriptions that cancelled in this period, split into voluntary (chose to leave) and involuntary (failed payment)."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:61
+msgid "The monthly recurring revenue added by new subscriptions that started in this period. It is a per-month figure and excludes one-off sales, so it is much smaller than new cash collected."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:64
+msgid "Monthly recurring revenue from customers who had cancelled earlier and started a new subscription in this period."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:65
+msgid "Extra monthly recurring revenue from existing customers upgrading or adding to their plan."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:66
+msgid "Monthly recurring revenue lost when existing customers downgrade to a cheaper plan."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:67
+msgid "Monthly recurring revenue lost from subscriptions that cancelled in this period."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:68
+msgid "The net change in monthly recurring revenue: new + reactivation + expansion, minus contraction and churn."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:71
+msgid "The share of subscribers who actively chose to cancel during the period."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:72
+msgid "The share of subscribers lost to failed payments during the period."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:73
+msgid "The share of monthly recurring revenue lost to cancellations during the period."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:76
+msgid "Money expected from active subscriptions scheduled to renew in the selected window."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:77
+msgid "How many active subscriptions are scheduled to renew in the selected window."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:80
+msgid "Of the WordPress accounts in a trial role that signed up 30 to 90 days ago, the share that went on to make a successful payment."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:81
+msgid "WordPress users in a trial role who signed up 30 to 90 days ago, whether or not they went on to pay."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:82
+msgid "Of those trial accounts, the ones that went on to make a successful payment."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:83
+msgid "The share of native payment-provider trials that converted into paying subscriptions."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:86
+msgid "Monthly recurring revenue lost to cancellations over the selected range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:87
+msgid "Cash from one-time and lifetime purchases, which add no recurring revenue."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:88
+msgid "Total monthly recurring revenue at the end of the range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:89
+msgid "Of the invoices in the selected range that needed a retry, the share that were paid in the end."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:90
+msgid "Money collected on invoices in the selected range that failed at first and were paid later."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:91
+msgid "Money from failed payments that is still unpaid and not yet recovered."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:92
+msgid "Customers who cancelled earlier and came back with a new subscription in the range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:93
+msgid "Monthly recurring revenue from customers who came back in the range. Counted separately from new MRR."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:94
+msgid "Every customer matching your current filters, counted across all dates rather than the selected range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:95
+msgid "Customers whose first payment landed inside the selected range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:96
+msgid "Customers whose current subscription is active, trialing or past due."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:97
+msgid "Paying customers whose email does not match a WordPress user account."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:98
+msgid "Total successful payment volume in the range, before refunds."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:99
+msgid "Money refunded to customers in the range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:100
+msgid "Payment volume after subtracting refunds."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:101
+msgid "The number of payments in the range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:102
+msgid "Of the subscriptions that started in this range, how many are still active today (counting trialing and past due), not cancelled."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:103
+msgid "Subscriptions that started in this range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:104
+msgid "Of the subscriptions that started in this range, how many have since cancelled."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:105
+msgid "Monthly recurring revenue from the subscriptions that started in this range and are still active. Not your total MRR."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:106
+msgid "Trial accounts that converted to paying customers inside the selected range."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:107
+msgid "Of the native provider trials that ended in the selected range, the share that became paying customers."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:108
+msgid "Of the trial-role WordPress signups in the selected range, the share that have converted so far. Recent ranges read low because new signups have not had time to convert."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:109
+msgid "Total money expected from renewals in the forward window."
+msgstr ""
+
+#: includes/class-sadanalytics-metric-tips.php:112
+msgid "The difference between your measured MRR and the movements we can explain. Usually plan changes made before SadAnalytics started recording upgrade and downgrade amounts. This shrinks over time."
+msgstr ""
+
+#: includes/class-sadanalytics-metrics-calculator.php:2930
+msgid "Other"
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:271
+msgid "Error saving state."
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:273
+msgid "Please enter your API key."
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:274
+msgid "That does not look like a valid key for this provider. Please check it and try again."
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:275
+#: includes/providers/class-sadanalytics-provider-stripe.php:443
+msgid "Connection test failed."
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:277
+msgid "An error occurred. Please try again."
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:279
+msgid "Failed to start sync."
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:280
+msgid "Test mode"
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:281
+msgid "Live mode"
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:284
+msgid "Sync complete"
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:285
+msgid "Sync could not finish"
+msgstr ""
+
+#: includes/class-sadanalytics-onboarding-wizard.php:287
+msgid "Still syncing in the background. You can close this and open the dashboard; it will keep running."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:410
+msgid "Monthly"
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:413
+msgid "Quarterly"
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:416
+msgid "Half-yearly"
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:419
+msgid "Annual"
+msgstr ""
+
+#. translators: %d: number of days between recurring payments
+#: includes/class-sadanalytics-pattern-detector.php:423
+#, php-format
+msgid "every %d day"
+msgid_plural "every %d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-sadanalytics-pattern-detector.php:1453
+msgid "Pattern detection exceeded the 5-minute hard cap during payment fetch."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:1471
+msgid "Pattern detection exceeded the 5-minute hard cap during grouping."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:1562
+msgid "Pattern detection exceeded the 5-minute hard cap before bulk write."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:1620
+msgid "Pattern detection exceeded the 5-minute hard cap during reconciliation."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:1926
+msgid "Failed to update detected subscription row."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:1955
+msgid "Pattern detection exceeded the 5-minute hard cap during payment link update."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:1979
+msgid "Failed to relink payments to detected subscription."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:2024
+msgid "Failed to unlink payments from removed detected subscription rows."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:2038
+msgid "Failed to delete events for superseded detected subscription rows."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:2052
+msgid "Failed to delete superseded detected subscription rows."
+msgstr ""
+
+#: includes/class-sadanalytics-pattern-detector.php:2096
+msgid "Failed to insert a detected subscription row."
+msgstr ""
+
+#: includes/class-sadanalytics-payment-status.php:104
+msgid "Succeeded"
+msgstr ""
+
+#: includes/class-sadanalytics-payment-status.php:106
+msgid "Failed"
+msgstr ""
+
+#: includes/class-sadanalytics-payment-status.php:108
+msgid "Refunded"
+msgstr ""
+
+#: includes/class-sadanalytics-payment-status.php:110
+msgid "Pending"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:69
+msgid "Sad Subscription Analytics stores billing data synced from your connected payment provider, including customer email addresses, names, subscription and payment history. This data is used to calculate revenue and retention analytics, shown in the WordPress admin only to the users allowed to see them (by default, administrators). These records are not sent to any other service. If you turn on its optional error reporting, an error report can quote a payment provider ID, such as a customer ID, with email addresses removed. You can export or erase a customer record from Tools, then Export or Erase Personal Data, using the customer email address."
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:86
+#: includes/class-sadanalytics-privacy.php:101
+msgid "Subscription Analytics Customer Data"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:119
+msgid "Subscription Analytics"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:122
+msgid "Email"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:123
+msgid "Name"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:124
+msgid "Customer ID"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:125
+msgid "First seen"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:126
+msgid "Provider metadata"
+msgstr ""
+
+#: includes/class-sadanalytics-privacy.php:223
+msgid "Subscription Analytics customer records were anonymized. Aggregate revenue and retention totals are retained in anonymized form."
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:104
+msgid "Instagram"
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:105
+msgid "Word of mouth"
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:106
+msgid "Vendor referral"
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:107
+msgid "Newsletter"
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:108
+msgid "Google search"
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:260
+msgid "Unknown referral source."
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:271
+msgid "Could not save the referral source."
+msgstr ""
+
+#: includes/class-sadanalytics-referral-source.php:286
+msgid "That customer could not be found."
+msgstr ""
+
+#. translators: %d: internal customer id
+#: includes/class-sadanalytics-report-cell.php:122
+#, php-format
+msgid "Customer #%d"
+msgstr ""
+
+#: includes/class-sadanalytics-report-cell.php:217
+msgid "< 1 day"
+msgstr ""
+
+#. translators: %d: number of days
+#: includes/class-sadanalytics-report-cell.php:221
+#: includes/class-sadanalytics-report-cell.php:232
+#, php-format
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of months
+#: includes/class-sadanalytics-report-cell.php:227
+#: includes/class-sadanalytics-report-cell.php:243
+#, php-format
+msgid "%d mo"
+msgstr ""
+
+#. translators: %d: number of years
+#: includes/class-sadanalytics-report-cell.php:238
+#, php-format
+msgid "%d yr"
+msgstr ""
+
+#: includes/class-sadanalytics-report-cell.php:259
+msgid "Auto-renew"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:33
+#: includes/class-sadanalytics-report-customers.php:49
+msgid "CUSTOMERS"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:34
+msgid "Customers who converted from a trial to paying, from both provider trials and WordPress trial roles."
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:41
+#: includes/class-sadanalytics-report-customers.php:63
+#: includes/class-sadanalytics-report-reactivation.php:40
+#: includes/class-sadanalytics-report-recovery.php:67
+#: includes/class-sadanalytics-report-subscriptions.php:53
+#: includes/class-sadanalytics-report-transactions.php:61
+msgid "Customer"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:43
+msgid "Converted on"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:44
+#: includes/class-sadanalytics-report-customers.php:65
+#: includes/class-sadanalytics-report-reactivation.php:41
+#: includes/class-sadanalytics-report-subscriptions.php:54
+msgid "Plan"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:46
+msgid "Days to convert"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:305
+msgid "Provider trial conversion"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:307
+msgid "Native trials that ended in this range and became paying."
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:311
+msgid "WordPress signup conversion"
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:313
+msgid "Trial-role signups in this range that have converted so far."
+msgstr ""
+
+#: includes/class-sadanalytics-report-conversions.php:318
+msgid "Trial conversions in range"
+msgstr ""
+
+#: includes/class-sadanalytics-report-customers.php:50
+msgid "Every customer who has ever paid: active, past due, paused, cancelled."
+msgstr ""
+
+#: includes/class-sadanalytics-report-customers.php:68
+msgid "LTV"
+msgstr ""
+
+#: includes/class-sadanalytics-report-customers.php:69
+msgid "Signed up"
+msgstr ""
+
+#: includes/class-sadanalytics-report-customers.php:463
+msgid "New in range"
+msgstr ""
+
+#: includes/class-sadanalytics-report-customers.php:464
+#: includes/class-sadanalytics-subscription-status.php:182
+msgid "Active"
+msgstr ""
+
+#: includes/class-sadanalytics-report-customers.php:485
+msgid "Total, all dates"
+msgstr ""
+
+#: includes/class-sadanalytics-report-group.php:149
+msgctxt "empty group label"
+msgid "(none)"
+msgstr ""
+
+#: includes/class-sadanalytics-report-group.php:161
+msgid "Under 3 months"
+msgstr ""
+
+#: includes/class-sadanalytics-report-group.php:162
+msgid "3-6 months"
+msgstr ""
+
+#: includes/class-sadanalytics-report-group.php:163
+msgid "6-12 months"
+msgstr ""
+
+#: includes/class-sadanalytics-report-group.php:164
+msgid "1-2 years"
+msgstr ""
+
+#: includes/class-sadanalytics-report-group.php:165
+msgid "2 years+"
+msgstr ""
+
+#: includes/class-sadanalytics-report-group.php:166
+msgctxt "tenure band with no start date"
+msgid "Unknown"
+msgstr ""
+
+#. translators: %s: month + day, e.g. "Jul 27"
+#: includes/class-sadanalytics-report-group.php:188
+#, php-format
+msgid "Week of %s"
+msgstr ""
+
+#. translators: 1: range start date 2: range end date
+#: includes/class-sadanalytics-report-range.php:386
+#, php-format
+msgctxt "date range label"
+msgid "%1$s to %2$s"
+msgstr ""
+
+#. translators: 1: range start date 2: range end date, both with short month names
+#: includes/class-sadanalytics-report-range.php:419
+#, php-format
+msgctxt "short date range label"
+msgid "%1$s – %2$s"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:435
+msgid "This month"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:436
+msgid "Last 30 days"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:437
+msgid "This quarter"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:438
+msgid "This year"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:439
+msgid "Last 12 months"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:440
+msgid "All time"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:441
+msgid "Next 7 days"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:442
+msgid "Next 30 days"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:443
+msgid "Next 90 days"
+msgstr ""
+
+#: includes/class-sadanalytics-report-range.php:444
+msgid "Custom"
+msgstr ""
+
+#. translators: %s: earliest date data is available from, e.g. "July 1, 2024".
+#: includes/class-sadanalytics-report-range.php:483
+#, php-format
+msgid "Showing data since %s."
+msgstr ""
+
+#: includes/class-sadanalytics-report-reactivation.php:32
+#: includes/class-sadanalytics-report-recovery.php:52
+#: includes/class-sadanalytics-report-revenue.php:253
+msgid "REVENUE"
+msgstr ""
+
+#: includes/class-sadanalytics-report-reactivation.php:33
+msgid "Customers who came back: a subscription that started after an earlier cancellation. Reactivated MRR is counted separately from new MRR."
+msgstr ""
+
+#: includes/class-sadanalytics-report-reactivation.php:42
+msgid "Reactivated on"
+msgstr ""
+
+#: includes/class-sadanalytics-report-reactivation.php:44
+msgid "Previously cancelled"
+msgstr ""
+
+#: includes/class-sadanalytics-report-reactivation.php:45
+msgid "Gap (days)"
+msgstr ""
+
+#: includes/class-sadanalytics-report-reactivation.php:202
+msgid "Reactivations in range"
+msgstr ""
+
+#: includes/class-sadanalytics-report-reactivation.php:203
+msgid "Reactivated MRR in range"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:53
+msgid "Invoices that needed a retry, and whether the payment was recovered. Reflects providers that report retry data."
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:68
+msgid "Invoice"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:69
+msgid "Amount due"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:70
+msgid "Amount paid"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:71
+msgid "Attempts"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:73
+msgid "Invoice date"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:222
+msgid "Recovery rate"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:223
+msgid "Recovered revenue"
+msgstr ""
+
+#: includes/class-sadanalytics-report-recovery.php:224
+msgid "Not yet recovered"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:178
+msgid "Opening balance"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:252
+msgid "Revenue and MRR"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:254
+msgid "Monthly MRR movement (new, reactivation, expansion, contraction, churn) plus one-off cash. Expansion and contraction are captured from plan changes going forward."
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:271
+msgid "New"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:277
+#: includes/class-sadanalytics-report-revenue.php:822
+msgid "Ending MRR"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:283
+msgid "Adjustments"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:284
+msgid "One-off"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:820
+msgid "Churned MRR"
+msgstr ""
+
+#: includes/class-sadanalytics-report-revenue.php:821
+msgid "One-off revenue"
+msgstr ""
+
+#: includes/class-sadanalytics-report-subscriptions.php:40
+msgid "SUBSCRIPTIONS"
+msgstr ""
+
+#: includes/class-sadanalytics-report-subscriptions.php:41
+msgid "Every recurring subscription: native, detected, and manual."
+msgstr ""
+
+#: includes/class-sadanalytics-report-subscriptions.php:59
+msgid "Next renewal"
+msgstr ""
+
+#: includes/class-sadanalytics-report-subscriptions.php:60
+#: includes/class-sadanalytics-report-subscriptions.php:402
+#: includes/class-sadanalytics-subscription-status.php:190
+msgid "Cancelled"
+msgstr ""
+
+#: includes/class-sadanalytics-report-subscriptions.php:185
+#: includes/class-sadanalytics-subscription-status.php:186
+msgid "Past due"
+msgstr ""
+
+#: includes/class-sadanalytics-report-subscriptions.php:186
+msgid "Unpaid"
+msgstr ""
+
+#: includes/class-sadanalytics-report-subscriptions.php:401
+msgid "Started new"
+msgstr ""
+
+#: includes/class-sadanalytics-report-transactions.php:45
+msgid "TRANSACTIONS"
+msgstr ""
+
+#: includes/class-sadanalytics-report-transactions.php:46
+msgid "Every payment: recurring and one-off, card and manual."
+msgstr ""
+
+#: includes/class-sadanalytics-report-transactions.php:60
+msgid "Date"
+msgstr ""
+
+#: includes/class-sadanalytics-report-transactions.php:350
+msgid "Gross"
+msgstr ""
+
+#: includes/class-sadanalytics-report-transactions.php:351
+msgid "Refunds"
+msgstr ""
+
+#: includes/class-sadanalytics-report-transactions.php:352
+msgid "Net"
+msgstr ""
+
+#: includes/class-sadanalytics-subscription-status.php:184
+msgid "Trialing"
+msgstr ""
+
+#: includes/class-sadanalytics-subscription-status.php:188
+msgid "Paused"
+msgstr ""
+
+#: includes/class-sadanalytics-subscription-status.php:192
+msgid "Pending cancellation"
+msgstr ""
+
+#: includes/class-sadanalytics-transaction-type.php:82
+msgid "Recurring"
+msgstr ""
+
+#: includes/class-sadanalytics-transaction-type.php:84
+msgid "Single payment"
+msgstr ""
+
+#: includes/class-sadanalytics-trial-source.php:37
+msgid "Provider trial"
+msgstr ""
+
+#: includes/class-sadanalytics-trial-source.php:38
+msgid "WordPress role"
+msgstr ""
+
+#: includes/class-sadanalytics-trial-source.php:39
+msgid "Both"
+msgstr ""
+
+#. translators: %s: invalid pref key
+#: includes/class-sadanalytics-user-pref.php:128
+#, php-format
+msgid "Invalid user preference key: %s"
+msgstr ""
+
+#. translators: %s: formatted target MRR amount.
+#: includes/functions.php:874
+#, php-format
+msgid "You are at your %s target."
+msgstr ""
+
+#. translators: 1: formatted amount above target. 2: formatted target MRR amount.
+#: includes/functions.php:885
+#, php-format
+msgid "%1$s above your %2$s target."
+msgstr ""
+
+#. translators: 1: formatted amount below target. 2: formatted target MRR amount.
+#: includes/functions.php:891
+#, php-format
+msgid "%1$s below your %2$s target."
+msgstr ""
+
+#: includes/models/class-sadanalytics-model-pattern-ignore.php:125
+msgid "Failed to insert pattern tombstone."
+msgstr ""
+
+#. translators: %s: provider type identifier
+#: includes/providers/class-sadanalytics-provider-base.php:368
+#, php-format
+msgid "Stored credentials for %s could not be decrypted. WordPress auth salts may have been rotated; please reconnect the provider."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-manual.php:79
+msgid "Could not enable the manual source."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-manual.php:183
+msgid "Manual payments are handled by your connected membership plugin. Manage connectors under Settings."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:205
+msgid "Stripe"
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:353
+#: includes/providers/class-sadanalytics-provider-stripe.php:383
+msgid "Stripe authentication failed. Check your API key."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:388
+msgid "Could not connect to Stripe."
+msgstr ""
+
+#. translators: %s is a comma-separated list of Stripe resource names.
+#: includes/providers/class-sadanalytics-provider-stripe.php:398
+#, php-format
+msgid "Your restricted key is missing read access for: %s. Update the key in the Stripe Dashboard and grant Read permission for each."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:420
+msgid "Charges"
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:421
+msgid "Invoices"
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:422
+msgid "Products and prices (read)"
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:436
+msgid "Invalid API key format or mode mismatch."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:446
+msgid "Failed to save provider credentials."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:620
+msgid "Provider rate limit reached."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:1439
+msgid "That does not look like a valid Stripe secret key. It should start with sk_test_, sk_live_, rk_test_, or rk_live_."
+msgstr ""
+
+#: includes/providers/class-sadanalytics-provider-stripe.php:1459
+msgid "SadAnalytics secures your key with AES-256-GCM encryption."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-manager.php:369
+msgid "Action Scheduler is required for syncing. Please install WooCommerce or the standalone Action Scheduler plugin."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-manager.php:390
+msgid "A sync is already running or queued for this provider."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-manager.php:408
+msgid "Failed to create sync job."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-manager.php:1218
+msgid "No exchange-rate API key or majority currency is set."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-manager.php:1250
+msgid "The exchange-rate service could not be reached."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-manager.php:1257
+msgid "The exchange-rate service rejected the API key."
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: includes/sync/class-sadanalytics-sync-manager.php:1262
+#, php-format
+msgid "The exchange-rate service returned HTTP %d."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-manager.php:1271
+msgid "The exchange-rate service returned an unexpected response."
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-pill.php:89
+msgid "Sync status"
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-settings.php:64
+#: includes/sync/class-sadanalytics-sync-settings.php:85
+msgid "3 months"
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-settings.php:65
+#: includes/sync/class-sadanalytics-sync-settings.php:86
+msgid "6 months"
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-settings.php:66
+msgid "12 months"
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-settings.php:67
+#: includes/sync/class-sadanalytics-sync-settings.php:88
+msgid "18 months"
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-settings.php:68
+msgid "24 months"
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-settings.php:87
+msgid "1 year"
+msgstr ""
+
+#: includes/sync/class-sadanalytics-sync-settings.php:89
+msgid "2 years"
+msgstr ""
+
+#. translators: 1: Required PHP version, 2: Current PHP version
+#: sad-subscription-analytics.php:280
+#, php-format
+msgid "Sad Subscription Analytics requires PHP %1$s or higher. You are running PHP %2$s. Please upgrade your PHP version."
+msgstr ""
+
+#: sad-subscription-analytics.php:297
+msgid "Sad Subscription Analytics: Composer dependencies missing. Run composer install."
+msgstr ""
+
+#: sad-subscription-analytics.php:307
+msgid "Sad Subscription Analytics: Action Scheduler not found. Please reinstall the plugin."
+msgstr ""

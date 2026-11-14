@@ -1,0 +1,376 @@
+/*!
+ * SadAnalytics admin design tokens — Phase 13 M2.
+ *
+ * Single source of truth for the --sadanalytics-* custom property namespace.
+ * Lifted from admin-common.css (the canonical --sadanalytics-* block) and from
+ * admin-settings.css (the .sadanalytics-settings-wrap alias block, renamed to the
+ * --sadanalytics-* namespace at the values currently in use — no visual change).
+ *
+ * Consumers: EVERY admin stylesheet in assets/css/ reads these tokens. That is
+ * stated as a rule rather than a list because the list that used to stand here
+ * named five files and was already short of the truth when it was written --
+ * and its trailing "and any future admin CSS" did not cover the stylesheets
+ * that already existed. Grepping the assets/css directory for `var(--sadanalytics-`
+ * answers the membership question at the tip; nothing here needs to restate it.
+ * (The grep is spelled out in words rather than as a glob on purpose: a `/`
+ * followed by a `*` inside a CSS comment is a stray open-comment marker to any
+ * scanner that counts them, even though CSS comments do not nest.)
+ *
+ * No selectors here — only :root custom property declarations.
+ */
+
+:root {
+	/* --- Primary palette (magenta-pink) --- */
+	--sadanalytics-primary:         #E91E63;
+	--sadanalytics-primary-dark:    #C2185B;
+	--sadanalytics-primary-darker:  #AD1457;
+	--sadanalytics-primary-light:   #FCE4EC;
+	--sadanalytics-primary-mid:     #F48FB1;
+
+	/* ⚠ THE ACCESSIBLE BRAND PINK, AND THE REASON IS RECORDED HERE ONCE.
+	   --sadanalytics-primary measures 4.35:1 on white, under the 4.5:1 that text below
+	   14pt bold needs, so every rule IN THESE STYLESHEETS painting brand pink
+	   AGAINST WHITE -- as a fill under white lettering, or as small pink text on
+	   a white surface -- cites this token instead. It measures 4.52:1 on white.
+
+	   ⚠ "IN THESE STYLESHEETS" IS LOAD-BEARING, AND THE UNQUALIFIED VERSION OF
+	   THIS SENTENCE WAS FALSE. The email digest template cannot cite a custom
+	   property -- mail clients do not resolve them -- so it carries brand-pink
+	   hexes literally and is outside the reach of any token move. Anything done
+	   here has to be done there by hand, with its own measurement against its own
+	   grounds, which are not white.
+
+	   Why --sadanalytics-primary is not simply darkened to this value: it is also the
+	   fill for the onboarding step dots and icon gradient, both progress bars,
+	   the settings toggle track, the focus outlines and the active tab
+	   underline, and several icon and link colours. None of those carries text.
+	   The icon ones are SVG glyphs (.sadanalytics-dr-preset svg, .sadanalytics-callout-icon svg,
+	   .sadanalytics-onboarding-icon--primary), so SC 1.4.11 applies to them at 3:1, not
+	   SC 1.4.3 at 4.5:1; the link one is a text-decoration-color, an underline
+	   rather than a letterform. Moving the token would restyle the whole product
+	   for a bar it does not have to clear. That is a brand decision, not a
+	   contrast fix.
+
+	   ⚠ AND THIS TOKEN HAS A HAND-COPIED TWIN NO var() CENSUS CAN SEE, exactly as
+	   --sadanalytics-ink-400 does. Its rgb is written out as rgba(230,23,93, ...) in the
+	   focus ring and badge box-shadows in admin-components.css and
+	   admin-settings.css, because a box-shadow needs an alpha and a hex token
+	   cannot supply one. MOVE THOSE TOO whenever this value moves; each carries a
+	   comment naming this token, and none of them is a text surface.
+
+	   ⚠ THIS TOKEN IS FOR WHITE GROUNDS ONLY. On --sadanalytics-primary-light #FCE4EC it
+	   measures 3.76:1 and still fails; pink text on the pink callout uses
+	   --sadanalytics-primary-dark (4.88:1) instead. Resolve the real background before
+	   reaching for this. */
+	--sadanalytics-primary-aa:      #E6175D;
+
+	/* --- Semantic ---
+	   --sadanalytics-warn / --sadanalytics-warn-bg / --sadanalytics-info are declared once, in the
+	   redesign :root block below (Task 34 consolidation: the redesign values
+	   were judged canonical from provenance + active-maintenance evidence;
+	   see the commit that merged these). --- */
+	--sadanalytics-success:         #16A34A;
+	--sadanalytics-error:           #DC2626;
+	/* ⚠ THE AA-SAFE SIBLING OF --sadanalytics-error, AND THE REASON IT IS A SIBLING RATHER
+	   THAN A DARKER --sadanalytics-error. Not every use of that token is `color:` -- it is
+	   also cited by a background-color, a border, a border-color and a border-left,
+	   so moving it would restyle non-text surfaces to fix a text problem. Same reasoning, and same shape, as --sadanalytics-primary-aa.
+	   The failing site is .sadanalytics-connection-message.sadanalytics-error, which paints error
+	   text on its own #fee2e2 tint: #DC2626 measures 3.95:1 there. #CB2323 is the
+	   lightest value on that hue ray reaching 4.5:1 against #fee2e2 (4.52); one
+	   step lighter (#CC2323) gives 4.49 and misses. Use this ONLY for error text
+	   on a tinted error ground; error text on white already passes with the base
+	   token. */
+	--sadanalytics-error-aa:        #CB2323;
+	--sadanalytics-error-bg:        #FEE2E2;
+	--sadanalytics-warning:         #F59E0B;
+
+	/* --- Text (canonical) --- */
+	--sadanalytics-text:            #2D2D2D;
+	--sadanalytics-text-light:      #666666;
+
+	/* --- Text (settings-derived shades — preserved from .sadanalytics-settings-wrap
+	   aliases for no-regression migration) --- */
+	--sadanalytics-text-strong:     #111827;
+	--sadanalytics-text-2:          #374151;
+	/* ⚠ WAS #6B7280, WHICH FAILED AA ON THE TWO GROUNDS IT ACTUALLY SITS ON:
+	   4.29:1 on #f1f1f4 (.sadanalytics-tip-mark) and 4.39:1 on #f3f4f6 (.sadanalytics-badge--none).
+	   ⚠⚠ NEITHER WAS VISIBLE TO ANY var() CENSUS THIS PROGRAMME RAN, AND THEY WERE
+	   MISSED FOR TWO DIFFERENT REASONS. Giving both one explanation is what made
+	   the earlier version of this note false.
+	     .sadanalytics-tip-mark cites a custom property on BOTH sides -- `background:
+	     var(--sadanalytics-bg-section, #f1f1f4)` and `color: var(--sadanalytics-text-3, #8a8a93)`.
+	     That is the EASIEST possible case for a reference census, and what missed
+	     it was fallback resolution: a resolver that takes the first hex in the
+	     value reads the dead #8a8a93 rather than the declared token, and reports a
+	     colour nothing paints.
+	     .sadanalytics-badge--none hard-codes only its GROUND (`background: #f3f4f6`). A
+	     reference census can see its colour and has nothing to measure it against.
+	   The third failure mode -- a rule citing a token on NEITHER side, which no
+	   reference census can reach at all -- is what .sadanalytics-detected-badge was, and
+	   that one belongs to --sadanalytics-ink-500; its reasoning is on the rule itself.
+	   ⚠ IT IS NOT THE ONLY RULE HARD-CODING BOTH SIDES, and an earlier draft of
+	   this note said it was. Roughly a score of them do -- the status pills, the
+	   notices, the provider icons -- which is exactly why the guard on these
+	   stylesheets sweeps the RULES rather than censusing token references.
+	   Every var() reference to this token is `color:` -- no border, no background --
+	   so darkening changes text only. #676E7C is the lightest value on this hue ray clearing 4.5:1 on
+	   #f1f1f4, the darkest ground it renders on: 4.55 there, 4.66 on #f3f4f6,
+	   4.74 on bg-page, 4.91 on #fafafa, 5.12 on white. One step lighter (#686F7D)
+	   gives 4.48 and misses. */
+	--sadanalytics-text-3:          #676E7C;
+	/* ⚠ WAS #9CA3AF, WHICH FAILED AA ON EVERY GROUND IT RENDERS ON: 2.5388 on
+	   --sadanalytics-white, 2.3507 on --sadanalytics-bg-page, and 2.4295 on the #f9fafb that
+	   .sadanalytics-input:disabled declares in its own rule -- the worst text token in
+	   this file.
+	   ⚠ AN EARLIER VERSION OF THAT LINE NAMED --sadanalytics-bg-raised (2.4550) AND
+	   OMITTED #f9fafb. Its three RATIOS were each correct; its ENUMERATION was
+	   not, which is the harder error to see because every number checks out.
+	   No text-4 rule renders on bg-raised: the rules painting that token are
+	   .sadanalytics-subnav, .sadanalytics-manual-table thead th, .sadanalytics-report-table thead th, and
+	   the report subtotal and grand-total rows, and no text-4 rule shares a
+	   selector root with any of them. That is a SELECTOR-ROOT result, not a
+	   rendered one -- nesting could still put one inside another, so re-measure
+	   against #FBFBFC before doing it.
+	   Every var() reference is `color:`, so darkening
+	   changes text only and has no border or background collateral.
+	   Its non-exempt sites and the ground each actually paints on:
+	   .sadanalytics-pagination-links .dots sits on the shell (--sadanalytics-bg-page),
+	   .sadanalytics-drawer-wp-unmatched em on the drawer panel (--sadanalytics-white), and
+	   .sadanalytics-pw-toggle on the settings provider card (--sadanalytics-white). #6A717D is
+	   the lightest value on this hue ray (G = R + 7, B = R + 19) clearing 4.5:1
+	   on --sadanalytics-bg-page, the darkest of those three: 4.55 there, 4.75 on
+	   bg-raised, 4.92 on white. One step lighter (#6B727E) gives 4.49 and
+	   misses.
+	   ⚠ THE FOURTH REFERENCE, .sadanalytics-input:disabled, IS EXEMPT AND STAYS EXEMPT --
+	   an inactive UI component, outside SC 1.4.3. It still reads as disabled:
+	   on its own #f9fafb ground this value gives 4.71:1 against the 16.98:1 of
+	   the --sadanalytics-text-strong an enabled input paints, so it remains the visibly
+	   lighter of the two.
+	   ⚠⚠ FOUR TOKENS NOW OCCUPY ONE VISUAL STEP, ACROSS TWO FAMILIES. An earlier
+	   version of this note warned that text-4 sat "very close to" --sadanalytics-text-3,
+	   and that pair is the FARTHEST APART of the three. Measured BETWEEN the
+	   token values (not against a ground):
+	     --sadanalytics-text-3 #676E7C : --sadanalytics-ink-500 #6D6D76 = 1.0003
+	     --sadanalytics-text-4 #6A717D : --sadanalytics-ink-400 #707079 = 1.0027
+	     --sadanalytics-text-3 #676E7C : --sadanalytics-text-4 #6A717D = 1.0422
+	   The two CROSS-FAMILY pairs are the collision. 1.0003 is the same colour to
+	   three decimals. Nobody chose this: text-4 and ink-400 were each darkened
+	   for their OWN AA failure, against their own grounds, and neither move
+	   could see the other family.
+	   ⚠ THE DEFECT IS DUPLICATION, NOT ORDER -- THERE IS NO INVERSION IN EITHER
+	   LADDER. Both run strictly dark-to-light on white: text 17.7397 / 10.3074 /
+	   5.1243 / 4.9169, ink 17.7168 / 14.8946 / 10.4436 / 7.7298 / 5.1228 /
+	   4.9034 / 1.4780. So there is nothing here for a contrast sweep to fix.
+	   What is open is whether four names still earn four values, and that is a
+	   token-consolidation decision -- it changes what every consumer of all four
+	   renders, so it does not belong to whichever accessibility pass notices it
+	   next. */
+	--sadanalytics-text-4:          #6A717D;
+
+	/* --- Surfaces / borders --- */
+	--sadanalytics-white:           #FFFFFF;
+	--sadanalytics-surface:         #FFFFFF;
+	--sadanalytics-bg:              #FAFAFA;
+	--sadanalytics-border:          #E0E0E0;
+	--sadanalytics-border-light:    #E5E7EB;
+
+	/* --- Font stacks (system only — no Google Fonts per Phase 13 mandate)
+	   --sadanalytics-font-sans / -serif / -mono are declared once, in the redesign
+	   :root block below (Task 34 consolidation). --- */
+
+	/* --- Radius --- */
+	--sadanalytics-radius-sm:       4px;
+	--sadanalytics-radius-md:       8px;
+	--sadanalytics-radius-lg:       12px;
+	--sadanalytics-radius-full:     9999px;
+
+	/* --- Shadows --- */
+	--sadanalytics-shadow-sm:       0 1px 2px 0 rgb(0 0 0/.05);
+	--sadanalytics-shadow-base:     0 1px 3px rgb(0 0 0/.08), 0 1px 2px -1px rgb(0 0 0/.05);
+	--sadanalytics-shadow-md:       0 4px 12px -2px rgb(0 0 0/.08), 0 2px 6px -2px rgb(0 0 0/.04);
+	--sadanalytics-shadow-lg:       0 4px 16px rgba(0, 0, 0, 0.1);
+
+	/* --- Timing ---
+	   --sadanalytics-ease is declared once, in the redesign :root block below
+	   (Task 34 consolidation). --- */
+
+	/* --- Cohort retention heatmap ramp --- */
+	--sadanalytics-cohort-1:        #FCE4EC; /* <50%   */
+	--sadanalytics-cohort-2:        #F8BBD0; /* 50-60% */
+	--sadanalytics-cohort-3:        #F48FB1; /* 60-70% */
+	--sadanalytics-cohort-4:        #F06292; /* 70-80% */
+	--sadanalytics-cohort-5:        #EC407A; /* 80-90% */
+	--sadanalytics-cohort-6:        #E6175D; /* >=90%  -- the only ramp step whose label is WHITE, so it alone must reach 4.5:1 against white (4.52:1). See the crossover note in admin-cohorts.css.
+	   ⚠ IT HOLDS THE SAME HEX AS --sadanalytics-primary-aa AND MUST NOT BE POINTED AT IT. The two answer
+	   independent requirements that happen to coincide today: this one is the DARKEST STEP OF A
+	   SIX-BAND RAMP whose luminances must stay strictly decreasing, that one is the brand pink at
+	   4.5:1 on white. Aliasing them would let a ramp retune silently restyle every primary button. */
+}
+
+/* ============================================================
+   Admin UI Redesign tokens — lifted verbatim from the design
+   handoff (prototype/styles/base.css).
+   Introduces a new neutral ink ramp + semantic quartets + system-font
+   stacks consumed by the redesigned shell, components, and page CSS.
+   The brand --sadanalytics-primary* hexes match; --sadanalytics-primary-soft / -tint are new.
+
+   Task 34 (2026-08-14): warn / warn-bg / info / font-sans / font-serif /
+   font-mono / ease no longer carry a "-redesign" suffix. They were
+   duplicated against the first :root block above at different values;
+   the redesign values were established as canonical (provenance comment
+   below plus this block being the only one under active maintenance
+   since 2026-06-08, versus the first block frozen since creation) and
+   are now the SINGLE declaration for each, consumed namespace-wide.
+   ============================================================ */
+:root {
+  /* ---- Brand accents added by the redesign (base --sadanalytics-primary* live in the
+     first :root block above with identical hexes) ---- */
+  --sadanalytics-primary-soft:   #FCE4EC;
+  --sadanalytics-primary-tint:   #FDF2F6;
+
+  /* ---- Neutral ink ramp (cool, enterprise) ---- */
+  --sadanalytics-ink-900: #18181B;   /* page titles */
+  --sadanalytics-ink-800: #27272A;
+  --sadanalytics-ink-700: #3F3F46;   /* body strong */
+  --sadanalytics-ink-600: #52525B;
+  /* ⚠ WAS #71717A, WHICH ALSO FAILED AA -- 4.47:1 on --sadanalytics-bg-page and 4.29:1 on
+     --sadanalytics-bg-section, both under 4.5. Every var() reference is `color:`, so
+     darkening it changes text only and has no border or background collateral.
+     #6D6D76 is the LIGHTEST value in this family (R = G, B = R + 9) that clears
+     4.5:1 on --sadanalytics-bg-section #f1f1f4, the darkest ground declared anywhere in
+     this file: 4.54 there, 4.74 on bg-page, 4.91 on sunken, 4.95 on raised,
+     5.12 on white. One step lighter (#6E6E77) gives 4.478 on that ground and
+     misses, so the choice is minimal. */
+  --sadanalytics-ink-500: #6D6D76;   /* secondary text */
+  /* muted / captions. ⚠ WAS #A1A1AA, WHICH FAILED ON EVERY GROUND IT PAINTS:
+     2.37:1 on --sadanalytics-bg-page, 2.46 on --sadanalytics-bg-sunken, 2.48 on --sadanalytics-bg-raised,
+     2.56 on --sadanalytics-surface. All 38 var() references are `color:` -- no border, no
+     background, no outline -- so darkening it changes text only.
+     ⚠ BUT IT HAS ONE TWIN NO var() CENSUS CAN SEE: the select chevron in
+     admin-components.css hard-codes this value inside a data-URI SVG, because a
+     data URI cannot resolve a custom property. It was already stale once. MOVE
+     IT TOO whenever this moves. The value is
+     the LIGHTEST in this neutral family (R = G, B = R + 9) reaching 4.5:1 on
+     --sadanalytics-bg-page, the darkest ground it actually appears on: 4.54:1 there,
+     4.70 on sunken, 4.74 on raised, 4.90 on white. One step lighter (#71717A)
+     gives 4.47 and misses.
+     ⚠ AN EARLIER DRAFT OF THIS NOTE SAID THE 400/500 PAIR HAD CONVERGED AND THE
+     SCALE NO LONGER RAN LIGHT-TO-DARK. That was true for exactly as long as
+     ink-500 sat at #71717A. It has since been darkened to #6D6D76 for its own AA
+     failure, so the pair is correctly ordered again and no exception is needed.
+     ⚠⚠ AND THE GROUND NAMED ABOVE IS NOT THE DARKEST ONE DECLARED IN THIS FILE.
+     --sadanalytics-bg-section #f1f1f4 is darker than --sadanalytics-bg-page, and this value scores
+     only 4.35:1 against it. It stands because ink-400 does not RENDER on that
+     ground: exactly four rules paint --sadanalytics-bg-section (.sadanalytics-tip-mark,
+     .sadanalytics-conn-note code, .sadanalytics-manual-explainer-note, .sadanalytics-group-panel > td) and
+     no ink-400 rule shares a selector root with any of them.
+     ⚠ THAT IS A SCANNER RESULT, NOT A RENDERED ONE -- nesting could still put
+     ink-400 inside one of those four. Putting it there is a known hazard, not a
+     new discovery: re-measure against #f1f1f4 before doing it. */
+  --sadanalytics-ink-400: #707079;
+  /* ⚠ DELIBERATELY NOT DARKENED -- THIS IS A RECORDED VERDICT, NOT AN OVERSIGHT.
+     It measures 1.37:1 on --sadanalytics-bg-page, 1.42:1 on --sadanalytics-bg-sunken and 1.48:1 on
+     white, so a sweep reading the declaration alone will keep reporting it. The
+     middle figure is the one an earlier version of this note did not carry, and
+     it is the ground of the ONE foreground use with a ground of its own: the
+     empty heatmap cell paints --sadanalytics-bg-sunken in its own body, so neither of the
+     other two figures describes it. Of its 12
+     references, FIVE are borders and one is a
+     chart-swatch background
+     that JS repaints -- all SC 1.4.11 at 3:1, not SC 1.4.3. Of the remaining
+     foreground uses, four are the &mdash; no-data placeholder, one a decorative
+     middot, one an aria-hidden sort arrow. THERE IS NO PROSE ON THIS TOKEN.
+     The five borders are FOUR :hover border-colors -- .sadanalytics-plain-btn, .sadanalytics-dr-btn,
+     .sadanalytics-role-chip, and ONE :is() list covering the whole text-like control
+     family -- .input, .sadanalytics-select, bare select, input:not([type]), and
+     input[type=] text, email, search, number, url, tel, password and date,
+     each scoped to .sadanalytics-shell or one of the three modals
+     -- PLUS ONE THAT IS NOT A HOVER STATE AT ALL: the
+     cohort callout's resting `border-left: 3px solid` on
+     .sadanalytics-cohorts-callout .sadanalytics-attn-card.
+     ⚠ AN EARLIER VERSION OF THIS NOTE CALLED ALL FIVE "hover borders" AND
+     CALLED THE :is() LIST "date-input". A LATER ONE PUT A DIGIT ON THAT LIST
+     AND THEN LEFT `.input` OUT OF THE MEMBERS IT ENUMERATED, so the digit was
+     short by the one member that is not `sadanalytics-`-prefixed. All three understate
+     the blast radius, on two different axes: the :is() list is the WIDEST of
+     the five (every text-like control in the shell and the three modals, not
+     one control type), and the cohort callout is the only one a user does
+     not have to hover to see, so it is the only one whose restyle is
+     unconditional. Darkening this token would restyle five borders -- four of
+     them hover states -- and the swatch, for no 1.4.3 benefit.
+     ⚠ THE SIZE OF THAT :is() LIST IS DELIBERATELY NOT WRITTEN DOWN. It was
+     wrong the one time it was, and adding a selector to the rule would make
+     any replacement digit wrong again. Read the rule in admin-components.css
+     when the exact membership matters. */
+  --sadanalytics-ink-300: #D4D4D8;
+
+  /* ---- Surfaces & lines ----
+     --sadanalytics-surface is declared once, in the first :root block above (identical
+     #FFFFFF value in both the canonical and redesign palettes, merged rather
+     than duplicated, per Task 25). ---- */
+  --sadanalytics-bg-page:          #F6F6F7;   /* page background */
+  --sadanalytics-bg-sunken:   #FAFAFA;
+  --sadanalytics-bg-raised:   #FBFBFC;
+  --sadanalytics-line:        #ECECEE;   /* hairline borders */
+  --sadanalytics-line-strong: #E0E0E3;
+
+  /* ---- Semantic ---- */
+  --sadanalytics-pos:      #15803D;  --sadanalytics-pos-bg: #ECFDF3;  --sadanalytics-pos-line: #ABEFC6;  --sadanalytics-pos-dot: #16A34A;
+  --sadanalytics-neg:      #B42318;  --sadanalytics-neg-bg: #FEF3F2;  --sadanalytics-neg-line: #FECDCA;
+  --sadanalytics-warn:     #B54708;  --sadanalytics-warn-bg: #FFFAEB; --sadanalytics-warn-line: #FEDF89; --sadanalytics-warn-dot: #D97706;
+  /* --sadanalytics-info-bg / --sadanalytics-info-line were deleted at the phase-3 gate: they went
+     dead when task 28 removed the dead .pill.st-* rules that consumed them.
+     --sadanalytics-info itself survives — its one consumer is the 4px border-left on
+     .sadanalytics-notice-info in admin-components.css. */
+  --sadanalytics-info:     #1849A9;
+
+  /* ---- Typography ---- */
+  --sadanalytics-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+  --sadanalytics-font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --sadanalytics-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* ---- Radius ---- */
+  --sadanalytics-r-sm: 4px;
+  --sadanalytics-r-md: 6px;
+  --sadanalytics-r-lg: 10px;
+  --sadanalytics-r-xl: 14px;
+  --sadanalytics-r-full: 999px;
+
+  /* ---- Shadow (subtle) ---- */
+  --sadanalytics-sh-xs: 0 1px 2px rgba(24,24,27,0.04);
+  /* --sadanalytics-sh-sm deleted at the phase-3 gate: zero var() consumers plugin-wide. */
+  --sadanalytics-sh-lg: 0 12px 40px rgba(24,24,27,0.14);
+  --sadanalytics-sh-pop: 0 8px 28px rgba(24,24,27,0.12);
+
+  --sadanalytics-ease: 160ms cubic-bezier(.4,0,.2,1);
+
+  /* ---- Vertical rhythm ----
+     Single source of truth for the gap between stacked blocks (panels, cards,
+     toolbars, tables, control strips, footer) AND the gap below the sticky
+     header before the page content. Change this one value to retune every
+     page's spacing uniformly. */
+  --sadanalytics-block-gap: 25px;
+
+  /* ---- Legacy prototype aliases ----
+     A handful of prototype CSS blocks still reference these older token names
+     with an inline fallback. They are defined here (at the values those
+     fallbacks already render) so every reference resolves consistently,
+     including the one var(--sadanalytics-bg-section) call that had no inline fallback.
+     Do not add new usages — prefer the --sadanalytics-ink-*, --sadanalytics-surface and
+     --sadanalytics-bg-* tokens.
+     ⚠ THOSE NAMES ARE COMMA-SEPARATED ON PURPOSE. Written as a slash list the
+     star and slash sit adjacent, which closes this comment early; the rest of
+     the sentence then parses as an invalid declaration and a conforming parser
+     discards through the next semicolon, silently dropping --sadanalytics-dark below.
+     That is what used to happen here -- confirmed in chromium, --sadanalytics-dark empty
+     while --sadanalytics-mid resolved. Nothing rendered differently because all three
+     --sadanalytics-dark call sites pass #1a1a2e as their inline fallback. */
+  --sadanalytics-dark:             #1a1a2e;
+  --sadanalytics-mid:              #4a4a6a;
+  --sadanalytics-soft:             #6b6b85;
+  --sadanalytics-light-bg:         #f8f8fc;
+  --sadanalytics-bg-card:          #ffffff;
+  --sadanalytics-bg-section:       #f1f1f4;
+  --sadanalytics-primary-gradient: linear-gradient(135deg, var(--sadanalytics-primary), var(--sadanalytics-primary-darker));
+}

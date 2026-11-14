@@ -1,0 +1,413 @@
+/*!
+ * SadAnalytics onboarding wizard — Phase 17.
+ *
+ * Follows design/styles/admin.css .wiz-* styles mapped to .sadanalytics-onboarding-*
+ * class names. Uses --sadanalytics-* tokens only — no new CSS variables.
+ *
+ * Depends on admin-tokens.css, admin-common.css, admin-components.css.
+ */
+
+/* ── Backdrop ── */
+.sadanalytics-onboarding-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100000; /* above WP admin bar (z-index 99999) */
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 40px;
+}
+.sadanalytics-onboarding-modal[hidden] {
+	display: none;
+}
+.sadanalytics-onboarding-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(20, 24, 30, 0.55);
+	backdrop-filter: blur(2px);
+}
+
+/* ── Panel ── */
+.sadanalytics-onboarding-panel {
+	position: relative;
+	width: 620px;
+	max-width: 100%;
+	background: #fff;
+	border-radius: 16px;
+	box-shadow: 0 28px 80px rgba(0, 0, 0, 0.32), 0 4px 12px rgba(0, 0, 0, 0.12);
+	overflow: hidden;
+}
+
+/* ── Close button ── */
+.sadanalytics-onboarding-close {
+	position: absolute;
+	top: 16px;
+	right: 16px;
+	width: 28px;
+	height: 28px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--sadanalytics-text-3);
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	transition: background var(--sadanalytics-ease), color var(--sadanalytics-ease);
+	z-index: 1;
+}
+.sadanalytics-onboarding-close:hover {
+	background: var(--sadanalytics-bg);
+	color: var(--sadanalytics-text);
+}
+
+/* ── Progress row (dots + step label) ── */
+.sadanalytics-onboarding-progress {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 22px 56px 0 40px; /* right pad clears the absolute-positioned close button */
+}
+.sadanalytics-onboarding-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 999px;
+	background: var(--sadanalytics-border);
+	flex-shrink: 0;
+	transition: background var(--sadanalytics-ease), box-shadow var(--sadanalytics-ease);
+}
+.sadanalytics-onboarding-dot[data-state="done"] {
+	background: var(--sadanalytics-primary);
+}
+.sadanalytics-onboarding-dot[data-state="active"] {
+	background: var(--sadanalytics-primary);
+	box-shadow: 0 0 0 4px var(--sadanalytics-primary-light);
+}
+.sadanalytics-onboarding-step-label {
+	margin-left: auto;
+	font: 600 12px/1 var(--sadanalytics-font-sans);
+	color: var(--sadanalytics-text-3);
+}
+
+/* ── Body ── */
+.sadanalytics-onboarding-body {
+	padding: 28px 40px 0;
+	text-align: center;
+}
+
+/* ── Icon square ── */
+.sadanalytics-onboarding-icon {
+	width: 56px;
+	height: 56px;
+	border-radius: 14px;
+	background: var(--sadanalytics-primary-gradient, linear-gradient(135deg, var(--sadanalytics-primary) 0%, var(--sadanalytics-primary-dark) 100%));
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0 auto 20px;
+}
+/* ⚠ 3.61:1, AND THAT PASSES. RECORDED SO THE NEXT SWEEP DOES NOT "FIX" IT.
+   This rule paints an SVG GLYPH, not text, so the bar is SC 1.4.11 (non-text
+   contrast) at 3:1 -- not SC 1.4.3 at 4.5:1. A contrast scan that reads
+   `color:` alone cannot tell the two apart and will keep reporting this site;
+   the answer is 3.61 >= 3.0. Do not darken it to --sadanalytics-primary-aa: that token
+   exists for TEXT painted in the brand pink, and using it here would move an
+   icon that already conforms. */
+.sadanalytics-onboarding-icon--primary {
+	background: var(--sadanalytics-primary-light);
+	color: var(--sadanalytics-primary);
+}
+.sadanalytics-onboarding-icon--stripe {
+	background: linear-gradient(135deg, #635BFF 0%, #4B47B7 100%);
+	color: #fff;
+}
+.sadanalytics-onboarding-icon--spinning svg {
+	animation: sadanalytics-spin 1.2s linear infinite;
+}
+@keyframes sadanalytics-spin {
+	from { transform: rotate(0deg); }
+	to   { transform: rotate(360deg); }
+}
+
+/* ── Headings + lead text ── */
+.sadanalytics-onboarding-title {
+	font-size: 24px;
+	font-weight: 500;
+	letter-spacing: -0.02em;
+	color: var(--sadanalytics-text-strong);
+	margin: 0 0 10px;
+	line-height: 1.25;
+}
+.sadanalytics-onboarding-lead {
+	font-size: 14px;
+	color: var(--sadanalytics-text-2);
+	line-height: 1.6;
+	margin: 0 0 22px;
+}
+
+/* ── Fields ── */
+.sadanalytics-onboarding-field {
+	text-align: left;
+	margin-bottom: 14px;
+}
+.sadanalytics-onboarding-field--narrow {
+	max-width: 320px;
+	margin-left: auto;
+	margin-right: auto;
+}
+.sadanalytics-onboarding-field-label {
+	display: block;
+	font: 500 13px/1 var(--sadanalytics-font-sans);
+	color: var(--sadanalytics-text);
+	margin-bottom: 6px;
+}
+/* Scoped under .sadanalytics-onboarding-modal so the soft border wins over WordPress
+   core's .wp-core-ui input/select rule (which forces a darker #949494 border). */
+.sadanalytics-onboarding-modal .sadanalytics-onboarding-input {
+	width: 100%;
+	padding: 8px 10px;
+	border: 1px solid var(--sadanalytics-border);
+	border-radius: 6px;
+	font-size: 14px;
+	color: var(--sadanalytics-text);
+	background: #fff;
+	box-sizing: border-box;
+	transition: border-color var(--sadanalytics-ease), box-shadow var(--sadanalytics-ease);
+}
+.sadanalytics-onboarding-modal .sadanalytics-onboarding-input:focus {
+	outline: none;
+	border-color: var(--sadanalytics-primary);
+	box-shadow: 0 0 0 3px var(--sadanalytics-primary-light);
+}
+.sadanalytics-onboarding-field-hint {
+	display: block;
+	font-size: 12px;
+	color: var(--sadanalytics-text-3);
+	margin-top: 5px;
+	line-height: 1.5;
+}
+.sadanalytics-onboarding-field-hint a {
+	/* 12px pink text on the white .sadanalytics-onboarding-panel: 4.5:1 applies and
+	   --sadanalytics-primary gives 4.35:1. See --sadanalytics-primary-aa in admin-tokens.css. */
+	color: var(--sadanalytics-primary-aa);
+}
+
+/* ── Key meta row: mode badge (left) + help link (right) ── */
+.sadanalytics-onboarding-key-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 6px;
+}
+.sadanalytics-onboarding-key-meta .sadanalytics-onboarding-field-hint {
+	margin-top: 0;
+}
+.sadanalytics-onboarding-mode-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex-shrink: 0;
+	font: 600 11px/1 var(--sadanalytics-font-sans);
+	padding: 3px 9px;
+	border-radius: 999px;
+}
+.sadanalytics-onboarding-mode-badge[hidden] {
+	display: none;
+}
+.sadanalytics-onboarding-mode-badge::before {
+	content: '';
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+}
+/* Test = blue, Live = green — same palette as the status pills in admin-components.css. */
+.sadanalytics-onboarding-mode-badge[data-mode="test"] {
+	background: #DBEAFE;
+	color: #1D4ED8;
+}
+.sadanalytics-onboarding-mode-badge[data-mode="live"] {
+	background: #DCFCE7;
+	color: #15803D;
+}
+
+/* ── Select ── */
+.sadanalytics-onboarding-select-wrap {
+	position: relative;
+}
+/* Scoped under .sadanalytics-onboarding-modal to beat WordPress core's .wp-core-ui
+   select rule (which forces a darker #949494 border). */
+.sadanalytics-onboarding-modal .sadanalytics-onboarding-select {
+	width: 100%;
+	padding: 2px 32px 2px 10px;
+	border: 1px solid var(--sadanalytics-border);
+	border-radius: 6px;
+	font-size: 14px;
+	color: var(--sadanalytics-text);
+	background: #fff;
+	appearance: none;
+	cursor: pointer;
+	box-sizing: border-box;
+	transition: border-color var(--sadanalytics-ease), box-shadow var(--sadanalytics-ease);
+}
+.sadanalytics-onboarding-modal .sadanalytics-onboarding-select:focus {
+	outline: none;
+	border-color: var(--sadanalytics-primary);
+	box-shadow: 0 0 0 3px var(--sadanalytics-primary-light);
+}
+
+/* ── Privacy callout pill ── */
+.sadanalytics-onboarding-privacy {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 10px 12px;
+	background: var(--sadanalytics-bg);
+	border-radius: 8px;
+	font-size: 12px;
+	color: var(--sadanalytics-text-3);
+	line-height: 1.5;
+	text-align: left;
+	margin-bottom: 4px;
+}
+.sadanalytics-onboarding-privacy svg {
+	flex-shrink: 0;
+	margin-top: 1px;
+	color: var(--sadanalytics-text-3);
+}
+
+/* ── Inline error ── */
+.sadanalytics-onboarding-inline-error {
+	font-size: 12px;
+	color: var(--sadanalytics-error);
+	margin-top: 6px;
+	line-height: 1.4;
+}
+.sadanalytics-onboarding-inline-error[hidden] {
+	display: none;
+}
+
+/* ── Provider list (future step) ── */
+.sadanalytics-onboarding-provider-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	text-align: left;
+}
+.sadanalytics-onboarding-provider-option {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--sadanalytics-border);
+	border-radius: 8px;
+	cursor: pointer;
+	font-size: 14px;
+	color: var(--sadanalytics-text);
+}
+.sadanalytics-onboarding-provider-option:has(input:checked) {
+	border-color: var(--sadanalytics-primary);
+	background: var(--sadanalytics-primary-light);
+}
+
+/* ── Progress bar ── */
+.sadanalytics-onboarding-progress-wrap {
+	max-width: 420px;
+	margin: 12px auto 0;
+}
+.sadanalytics-onboarding-progress-meta {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	margin-bottom: 8px;
+	font-size: 13px;
+}
+.sadanalytics-onboarding-progress-records {
+	color: var(--sadanalytics-text-2);
+}
+.sadanalytics-onboarding-progress-pct {
+	font-family: var(--sadanalytics-font-mono);
+	/* 13px/600 on the white .sadanalytics-onboarding-panel: 4.5:1 applies and
+	   --sadanalytics-primary gives 4.35:1. See --sadanalytics-primary-aa in admin-tokens.css. */
+	color: var(--sadanalytics-primary-aa);
+	font-weight: 600;
+}
+.sadanalytics-onboarding-progress-track {
+	height: 8px;
+	background: var(--sadanalytics-border-light);
+	border-radius: 999px;
+	overflow: hidden;
+}
+.sadanalytics-onboarding-progress-fill {
+	height: 100%;
+	background: var(--sadanalytics-primary);
+	border-radius: 999px;
+	width: 0%;
+	transition: width 0.4s ease;
+	background-size: 24px 24px;
+	background-image: linear-gradient(
+		45deg,
+		rgba(255,255,255,0.15) 25%,
+		transparent 25%,
+		transparent 50%,
+		rgba(255,255,255,0.15) 50%,
+		rgba(255,255,255,0.15) 75%,
+		transparent 75%,
+		transparent
+	);
+	animation: sadanalytics-progress-stripe 0.8s linear infinite;
+}
+@keyframes sadanalytics-progress-stripe {
+	from { background-position: 24px 0; }
+	to   { background-position: 0 0; }
+}
+.sadanalytics-onboarding-progress-note {
+	font-size: 12px;
+	color: var(--sadanalytics-text-3);
+	text-align: center;
+	margin-top: 14px;
+	line-height: 1.5;
+}
+
+/* ── Footer (buttons) ── */
+.sadanalytics-onboarding-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 18px 40px 24px;
+	margin-top: 20px;
+	border-top: 1px solid var(--sadanalytics-border-light, #F1F1F2);
+	background: var(--sadanalytics-bg);
+}
+.sadanalytics-onboarding-foot--center {
+	justify-content: center;
+}
+
+/* ── Loading state on primary action buttons (Continue, Start initial sync) ──
+   Driven by aria-busy="true", which admin-onboarding.js setLoading() toggles
+   for the duration of the connect/sync AJAX. Hides the label + arrow and shows
+   a centred spinner (reuses the sadanalytics-spin keyframe above) so there is feedback
+   while the next step loads. */
+.sadanalytics-onboarding-modal .sadanalytics-btn-primary[aria-busy="true"] {
+	position: relative;
+	color: transparent;
+	opacity: 1; /* override the .sadanalytics-btn-primary:disabled dim so the spinner stays crisp */
+}
+.sadanalytics-onboarding-modal .sadanalytics-btn-primary[aria-busy="true"] svg {
+	visibility: hidden;
+}
+.sadanalytics-onboarding-modal .sadanalytics-btn-primary[aria-busy="true"]::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 16px;
+	height: 16px;
+	margin: -8px 0 0 -8px;
+	border: 2px solid rgba(255, 255, 255, 0.45);
+	border-top-color: #fff;
+	border-radius: 50%;
+	animation: sadanalytics-spin 0.7s linear infinite;
+}

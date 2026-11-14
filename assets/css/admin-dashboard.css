@@ -1,0 +1,307 @@
+/*!
+ * SadAnalytics Dashboard — Admin UI Redesign.
+ *
+ * The dashboard's band rhythm (each section is a bordered .sadanalytics-band with a
+ * serif .sadanalytics-sec-name title + a calm .sadanalytics-sec-tag + optional .sadanalytics-sec-report
+ * link, then an .sadanalytics-band-body of divider-separated .sadanalytics-metric cells /
+ * .sadanalytics-stock hero / .barchart), lifted from the design handoff
+ * (prototype/styles/pages.css + ui.jsx). Shared components
+ * (.sadanalytics-hero-num/.sadanalytics-delta) live in admin-components.css.
+ *
+ * .panel / .panel-head / .panel-body were namespaced to sadanalytics-band / -head /
+ * -body (Task 27): the bare names collided with .sadanalytics-panel, a DIFFERENT,
+ * unrelated component (the Settings tab-panel show/hide container,
+ * admin-settings.css) -- merging would have applied this dashboard card
+ * styling to every Settings tab. Named "band" rather than "sadanalytics-dash-panel"
+ * because every file that uses it is already literally named *-band.php
+ * (conversion-band, flow-band, splits-band, churn-band, upcoming-band) --
+ * naming the shared class after the term the codebase already uses for this
+ * exact component, not a new one.
+ */
+
+/* ---- Page canvas ---- */
+.sadanalytics-dashboard {
+	padding: var(--sadanalytics-block-gap) 40px 64px;
+	max-width: 1320px;
+	width: 100%;
+	margin: 0 auto;
+}
+/* .sadanalytics-dashboard-header margin comes from the unified header rule in admin-shell.css (18px). */
+.sadanalytics-dashboard .sadanalytics-empty-state { margin-top: 8px; }
+
+/* ---- Unified section bands ---- */
+.sadanalytics-band { background: var(--sadanalytics-surface); border: 1px solid var(--sadanalytics-line); border-radius: var(--sadanalytics-r-xl); box-shadow: var(--sadanalytics-sh-xs); margin-top: var(--sadanalytics-block-gap); }
+/* Only the very first band (the stock hero, a direct child of the canvas)
+   sits flush under the page header. The flow/churn/upcoming bands live inside
+   AJAX wrapper divs, so a generic :first-of-type would wrongly zero their top
+   margin and collapse the gap below the period control. */
+.sadanalytics-dashboard > .sadanalytics-band:first-of-type { margin-top: 0; }
+/* AJAX band wrappers carry the band's top gap so the wrapper div doesn't eat it. */
+[data-sadanalytics-flow-wrap], [data-sadanalytics-churn-wrap], [data-sadanalytics-upcoming-wrap] { display: block; }
+.sadanalytics-band-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--sadanalytics-line); }
+.sadanalytics-band-body { padding: 22px 24px; }
+
+.sadanalytics-sec-head-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sadanalytics-sec-name { font-family: var(--sadanalytics-font-serif); font-size: 18px; font-weight: 500; letter-spacing: -0.01em; color: var(--sadanalytics-ink-900); margin: 0; }
+.sadanalytics-sec-tag {
+	font-family: var(--sadanalytics-font-mono); font-size: 9.5px; font-weight: 700;
+	letter-spacing: 0.08em; text-transform: uppercase;
+	padding: 3px 8px; border-radius: var(--sadanalytics-r-full);
+	background: var(--sadanalytics-bg-sunken); color: var(--sadanalytics-ink-400); border: 1px solid var(--sadanalytics-line); white-space: nowrap;
+}
+.sadanalytics-sec-tag.sadanalytics-flow { background: var(--sadanalytics-primary-soft); color: var(--sadanalytics-primary-darker); border-color: transparent; }
+.sadanalytics-sec-tag.sadanalytics-ahead { background: #E6F4F1; color: #0F766E; border-color: transparent; }
+.sadanalytics-sec-tag.sadanalytics-live { background: var(--sadanalytics-pos-bg); color: var(--sadanalytics-pos); border-color: transparent; }
+/* The active range shown subtly next to an "Over a period" tag. */
+.sadanalytics-sec-period { font-size: 12px; color: var(--sadanalytics-ink-400); white-space: nowrap; }
+.sadanalytics-sec-period::before { content: "\00B7"; margin-right: 6px; color: var(--sadanalytics-ink-300, var(--sadanalytics-ink-400)); }
+.sadanalytics-sec-report {
+	font-size: 13px; font-weight: 600; color: var(--sadanalytics-primary-dark);
+	border: 1px solid var(--sadanalytics-line-strong); border-radius: var(--sadanalytics-r-md);
+	padding: 6px 13px; background: var(--sadanalytics-surface); cursor: pointer; white-space: nowrap;
+	text-decoration: none; display: inline-block;
+}
+.sadanalytics-sec-report:hover { border-color: var(--sadanalytics-primary-mid); background: var(--sadanalytics-primary-tint); }
+/* .sadanalytics-sec-report is an <a> here (navigable), so it needs to out-specify the
+   .sadanalytics-shell a { color: inherit } reset to keep its pink link colour. */
+.sadanalytics-shell a.sadanalytics-sec-report { color: var(--sadanalytics-primary-dark); }
+.sadanalytics-shell a.sadanalytics-sec-report:hover { color: var(--sadanalytics-primary-darker); }
+/* forward range control hosted inside the Upcoming panel head */
+.sadanalytics-sec-control { display: inline-flex; align-items: center; margin-left: 4px; }
+
+/* ---- Metric grids ---- */
+.sadanalytics-metrics { display: grid; }
+.sadanalytics-metrics.sadanalytics-cols-5 { grid-template-columns: repeat(5, 1fr); }
+.sadanalytics-metrics.sadanalytics-cols-4 { grid-template-columns: repeat(4, 1fr); }
+.sadanalytics-metrics.sadanalytics-cols-3 { grid-template-columns: repeat(3, 1fr); }
+.sadanalytics-metrics.sadanalytics-cols-2 { grid-template-columns: repeat(2, 1fr); }
+.sadanalytics-metrics.sadanalytics-cols-1 { grid-template-columns: repeat(1, 1fr); }
+@media (max-width: 1200px) {
+	.sadanalytics-metrics.sadanalytics-cols-5 { grid-template-columns: repeat(3, 1fr); row-gap: 24px; }
+}
+@media (max-width: 980px) {
+	.sadanalytics-metrics.sadanalytics-cols-5, .sadanalytics-metrics.sadanalytics-cols-4, .sadanalytics-metrics.sadanalytics-cols-3 { grid-template-columns: repeat(2, 1fr); row-gap: 24px; }
+}
+/* Combined "What changed" panel — MRR-movement second row */
+.sadanalytics-flow-mv { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--sadanalytics-line); }
+.sadanalytics-flow-mv-label { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sadanalytics-ink-400); margin-bottom: 14px; }
+.sadanalytics-flow-formula { margin-top: 16px; font-size: 12.5px; padding-top: 10px; }
+.sadanalytics-metric { padding: 2px 24px; min-width: 0; }
+.sadanalytics-metric + .sadanalytics-metric { border-left: 1px solid var(--sadanalytics-line); }
+.sadanalytics-metric:first-child { padding-left: 0; }
+.sadanalytics-metric:last-child { padding-right: 0; }
+.sadanalytics-metric-label { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--sadanalytics-ink-500); }
+.sadanalytics-metric-value { font-family: var(--sadanalytics-font-serif); font-weight: 400; font-size: 30px; line-height: 1.05; letter-spacing: -0.02em; color: var(--sadanalytics-ink-900); font-variant-numeric: tabular-nums; margin-top: 8px; }
+.sadanalytics-metric-value .sadanalytics-empty { color: var(--sadanalytics-ink-300); }
+/* .sadanalytics-metric-value-link / .sadanalytics-hero-num-link moved to admin-components.css
+   (1.2.30) so a report-page summary card link (Customers Unmatched
+   drill-down) gets the same styling as the Dashboard hero, not just this
+   screen. */
+.sadanalytics-metric-sub { font-size: 12.5px; color: var(--sadanalytics-ink-500); line-height: 1.45; margin-top: 6px; }
+/* 12.5px/600 on the white .sadanalytics-band: 4.5:1 applies and --sadanalytics-primary gives
+   4.35:1. See --sadanalytics-primary-aa in admin-tokens.css. */
+.sadanalytics-metric-sub-link { color: var(--sadanalytics-primary-aa); text-decoration: none; font-weight: 600; }
+.sadanalytics-metric-sub-link:hover,
+.sadanalytics-metric-sub-link:focus-visible { text-decoration: underline; outline: none; }
+.sadanalytics-metric .sadanalytics-delta { margin-top: 8px; }
+/* Flow-band deltas ("What changed" / movement / upcoming grids) sit beside the
+   grey .sadanalytics-metric-sub caption, so match its size; the hero (.sadanalytics-stock-grid /
+   .sadanalytics-stock-hero) is unaffected. */
+.sadanalytics-metrics .sadanalytics-delta { font-size: 12.5px; }
+
+/* delta caption (favorable-direction aware) */
+.sadanalytics-delta.sadanalytics-flat { color: var(--sadanalytics-ink-400); }
+.sadanalytics-delta.sadanalytics-up { color: var(--sadanalytics-pos); }
+.sadanalytics-delta.sadanalytics-down { color: var(--sadanalytics-neg); }
+.sadanalytics-delta .sadanalytics-arw { font-size: 11px; }
+/* No-baseline placeholder: empty + hidden (keeps its data-sadanalytics-delta swap hook,
+   shows nothing). A real delta swapped in over it is not .sadanalytics-delta-none, so
+   it shows. */
+.sadanalytics-delta.sadanalytics-delta-none { display: none; }
+
+/* ---- Stock hero panel ---- */
+.sadanalytics-stock { display: flex; align-items: flex-start; }
+@media (max-width: 980px) { .sadanalytics-stock { flex-direction: column; gap: 24px; } }
+.sadanalytics-stock-hero { flex: 0 0 38%; padding-right: 28px; border-right: 1px solid var(--sadanalytics-line); }
+.sadanalytics-stock-hero .sadanalytics-hero-num { margin-top: 12px; }
+/* Dashboard-only override of the shared .sadanalytics-hero-num.sadanalytics-is-mrr size (base
+   rule lives in admin-components.css, 60px): the billing-period pie (1.2.28)
+   adds a new section under the MRR split, so the headline number is scaled
+   down ~13% to keep the stock-hero column's total height in check. Still the
+   largest figure on the page (metric-value / mono figures top out at 30px).
+   The `.sadanalytics-stock-hero` prefix makes this a 3-class selector, so it outranks
+   the shared 2-class `.sadanalytics-hero-num.sadanalytics-is-mrr` base rule on specificity
+   without editing that file. */
+.sadanalytics-stock-hero .sadanalytics-hero-num.sadanalytics-is-mrr { font-size: 52px; }
+.sadanalytics-stock-foot { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sadanalytics-line); font-size: 14px; color: var(--sadanalytics-ink-500); display: flex; justify-content: space-between; gap: 12px; }
+.sadanalytics-stock-foot .sadanalytics-mono { color: var(--sadanalytics-ink-800); font-weight: 600; }
+/* A second footer row (ARPU, 1.3.0) sits tight under the first, one block under one divider. */
+.sadanalytics-stock-foot + .sadanalytics-stock-foot { margin-top: 8px; padding-top: 0; border-top: 0; }
+/* Row gap tightened 10px -> 6px (1.2.28) to make room for the billing-period
+   pie section below without growing the hero's overall height. */
+.sadanalytics-mrr-split { list-style: none; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--sadanalytics-line); display: flex; flex-direction: column; gap: 6px; }
+.sadanalytics-mrr-split-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 13px; }
+.sadanalytics-mrr-split-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sadanalytics-mrr-split-name { color: var(--sadanalytics-ink-700); }
+.sadanalytics-mrr-split-count { color: var(--sadanalytics-ink-400); font-size: 12px; }
+.sadanalytics-mrr-split-val { color: var(--sadanalytics-ink-800); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sadanalytics-stock-right { flex: 1; min-width: 0; padding-left: 28px; display: flex; flex-direction: column; gap: 24px; }
+@media (max-width: 980px) { .sadanalytics-stock-right { padding-left: 0; } }
+.sadanalytics-stock-grid { display: grid; grid-template-columns: 1fr 1fr; row-gap: 24px; }
+.sadanalytics-stock-grid .sadanalytics-metric:nth-child(odd) { padding-left: 0; border-left: none; }
+.sadanalytics-stock-grid .sadanalytics-metric:nth-child(even) { border-left: 1px solid var(--sadanalytics-line); padding-left: 24px; }
+
+/* Retention figures folded into the hero's right column (below the 2x2 grid). */
+.sadanalytics-stock-retention { border-top: 1px solid var(--sadanalytics-line); padding-top: 18px; }
+.sadanalytics-stock-retention-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; row-gap: 16px; }
+.sadanalytics-stock-retention-grid .sadanalytics-metric:nth-child(even) { border-left: 1px solid var(--sadanalytics-line); padding-left: 24px; }
+.sadanalytics-metric-value-list { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+/* .sadanalytics-ret-mini (multi-provider retention rows, 1.2.24+): a flex row keeps the
+   rate, provider name and delta chip aligned on one line -- the shared
+   .sadanalytics-metric .sadanalytics-delta margin-top (spaced for a delta sitting alone under a
+   metric value) would otherwise sag the chip below the row, so it is zeroed
+   here. flex-wrap keeps a long name + delta from overflowing the column
+   instead of clipping. The single-provider retention delta (rendered outside
+   .sadanalytics-ret-mini, under the headline value) is untouched and keeps the normal
+   .sadanalytics-metric .sadanalytics-delta spacing. */
+.sadanalytics-ret-mini { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; color: var(--sadanalytics-ink-600); }
+.sadanalytics-ret-mini strong { color: var(--sadanalytics-ink-900); font-weight: 600; }
+.sadanalytics-ret-mini .sadanalytics-delta { margin-top: 0; }
+.sadanalytics-hero-sub { font-size: 13px; color: var(--sadanalytics-ink-500); margin-top: 10px; }
+
+/* Comparable-periods hero sparklines (1.2.24+). Fixed-height, positioned
+   wrapper -- same pattern as .sadanalytics-mrr-trend-chart below -- so Chart.js
+   (responsive + maintainAspectRatio:false) sizes the canvas to a definite
+   box instead of growing on every resize loop. */
+.sadanalytics-spark-wrap { position: relative; height: 28px; margin-top: 8px; }
+
+/* Target-MRR trigger (Task 19). One slot, two states: an unobtrusive "Set a
+   target" link (unset) or the gap-to-target caption (set, sadanalytics_render_target_gap()
+   in functions.php) -- both open the same modal (target-modal.php). Must not
+   compete with the 52px MRR headline above it, so it overrides the shared
+   .sadanalytics-delta component's own spacing/size (14px, margin-top:12px -- sized for
+   the hero's larger deltas) down to a small, muted line, same override
+   precedent as .sadanalytics-ret-mini .sadanalytics-delta above. */
+.sadanalytics-mrr-target-row { margin-top: 8px; }
+.sadanalytics-mrr-target-open {
+	display: inline-flex; align-items: center;
+	background: none; border: none; padding: 0; margin: 0;
+	font-family: inherit; font-size: 12.5px; font-weight: 500;
+	color: var(--sadanalytics-ink-500); cursor: pointer;
+}
+.sadanalytics-mrr-target-open:hover { color: var(--sadanalytics-ink-700); text-decoration: underline; }
+.sadanalytics-mrr-target-open:focus-visible { outline: 2px solid var(--sadanalytics-primary); outline-offset: 2px; }
+.sadanalytics-mrr-target-open .sadanalytics-delta { margin-top: 0; font-size: 12.5px; }
+.sadanalytics-mrr-target-unset { color: var(--sadanalytics-ink-400); }
+.sadanalytics-mrr-target-unset:hover { color: var(--sadanalytics-ink-600); }
+
+/* ---- Period control strip ---- */
+/* A dropdown's resolved dates, shown once beside it (1.3.0): the period, the
+   comparison window, and the hero's comparison month. */
+.sadanalytics-period-dates { font-size: 13px; color: var(--sadanalytics-ink-500); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* the period strip that wraps the shared range picker */
+.sadanalytics-shared-period { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: var(--sadanalytics-block-gap) 0 0; }
+.sadanalytics-shared-period-label { font-family: var(--sadanalytics-font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sadanalytics-ink-400); }
+
+/* ---- MRR trend ---- */
+.sadanalytics-mrr-trend-empty { display: flex; align-items: center; gap: 8px; color: var(--sadanalytics-ink-400); font-size: 13.5px; margin-top: 8px; }
+/* The display:flex above otherwise overrides the [hidden] attribute, so the
+   empty hint would stay visible even when the chart renders. */
+.sadanalytics-mrr-trend-empty[hidden] { display: none; }
+/* Fixed-height, positioned wrapper so Chart.js (responsive + maintainAspectRatio:false)
+   sizes to a definite box. Without it the canvas grows on every resize and loops. */
+.sadanalytics-mrr-trend-chart { position: relative; height: 200px; }
+.sadanalytics-empty { color: var(--sadanalytics-ink-300); }
+
+/* ---- Footer ---- */
+.sadanalytics-dashboard-footer { margin-top: var(--sadanalytics-block-gap); text-align: center; font-size: 12px; color: var(--sadanalytics-ink-400); }
+
+/* ---- Splits band (dashboard, below the hero, 1.2.32) ---- */
+/* Two breakdown pies (MRR by billing period + Where customers come from).
+   Each .sadanalytics-band child carries the standard .sadanalytics-band margin-top -- zeroed
+   here so the band's own margin-top is the only gap above it. */
+.sadanalytics-splits-band { margin-top: var(--sadanalytics-block-gap); }
+.sadanalytics-splits-band > .sadanalytics-band { margin-top: 0; }
+.sadanalytics-splits-band-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sadanalytics-block-gap); }
+@media (max-width: 980px) { .sadanalytics-splits-band-two { grid-template-columns: 1fr; } }
+/* The -one variant is GONE (1.2.34). It described a band holding a single
+   full-width panel, which was only reachable while a pie could hide itself.
+   Both pies always render now -- an empty one draws a grey circle instead of
+   disappearing -- so the grid is always -two and there is no stacked case
+   left for a rule to describe. */
+
+/* ---- Breakdown pie component (billing periods / referral sources, 1.2.32) ----
+   Renamed from the old single-instance ".mrr-by-period" / ".period-" family
+   of selectors (formerly nested in the hero's left column) when the pie
+   moved into its own reusable component + splits band. */
+.sadanalytics-breakdown-pie-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.sadanalytics-breakdown-pie-title { font-family: var(--sadanalytics-font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sadanalytics-ink-400); }
+.sadanalytics-breakdown-pie-toggle { display: inline-flex; border: 1px solid var(--sadanalytics-line); border-radius: var(--sadanalytics-r-sm); overflow: hidden; }
+.sadanalytics-breakdown-mode { border: 0; background: none; padding: 3px 10px; font-size: 11px; font-weight: 600; color: var(--sadanalytics-ink-400); cursor: pointer; }
+.sadanalytics-breakdown-mode.sadanalytics-is-active { background: var(--sadanalytics-primary-soft); color: var(--sadanalytics-primary-darker); }
+.sadanalytics-breakdown-pie-body { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sadanalytics-breakdown-pie-chart { position: relative; width: 150px; height: 150px; flex: 0 0 auto; }
+/* Per-unit-zero note (task 4): OVERLAYS the chart slot rather than following
+   the canvas in flow. Chart.js still sizes the canvas to the full 150x150
+   under maintainAspectRatio:false even with an all-zero dataset, so a static
+   sibling was pushed to y~150 and spilled out of the fixed-height box. */
+.sadanalytics-breakdown-empty-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: 0; display: flex; align-items: center; font-size: 12.5px; color: var(--sadanalytics-ink-400); }
+.sadanalytics-breakdown-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 160px; min-width: 160px; }
+.sadanalytics-breakdown-legend-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12.5px; color: var(--sadanalytics-ink-700); }
+.sadanalytics-breakdown-swatch { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; background: var(--sadanalytics-ink-300); }
+/* A long label WRAPS (pdw.34). It used to be a nowrap ellipsis on top of a
+   24-character server cut, so a referral source such as "Existing advertiser
+   (from PDW)" was unreadable here and in the chart's tooltip. The value and the
+   percentage stay on the right; a two-line label just makes the row taller. */
+.sadanalytics-breakdown-legend-label { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.sadanalytics-breakdown-legend-val { font-variant-numeric: tabular-nums; color: var(--sadanalytics-ink-900); }
+.sadanalytics-breakdown-legend-pct { font-variant-numeric: tabular-nums; color: var(--sadanalytics-ink-400); min-width: 34px; text-align: right; }
+/* Whole-component caption (referral-source coverage sentence, splits-band.php). */
+.sadanalytics-breakdown-pie-caption { margin: 12px 0 0; font-size: 12.5px; color: var(--sadanalytics-ink-500); }
+/* No-data line (trusted caller markup, splits-band.php's $sadanalytics_bp_empty /
+   $sadanalytics_sb_sources_empty). It sits in the caption slot BELOW the grey circle,
+   so it carries the caption's top margin -- until 1.2.34 it was the whole of
+   what an empty pie rendered and correctly had none. */
+.sadanalytics-breakdown-pie-empty { margin: 12px 0 0; font-size: 13.5px; color: var(--sadanalytics-ink-500); }
+.sadanalytics-breakdown-pie-empty a { color: var(--sadanalytics-primary-dark); font-weight: 600; text-decoration: none; }
+.sadanalytics-breakdown-pie-empty a:hover { text-decoration: underline; }
+
+/* No-data state (1.2.34): the panel keeps every part it has when populated --
+   heading, toggle, both legend lists -- so the two pies stay the same shape
+   side by side. The toggle is really `disabled` (not merely styled so), so
+   this only has to make that visible; it cannot be clicked or tabbed to.
+   Nothing here reserves height: .sadanalytics-breakdown-pie-chart is a fixed 150x150
+   box, which is taller than an empty legend column, so the panel is held open
+   by the circle itself. */
+.sadanalytics-breakdown-mode[disabled] { cursor: default; opacity: 0.55; }
+
+/* "What SadAnalytics Pro adds" acquisition hint (tracker 1A.22): a band listing the gaps
+   the free core cannot fill, each with an upgrade CTA. Layout only -- the card
+   surface, serif title and pill come from the shared .sadanalytics-band vocabulary above,
+   the CTA uses the shared .sadanalytics-pro-hint-cta button-link (in admin-components.css, so it also loads on the Connectors settings tab) to read as clickable against the .sadanalytics-shell a colour reset. */
+.sadanalytics-pro-hint-intro { margin: 0; }
+.sadanalytics-pro-hint-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sadanalytics-pro-hint-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.sadanalytics-pro-hint-label { font-weight: 500; }
+/* The upgrade CTA (.sadanalytics-pro-hint-cta) moved to admin-components.css so it also
+   loads on the Connectors settings tab, whose 1A.2 upsell reuses it. */
+
+/* First-sync results panel (tracker 1A.23, spec section 13 surface 1): a
+   post-first-sync acquisition panel. Layout only -- the card surface, serif
+   title and pill come from the shared .sadanalytics-band vocabulary above; the findings
+   rows reuse the same shape as the "What SadAnalytics Pro adds" hint, and the CTA reuses
+   its already-contrast-checked --sadanalytics-primary-dark on --sadanalytics-surface treatment. */
+.sadanalytics-first-sync-panel .sadanalytics-band-head { flex-wrap: wrap; }
+.sadanalytics-first-sync-intro, .sadanalytics-first-sync-done { margin: 0; }
+.sadanalytics-first-sync-loading { margin: 0; color: var(--sadanalytics-ink-500); }
+.sadanalytics-first-sync-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sadanalytics-first-sync-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.sadanalytics-first-sync-label { font-weight: 500; }
+.sadanalytics-first-sync-count { font-weight: 600; color: var(--sadanalytics-ink-900); }
+/* Quiet text-button dismiss control. */
+.sadanalytics-first-sync-dismiss {
+	font-size: 12px; font-weight: 500; color: var(--sadanalytics-ink-500);
+	background: transparent; border: 0; cursor: pointer; padding: 4px 6px;
+	text-decoration: underline;
+}
+.sadanalytics-first-sync-dismiss:hover { color: var(--sadanalytics-ink-900); }

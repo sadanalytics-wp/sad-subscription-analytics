@@ -1,0 +1,106 @@
+/* Phase 18 — Email Digest settings tab styles. */
+
+/* Action buttons row */
+.sadanalytics-digest-actions {
+	display: flex;
+	gap: 10px;
+	margin: 20px 0 0;
+	padding: 0 0 20px;
+	border-bottom: 1px solid var(--sadanalytics-border, #e2e2ee);
+}
+
+/* Next-scheduled / retry-pending callout */
+.sadanalytics-digest-scheduled-callout {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	align-items: center;
+	margin: 12px 0 0;
+	padding: 10px 14px;
+	background: var(--sadanalytics-light-bg, #f8f8fc);
+	border-radius: 6px;
+	font-size: 12px;
+	color: var(--sadanalytics-mid, #4a4a6a);
+}
+
+.sadanalytics-digest-next-label,
+.sadanalytics-digest-retry-label {
+	font-weight: 600;
+}
+
+.sadanalytics-digest-next-value,
+.sadanalytics-digest-retry-value {
+	color: var(--sadanalytics-dark, #1a1a2e);
+}
+
+/* Preview modal — full-viewport overlay */
+.sadanalytics-digest-preview-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.sadanalytics-digest-preview-modal[hidden] {
+	display: none;
+}
+
+.sadanalytics-digest-preview-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, .55);
+}
+
+/* Preview panel */
+.sadanalytics-digest-preview-panel {
+	position: relative;
+	width: 760px;
+	max-width: calc(100vw - 48px);
+	max-height: calc(100vh - 64px);
+	background: #fff;
+	border-radius: 8px;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
+}
+
+.sadanalytics-digest-preview-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 18px;
+	border-bottom: 1px solid var(--sadanalytics-border, #e2e2ee);
+	flex-shrink: 0;
+}
+
+.sadanalytics-digest-preview-title {
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--sadanalytics-dark, #1a1a2e);
+}
+
+.sadanalytics-digest-preview-close {
+	background: none;
+	border: none;
+	cursor: pointer;
+	padding: 4px;
+	color: var(--sadanalytics-soft, #6b6b85);
+	border-radius: 4px;
+	display: flex;
+	align-items: center;
+}
+
+.sadanalytics-digest-preview-close:hover {
+	color: var(--sadanalytics-dark, #1a1a2e);
+	background: var(--sadanalytics-light-bg, #f8f8fc);
+}
+
+.sadanalytics-digest-preview-iframe {
+	flex: 1;
+	width: 100%;
+	border: none;
+	min-height: 500px;
+}

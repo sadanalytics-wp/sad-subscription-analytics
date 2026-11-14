@@ -1,0 +1,47 @@
+/**
+ * SadAnalytics Admin Common Styles
+ *
+ * Base styles shared across all SadAnalytics admin pages.
+ */
+
+/* Design tokens were lifted to assets/css/admin-tokens.css in Phase 13 M2.
+   Tokens are declared at :root scope so they're available to every SadAnalytics admin
+   page without requiring a wrapper container. */
+
+.sadanalytics-page-title {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 24px;
+	font-weight: 600;
+	color: var(--sadanalytics-text);
+	margin-bottom: 24px;
+}
+
+/* ============================================================
+   Admin UI Redesign — base type + utilities.
+   Lifted from the design handoff base.css (non-:root portion). The
+   prototype scopes these to .sadanalytics-app; the plugin's real page wrapper is
+   the .sadanalytics-shell element the header partial opens and every page closes,
+   so the reset/type system is retargeted to .sadanalytics-shell.
+   ============================================================ */
+.sadanalytics-shell, .sadanalytics-shell *, .sadanalytics-shell *::before, .sadanalytics-shell *::after { box-sizing: border-box; }
+
+.sadanalytics-shell {
+  font-family: var(--sadanalytics-font-sans);
+  color: var(--sadanalytics-ink-700);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sadanalytics-shell h1, .sadanalytics-shell h2, .sadanalytics-shell h3, .sadanalytics-shell h4, .sadanalytics-shell p { margin: 0; }
+.sadanalytics-shell button { font-family: inherit; }
+.sadanalytics-shell a { color: inherit; text-decoration: none; }
+
+/* ---- Font helpers ---- */
+.sadanalytics-mono { font-family: var(--sadanalytics-font-mono); }
+
+/* ---- Utilities ---- */
+.sadanalytics-u-muted { color: var(--sadanalytics-ink-400); }

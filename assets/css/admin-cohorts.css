@@ -1,0 +1,160 @@
+/*!
+ * SadAnalytics Cohorts / Retention — Admin UI Redesign.
+ *
+ * Restyles the cohorts page (3 hero stats, retention heatmap, best/worst
+ * callouts, "why members leave") to the redesign aesthetic from the design
+ * handoff (prototype/styles/pages.css), keeping the existing .sadanalytics-cohorts-*
+ * markup + the admin-cohorts.js data hooks intact. The magenta heatmap ramp
+ * reads the --sadanalytics-cohort-1..6 tokens.
+ */
+
+/* ---- Page canvas ---- */
+.sadanalytics-cohorts {
+	padding: var(--sadanalytics-block-gap) 40px 64px;
+	max-width: 1320px;
+	width: 100%;
+	margin: 0 auto;
+}
+/* .sadanalytics-cohorts-header margin comes from the unified header rule in admin-shell.css (18px). */
+
+/* ---- 3-cell hero ---- */
+.sadanalytics-cohorts-hero {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 16px;
+}
+@media (max-width: 980px) { .sadanalytics-cohorts-hero { grid-template-columns: 1fr; } }
+.sadanalytics-cohorts-hero-cell {
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-r-xl);
+	box-shadow: var(--sadanalytics-sh-xs);
+	padding: 24px 26px;
+}
+.sadanalytics-cohorts-hero-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.sadanalytics-cohorts-hero-label { font-size: 13.5px; font-weight: 500; color: var(--sadanalytics-ink-500); }
+.sadanalytics-cohorts-hero-num {
+	font-family: var(--sadanalytics-font-serif);
+	font-size: 44px;
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: -0.028em;
+	color: var(--sadanalytics-ink-900);
+	font-variant-numeric: tabular-nums;
+	margin-top: 16px;
+}
+.sadanalytics-cohorts-hero-unit { font-size: 20px; color: var(--sadanalytics-ink-400); margin-left: 2px; }
+.sadanalytics-cohorts-hero-chart { height: 56px; margin-top: 16px; }
+.sadanalytics-cohorts-hero-footnote,
+.sadanalytics-cohorts-hero-info { font-size: 12.5px; color: var(--sadanalytics-ink-500); line-height: 1.5; margin-top: 14px; }
+.sadanalytics-cohorts-hero-footer {
+	font-family: var(--sadanalytics-font-mono); font-size: 10px; font-weight: 600;
+	letter-spacing: 0.06em; text-transform: uppercase; color: var(--sadanalytics-ink-400); margin-top: 10px;
+}
+
+/* ---- Heatmap ---- */
+.sadanalytics-cohorts-heatmap-section {
+	margin-top: var(--sadanalytics-block-gap);
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-r-xl);
+	box-shadow: var(--sadanalytics-sh-xs);
+	padding: 24px 26px;
+}
+.sadanalytics-cohorts-heatmap-head { margin-bottom: 6px; }
+.sadanalytics-cohorts-heatmap-title { font-family: var(--sadanalytics-font-serif); font-size: 18px; font-weight: 500; letter-spacing: -0.01em; color: var(--sadanalytics-ink-900); margin: 0; }
+.sadanalytics-cohorts-heatmap-sub { font-size: 13px; color: var(--sadanalytics-ink-500); margin: 4px 0 0; line-height: 1.5; }
+.sadanalytics-cohorts-heatmap-caption { font-size: 12.5px; color: var(--sadanalytics-ink-400); margin: 14px 0; }
+.sadanalytics-cohorts-heatmap { width: 100%; border-collapse: collapse; }
+.sadanalytics-cohorts-heatmap thead th {
+	text-align: left;
+	font-family: var(--sadanalytics-font-mono); font-size: 10.5px; font-weight: 600;
+	letter-spacing: 0.06em; text-transform: uppercase; color: var(--sadanalytics-ink-400);
+	padding: 0 8px 12px;
+}
+.sadanalytics-cohorts-heatmap thead th.sadanalytics-num { text-align: right; }
+.sadanalytics-cohorts-heatmap tbody td { padding: 4px 8px; font-size: 13.5px; color: var(--sadanalytics-ink-800); }
+.sadanalytics-cohorts-heatmap tbody td.sadanalytics-num { text-align: right; }
+.sadanalytics-cohorts-heatmap tbody td:first-child { font-weight: 500; }
+.sadanalytics-heatmap-placeholder td { height: 44px; }
+
+/* ramp cells injected by JS */
+.sadanalytics-cohorts-heatmap-cell {
+	display: inline-flex; align-items: center; justify-content: center;
+	min-width: 56px; height: 36px; padding: 0 10px;
+	border-radius: var(--sadanalytics-r-md);
+	font-family: var(--sadanalytics-font-mono); font-size: 13px; font-weight: 500;
+	color: var(--sadanalytics-ink-900);
+}
+.sadanalytics-cohorts-heatmap-cell.sadanalytics-is-empty { background: var(--sadanalytics-bg-sunken); border: 1px dashed var(--sadanalytics-line); color: var(--sadanalytics-ink-300); }
+.sadanalytics-cohorts-heatmap-cell.sadanalytics-r-1 { background: var(--sadanalytics-cohort-1); }
+.sadanalytics-cohorts-heatmap-cell.sadanalytics-r-2 { background: var(--sadanalytics-cohort-2); }
+.sadanalytics-cohorts-heatmap-cell.sadanalytics-r-3 { background: var(--sadanalytics-cohort-3); }
+/* ⚠ WHICH STEP FLIPS TO A WHITE LABEL IS A CONTRAST DECISION, NOT A STYLE ONE.
+   Each cell prints a percentage at 13px/500, so it needs 4.5:1 against its own
+   text -- 14pt bold is where the easier 3:1 bar would start, and this is far
+   below it. White measured 3.06:1 on step 4 and 3.76:1 on step 5, so those two
+   now inherit --sadanalytics-ink-900 from .sadanalytics-cohorts-heatmap-cell above (5.79:1 and
+   4.71:1) and only step 6 keeps a white label.
+   ⚠ STEPS 4 AND 5 KEEP THEIR RAMP COLOURS ON PURPOSE. Darkening them far enough
+   to carry white text instead collapses steps 5 and 6 onto the same hex and puts
+   step 4 one unit from both, erasing two of the six bands this heatmap encodes.
+   Re-measure before changing any of it. */
+.sadanalytics-cohorts-heatmap-cell.sadanalytics-r-4 { background: var(--sadanalytics-cohort-4); }
+.sadanalytics-cohorts-heatmap-cell.sadanalytics-r-5 { background: var(--sadanalytics-cohort-5); }
+.sadanalytics-cohorts-heatmap-cell.sadanalytics-r-6 { background: var(--sadanalytics-cohort-6); color: #fff; }
+.sadanalytics-cohorts-heatmap-footnote { font-size: 12px; color: var(--sadanalytics-ink-400); margin: 14px 0 0; line-height: 1.5; }
+
+/* ---- Best/Worst callouts ---- */
+.sadanalytics-cohorts-callouts {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+	margin-top: var(--sadanalytics-block-gap);
+}
+@media (max-width: 980px) { .sadanalytics-cohorts-callouts { grid-template-columns: 1fr; } }
+.sadanalytics-cohorts-callout .sadanalytics-attn-card {
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-left: 3px solid var(--sadanalytics-ink-300);
+	border-radius: var(--sadanalytics-r-lg);
+	padding: 18px 20px;
+}
+.sadanalytics-cohorts-callout .sadanalytics-attn-card.sadanalytics-attn-green { border-left-color: var(--sadanalytics-pos-dot); background: linear-gradient(90deg, var(--sadanalytics-pos-bg) 0%, var(--sadanalytics-surface) 60%); }
+.sadanalytics-cohorts-callout .sadanalytics-attn-card.sadanalytics-attn-amber { border-left-color: var(--sadanalytics-warn-dot); background: linear-gradient(90deg, var(--sadanalytics-warn-bg) 0%, var(--sadanalytics-surface) 60%); }
+.sadanalytics-cohorts-callout .sadanalytics-attn-label { font-size: 12px; font-weight: 600; color: var(--sadanalytics-ink-500); }
+.sadanalytics-cohorts-callout .sadanalytics-attn-value { font-family: var(--sadanalytics-font-serif); font-size: 22px; color: var(--sadanalytics-ink-900); letter-spacing: -0.01em; margin: 2px 0 6px; }
+.sadanalytics-cohorts-callout .sadanalytics-attn-sub { font-size: 12.5px; color: var(--sadanalytics-ink-500); line-height: 1.5; }
+
+/* ---- Why members are leaving ---- */
+.sadanalytics-cohorts-why {
+	margin-top: var(--sadanalytics-block-gap);
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-r-xl);
+	box-shadow: var(--sadanalytics-sh-xs);
+	padding: 24px 26px;
+}
+.sadanalytics-cohorts-why-head { margin-bottom: 18px; }
+.sadanalytics-cohorts-why-title { font-family: var(--sadanalytics-font-serif); font-size: 18px; font-weight: 500; letter-spacing: -0.01em; color: var(--sadanalytics-ink-900); margin: 0; }
+.sadanalytics-cohorts-why-sub { font-size: 13px; color: var(--sadanalytics-ink-500); margin: 4px 0 0; line-height: 1.5; }
+.sadanalytics-cohorts-why-body {
+	display: grid;
+	grid-template-columns: 1fr 260px;
+	gap: 32px;
+	align-items: start;
+}
+@media (max-width: 980px) { .sadanalytics-cohorts-why-body { grid-template-columns: 1fr; } }
+.sadanalytics-cohorts-why-chart { min-height: 160px; position: relative; }
+.sadanalytics-cohorts-why-empty { font-size: 13.5px; color: var(--sadanalytics-ink-400); }
+.sadanalytics-cohorts-why-panel-label {
+	font-family: var(--sadanalytics-font-mono); font-size: 10.5px; font-weight: 600;
+	letter-spacing: 0.06em; text-transform: uppercase; color: var(--sadanalytics-ink-400); margin-bottom: 12px;
+}
+.sadanalytics-cohorts-why-panel-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--sadanalytics-line); font-size: 13.5px; color: var(--sadanalytics-ink-700); }
+.sadanalytics-cohorts-why-panel-row-value { font-family: var(--sadanalytics-font-mono); color: var(--sadanalytics-ink-800); font-weight: 600; }
+.sadanalytics-cohorts-why-panel-divider { display: none; }
+.sadanalytics-cohorts-why-panel-row-total { font-weight: 700; color: var(--sadanalytics-ink-900); border-bottom: none; border-top: 2px solid var(--sadanalytics-line-strong); margin-top: 2px; padding-top: 11px; }
+
+/* ---- Footer ---- */
+.sadanalytics-cohorts-footer { margin-top: var(--sadanalytics-block-gap); text-align: center; font-size: 12px; color: var(--sadanalytics-ink-400); }

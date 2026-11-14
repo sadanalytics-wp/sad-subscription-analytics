@@ -1,0 +1,239 @@
+/*!
+ * SadAnalytics admin shell — Admin UI Redesign.
+ *
+ * Persistent header (brand row + grouped tab row + always-on contextual
+ * sub-nav) rendered on every SadAnalytics admin page via
+ * admin/views/partials/sadanalytics-header.php. The SadAnalytics shell rules are lifted from the
+ * design handoff (prototype/styles/chrome.css); the prototype's simulated WP
+ * chrome (.wp-adminbar / .wp-nav / .wp-footer) is intentionally NOT lifted —
+ * real wp-admin provides that frame.
+ *
+ * The 6-state sync pill (sadanalytics-is-success / sadanalytics-is-syncing / sadanalytics-is-processing /
+ * sadanalytics-is-never / sadanalytics-is-failed / sadanalytics-is-cancelled) + the "Setup Wizard" launcher
+ * are preserved from the prior shell — the JS pill logic and onboarding header
+ * link depend on their class contract.
+ *
+ * Depends on admin-tokens.css being enqueued first (custom properties).
+ */
+
+/* --- Page wrapper (breaks out of the WP .wrap padding) --- */
+.sadanalytics-shell {
+	background: var(--sadanalytics-bg-page);
+	min-height: calc(100vh - 32px); /* minus WP toolbar */
+	margin: 0 -20px 0 -2px;          /* break out of WP .wrap padding */
+	display: flex;
+	flex-direction: column;
+}
+
+/* ============================================================
+   SadAnalytics shell header — brand row + grouped tabs + sub-nav
+   ============================================================ */
+.sadanalytics-header {
+	background: var(--sadanalytics-surface);
+	border-bottom: 1px solid var(--sadanalytics-line);
+	position: sticky;
+	top: 32px;
+	z-index: 30;
+}
+.sadanalytics-header-top {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 16px 40px 14px;
+}
+.sadanalytics-brand { display: flex; align-items: center; gap: 12px; }
+.sadanalytics-brand-mark {
+	width: 30px; height: 30px;
+	display: flex; align-items: center; justify-content: center;
+}
+.sadanalytics-brand-mark svg { display: block; }
+.sadanalytics-brand-title {
+	font-family: var(--sadanalytics-font-serif);
+	font-size: 18px;
+	font-weight: 400;
+	color: var(--sadanalytics-ink-900);
+	letter-spacing: -0.01em;
+}
+.sadanalytics-header-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.sadanalytics-version {
+	font-family: var(--sadanalytics-font-mono);
+	font-size: 11px;
+	letter-spacing: 0.04em;
+	color: var(--sadanalytics-ink-400);
+}
+
+/* "Setup Wizard" launcher — shown while onboarding is incomplete. */
+.sadanalytics-setup-wizard-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 26px;
+	padding: 0 12px;
+	border: 1px solid var(--sadanalytics-line-strong);
+	border-radius: var(--sadanalytics-r-full);
+	background: var(--sadanalytics-surface);
+	color: var(--sadanalytics-primary-dark);
+	font: 600 12px var(--sadanalytics-font-sans);
+	cursor: pointer;
+	transition: background var(--sadanalytics-ease), border-color var(--sadanalytics-ease);
+}
+.sadanalytics-setup-wizard-link:hover {
+	background: var(--sadanalytics-primary-tint);
+	border-color: var(--sadanalytics-primary-mid);
+}
+.sadanalytics-setup-wizard-link svg { flex-shrink: 0; }
+.sadanalytics-setup-wizard-progress { color: var(--sadanalytics-ink-400); font-weight: 500; }
+.sadanalytics-setup-wizard-progress::before {
+	content: "\00b7"; /* middle dot separator */
+	margin-right: 4px;
+}
+
+/* --- Sync pill (class contract preserved for the JS poller) ---
+   States are enumerated ONCE, in this file's docblock, and derived ONCE, from
+   admin-shell.js's PILL table. A second count here is what drifted before. --- */
+.sadanalytics-sync-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: 26px;
+	padding: 0 12px;
+	border-radius: var(--sadanalytics-r-full);
+	font: 600 12px var(--sadanalytics-font-sans);
+	border: 1px solid transparent;
+	white-space: nowrap;
+}
+.sadanalytics-sync-pill-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: currentColor;
+	flex-shrink: 0;
+	position: relative;
+}
+.sadanalytics-sync-pill.sadanalytics-is-success   { background: var(--sadanalytics-pos-bg);  color: var(--sadanalytics-pos);  border-color: var(--sadanalytics-pos-line); }
+.sadanalytics-sync-pill.sadanalytics-is-syncing   { background: var(--sadanalytics-primary-soft); color: var(--sadanalytics-primary-darker); border-color: var(--sadanalytics-primary-mid); }
+.sadanalytics-sync-pill.sadanalytics-is-never     { background: #F4F4F5; color: var(--sadanalytics-ink-600); border-color: var(--sadanalytics-line-strong); }
+.sadanalytics-sync-pill.sadanalytics-is-failed    { background: var(--sadanalytics-neg-bg);  color: var(--sadanalytics-neg);  border-color: var(--sadanalytics-neg-line); cursor: pointer; }
+.sadanalytics-sync-pill.sadanalytics-is-cancelled   { background: var(--sadanalytics-warn-bg); color: var(--sadanalytics-warn); border-color: var(--sadanalytics-warn-line); }
+.sadanalytics-sync-pill.sadanalytics-is-processing  { background: var(--sadanalytics-primary-soft); color: var(--sadanalytics-primary-darker); border-color: var(--sadanalytics-primary-mid); }
+
+.sadanalytics-sync-pill.sadanalytics-is-syncing .sadanalytics-sync-pill-dot::after,
+.sadanalytics-sync-pill.sadanalytics-is-processing .sadanalytics-sync-pill-dot::after {
+	content: '';
+	position: absolute;
+	inset: -2px;
+	border-radius: 50%;
+	background: currentColor;
+	opacity: 0;
+	animation: pulse-ring 1.5s ease-out infinite;
+}
+@keyframes pulse-ring {
+	0%   { transform: scale(0.8); opacity: 0.4; }
+	100% { transform: scale(2.4); opacity: 0; }
+}
+
+/* ---- Primary tab row ---- */
+.sadanalytics-tabs {
+	display: flex;
+	align-items: stretch;
+	gap: 4px;
+	padding: 0 40px;
+	position: relative;
+}
+.sadanalytics-tab {
+	position: relative;
+	display: inline-flex; align-items: center; gap: 8px;
+	height: 46px; padding: 0 14px;
+	font-size: 14px; font-weight: 500;
+	color: var(--sadanalytics-ink-500);
+	cursor: pointer;
+	border-bottom: 2px solid transparent;
+	transition: color var(--sadanalytics-ease);
+}
+.sadanalytics-tab svg { width: 16px; height: 16px; opacity: .85; }
+.sadanalytics-tab:hover { color: var(--sadanalytics-ink-800); }
+.sadanalytics-tab.sadanalytics-is-active { color: var(--sadanalytics-primary-dark); font-weight: 600; border-bottom-color: var(--sadanalytics-primary); }
+.sadanalytics-tab.sadanalytics-is-active svg { opacity: 1; }
+.sadanalytics-tab-settings { color: var(--sadanalytics-ink-500); }
+
+/* ---- Contextual sub-nav (always rendered) ---- */
+.sadanalytics-subnav {
+	display: flex; align-items: center; gap: 2px;
+	padding: 10px 40px;
+	border-top: 1px solid var(--sadanalytics-line);
+	background: var(--sadanalytics-bg-raised);
+}
+.sadanalytics-subnav-item {
+	font-size: 13px; font-weight: 500;
+	color: var(--sadanalytics-ink-500);
+	padding: 6px 12px;
+	border-radius: var(--sadanalytics-r-md);
+	cursor: pointer;
+	transition: var(--sadanalytics-ease);
+}
+.sadanalytics-subnav-item:hover { color: var(--sadanalytics-ink-800); background: var(--sadanalytics-surface); }
+.sadanalytics-subnav-item.sadanalytics-is-active { color: var(--sadanalytics-primary-dark); background: var(--sadanalytics-primary-tint); font-weight: 600; }
+
+/* Constrain the header rows' CONTENT to the same max-width + centering as the
+   page canvas so the brand / tabs / sub-nav left edge aligns with the page
+   content on wide screens (the white header bar itself stays full-width via the
+   .sadanalytics-header parent). Without this the centered canvas sits ~10px inside the
+   header's flat 40px padding once the content column exceeds 1320px. */
+.sadanalytics-header-top, .sadanalytics-tabs, .sadanalytics-subnav {
+	max-width: 1320px;
+	margin-left: auto;
+	margin-right: auto;
+	width: 100%;
+}
+
+@media (max-width: 1100px) {
+	.sadanalytics-header-top, .sadanalytics-tabs, .sadanalytics-subnav { padding-left: 24px; padding-right: 24px; }
+}
+
+/* --- Unified page-header rhythm (eyebrow → title → subtitle) ---
+   Every SadAnalytics page renders this exact pair/triple, so normalising the spacing
+   here keeps the eyebrow, title, subtitle and first content block at the same
+   vertical position on every page — content never jumps when switching tabs.
+   The per-page header containers (.sadanalytics-dashboard-header / .sadanalytics-cohorts-header /
+   .sadanalytics-report-head) all use the inter-block gap (--sadanalytics-block-gap) as their
+   bottom margin. The token is the single source; restating its value here is
+   what made this comment wrong. */
+.sadanalytics-page-caption {
+	font: 600 11px var(--sadanalytics-font-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--sadanalytics-ink-400);
+	margin: 0 0 10px;
+}
+/* .sadanalytics-shell prefix out-specifies WordPress core's `.wrap h1` (0,1,1), which
+   otherwise forces 23px + `9px 0 4px` padding and makes the title height vary. */
+.sadanalytics-shell .sadanalytics-page-title {
+	font: 400 27px/1.15 var(--sadanalytics-font-serif);
+	color: var(--sadanalytics-ink-900);
+	letter-spacing: -0.02em;
+	margin: 0;
+	padding: 0;
+}
+/* .sadanalytics-shell prefix out-specifies admin-common's `.sadanalytics-shell p { margin: 0 }`
+   reset (0,1,1) so the subtitle keeps its 8px top gap on pages whose head has
+   no more-specific rule (e.g. the dashboard / cohorts headers). */
+.sadanalytics-shell .sadanalytics-page-sub {
+	font-size: 14px;
+	line-height: 1.5;
+	color: var(--sadanalytics-ink-500);
+	margin: 8px 0 0;
+}
+.sadanalytics-dashboard-header,
+.sadanalytics-cohorts-header,
+.sadanalytics-report-head {
+	margin: 0 0 var(--sadanalytics-block-gap);
+}
+.sadanalytics-empty-state {
+	padding: 40px; text-align: center;
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-r-lg);
+	color: var(--sadanalytics-ink-400);
+	font: 13.5px/1.55 var(--sadanalytics-font-sans);
+}
+.sadanalytics-empty-state p { margin: 0; }

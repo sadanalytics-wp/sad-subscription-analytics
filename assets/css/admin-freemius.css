@@ -1,0 +1,77 @@
+/**
+ * SadAnalytics look for the Freemius opt-in screen.
+ *
+ * Loaded only on the SadAnalytics dashboard page while Freemius shows its opt-in there
+ * (SadAnalytics_Freemius::enqueue_optin_styles), after admin-tokens.css, which every SadAnalytics
+ * page loads. Every rule is scoped to #fs_connect, the wrapper of the SDK's
+ * connect template, so nothing else on the page changes.
+ *
+ * The SDK prints its own connect.css inline, inside the page body, so it comes
+ * after this sheet and wins any tie. Each selector therefore starts with the
+ * .wp-admin body class, one class more specific than the SDK's matching rule.
+ *
+ * @package Sad_Subscription_Analytics
+ * @since   1.3.0
+ */
+
+.wp-admin #fs_connect {
+	font-family: var(--sadanalytics-font-sans);
+	color: var(--sadanalytics-text);
+}
+
+.wp-admin #fs_connect .fs-box-container {
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-radius-lg);
+	box-shadow: var(--sadanalytics-shadow-md);
+	overflow: hidden;
+}
+
+.wp-admin #fs_connect .fs-content h2 {
+	color: var(--sadanalytics-text-strong);
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.wp-admin #fs_connect .fs-content p {
+	color: var(--sadanalytics-text);
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+.wp-admin #fs_connect a:not(.button) {
+	color: var(--sadanalytics-primary-dark);
+}
+
+.wp-admin #fs_connect .fs-actions .button {
+	border-radius: var(--sadanalytics-radius-md);
+}
+
+/* Same colours as .sadanalytics-btn-primary: white text needs --sadanalytics-primary-aa for 4.5:1. */
+.wp-admin #fs_connect .fs-actions .button.button-primary {
+	background: var(--sadanalytics-primary-aa);
+	border-color: var(--sadanalytics-primary-aa);
+	color: #fff;
+	box-shadow: none;
+	text-shadow: none;
+}
+
+.wp-admin #fs_connect .fs-actions .button.button-primary:hover,
+.wp-admin #fs_connect .fs-actions .button.button-primary:focus {
+	background: var(--sadanalytics-primary-dark);
+	border-color: var(--sadanalytics-primary-dark);
+	color: #fff;
+}
+
+.wp-admin #fs_connect .fs-actions .button.button-primary:focus-visible,
+.wp-admin #fs_connect .fs-actions .button.button-secondary:focus-visible {
+	outline: 2px solid var(--sadanalytics-primary-dark);
+	outline-offset: 2px;
+}
+
+/* The permissions toggle sets an inline color: inherit, so colour its container. */
+.wp-admin #fs_connect .fs-permissions,
+.wp-admin #fs_connect .fs-terms,
+.wp-admin #fs_connect .fs-terms a {
+	color: var(--sadanalytics-text-light);
+}

@@ -1,0 +1,686 @@
+/* =============================================================================
+   SadAnalytics Admin Settings — Enterprise Design System
+   Brand: Magenta #E91E63 / system-font stacks (Phase 13 mandate, no DM Sans)
+
+   Token migration complete (Phase 13 M2): the previous local --accent / --text /
+   --r-* / --sh-* / --sadanalytics-ease aliases were lifted into the global --sadanalytics-* namespace
+   at :root in admin-tokens.css. All values preserved verbatim — no visual change.
+   ============================================================================= */
+
+.sadanalytics-settings-wrap,
+.sadanalytics-settings-wrap * { box-sizing: border-box; }
+
+/* ── Page Header ─────────────────────────────────────────────────────
+   Old inline page-header block was deleted in Phase 13 M2 — the persistent
+   sadanalytics-header.php partial owns the brand row + version + sync pill
+   now. Selectors: .sadanalytics-header-top / .sadanalytics-brand-mark / .sadanalytics-version in
+   admin-shell.css. */
+
+/* ── Panels (Admin UI Redesign: plain show/hide; .sadanalytics-set-wrap inside lays out) ── */
+.sadanalytics-panels {
+	padding-bottom: 0;
+}
+
+.sadanalytics-panel {
+	display: none;
+	padding: 0;
+	background: none;
+	min-height: 0;
+}
+
+.sadanalytics-panel.sadanalytics-is-active {
+	display: block;
+}
+
+/* ============================================================
+   Admin UI Redesign — Settings page in the mockup card style.
+   The 7 tabs share the .sadanalytics-panels show/hide; each panel's content uses the
+   .sadanalytics-set-wrap / .sadanalytics-set-section .sadanalytics-set-card / .sadanalytics-set-* system from the
+   design handoff. The input / select / toggle / grid classes come from
+   admin-components.css, alongside the Settings-scoped sadanalytics-set-card /
+   sadanalytics-set-card-pad / sadanalytics-set-field / -label / -hint and sadanalytics-plain-btn
+   (Task 27, namespaced away from the .sadanalytics-* component library's OWN
+   same-named but visually different card/field/btn families).
+   ============================================================ */
+
+/* Settings canvas — matches every other page's canvas (centered, uniform
+   --sadanalytics-block-gap top padding) so the header + content align across tabs. */
+.sadanalytics-settings-page {
+	max-width: 1320px;
+	width: 100%;
+	margin: 0 auto;
+	padding: var(--sadanalytics-block-gap) 40px 64px;
+}
+
+/* Full-width settings content. Cards used to carry the bare `card` class,
+   which collided with WordPress core's `.card { max-width: 520px }` (from
+   load-styles.php) -- a `.set-section.card` override (2 classes) beat it so
+   the panels filled the centered canvas instead of sitting at ~half width.
+   Task 27 namespaced the class to `sadanalytics-set-card` (admin-components.css):
+   markup no longer carries the bare "card" token WP core's rule matches, so
+   that collision -- and the override it required -- no longer exists. The
+   `.set-section .sadanalytics-set-card-pad` selector below is unaffected; it only ever
+   scoped padding, never fought WP core for specificity. (`.set-wrap` /
+   `.set-section` themselves were namespaced to `.sadanalytics-set-wrap` /
+   `.sadanalytics-set-section` in Task 28.) */
+.sadanalytics-set-wrap { max-width: none; }
+.sadanalytics-set-section { margin-bottom: var(--sadanalytics-block-gap); }
+.sadanalytics-set-section .sadanalytics-set-card-pad { padding: 24px 26px; }
+.sadanalytics-set-h { font-size: 16px; font-weight: 700; color: var(--sadanalytics-ink-900); }
+.sadanalytics-set-desc { font-size: 13.5px; color: var(--sadanalytics-ink-500); margin-top: 4px; line-height: 1.5; }
+/* A Pro button under a card's description (the locked Access tab, 1.3.0). */
+.sadanalytics-set-desc + .sadanalytics-pro-hint-cta { margin-top: 14px; }
+.sadanalytics-set-row { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 22px; }
+@media (max-width: 760px) { .sadanalytics-set-row { grid-template-columns: 1fr; } }
+.sadanalytics-set-readonly { font-family: var(--sadanalytics-font-serif); font-size: 22px; color: var(--sadanalytics-ink-900); }
+.sadanalytics-set-divider { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--sadanalytics-line); }
+.sadanalytics-set-bar {
+	position: sticky; bottom: 0;
+	display: flex; justify-content: flex-end; align-items: center; gap: 12px;
+	padding: 16px 0; margin-top: 8px;
+	max-width: none;
+	background: linear-gradient(to top, var(--sadanalytics-bg-page) 65%, rgba(246,246,247,0));
+}
+.sadanalytics-set-bar #sadanalytics-save-status { font-size: 13px; font-weight: 500; }
+.sadanalytics-set-bar #sadanalytics-save-status.sadanalytics-success { color: var(--sadanalytics-pos); }
+.sadanalytics-set-bar #sadanalytics-save-status.sadanalytics-error   { color: var(--sadanalytics-neg); }
+
+/*
+ * Trial-role multi-select chips moved to admin-components.css so they also load
+ * inside the onboarding wizard modal (which renders on the Dashboard, not just
+ * the Settings page). Same reason .sadanalytics-btn lives there. See the onboarding
+ * trial-roles step (admin-components.css).
+ */
+
+/* Masked key row (providers + exchange key) */
+.sadanalytics-set-section .sadanalytics-masked-key-row { display: flex; align-items: center; gap: 12px; }
+.sadanalytics-set-section .sadanalytics-masked-key { font-family: var(--sadanalytics-font-mono); font-size: 13px; color: var(--sadanalytics-ink-700); }
+
+/* ── Provider Grid ───────────────────────────────────────────────── */
+.sadanalytics-provider-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 20px;
+	max-width: 860px;
+	margin-bottom: 20px;
+}
+
+.sadanalytics-provider-card {
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-border-light);
+	border-radius: var(--sadanalytics-radius-lg);
+	box-shadow: var(--sadanalytics-shadow-base);
+	display: flex;
+	flex-direction: column;
+	transition: box-shadow var(--sadanalytics-ease);
+	position: relative;
+}
+.sadanalytics-provider-card:hover { box-shadow: var(--sadanalytics-shadow-md); }
+
+.sadanalytics-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 18px 22px;
+	border-bottom: 1px solid var(--sadanalytics-border-light);
+}
+
+.sadanalytics-card-identity {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.sadanalytics-provider-icon {
+	width: 36px;
+	height: 36px;
+	border-radius: 8px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: -.02em;
+	flex-shrink: 0;
+}
+.sadanalytics-provider-icon--stripe { background: #635bff; color: #fff; }
+.sadanalytics-provider-icon--paypal { background: #003087; color: #009cde; } /* ⚠ 3.84:1 AS DECLARED AND DELIBERATELY LEFT THERE. THE LOAD-BEARING REASON IS THAT RECOLOURING IT IS A RENDERING NO-OP, and that is measured, not argued: this card sits under .sadanalytics-coming-overlay, whose rgba(255,255,255,.78) scrim composites letter and ground to 1.20:1 as declared. The scrim BOUNDS every possible outcome -- a pure white letter reaches only 1.54:1 and a pure black one 1.10:1 -- so NO letter colour whatsoever gets this near 3:1, and changing the hex alters nothing a reader sees. The 1.4.3 inactive-component clause is secondary support only, and it is weak here: the card is a role-less <div> with aria-disabled and no interactive element, so aria-disabled maps to nothing and this is not a "UI component" at all. A sweep that reads the declaration alone will keep reporting this one. */
+
+.sadanalytics-card-name {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--sadanalytics-text-strong);
+	letter-spacing: -.01em;
+	line-height: 1.2;
+}
+.sadanalytics-card-sub { font-size: 11px; color: var(--sadanalytics-text-3); margin-top: 2px; }
+
+/* Status badges */
+.sadanalytics-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 10px;
+	border-radius: 99px;
+	font-size: 11px;
+	font-weight: 500;
+	white-space: nowrap;
+	flex-shrink: 0;
+	transition: background var(--sadanalytics-ease), color var(--sadanalytics-ease);
+}
+.sadanalytics-badge::before {
+	content: '';
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	transition: background var(--sadanalytics-ease);
+}
+.sadanalytics-badge--none         { background: #f3f4f6; color: var(--sadanalytics-text-3); }
+.sadanalytics-badge--none::before { background: #d1d5db; }
+
+/* JS-managed badge states (existing admin-settings.js class names) */
+#sadanalytics-stripe-status.sadanalytics-connected.sadanalytics-test-mode {
+	background: var(--sadanalytics-warn-bg);
+	color: var(--sadanalytics-warn);
+}
+#sadanalytics-stripe-status.sadanalytics-connected.sadanalytics-test-mode::before { background: #f59e0b; }
+
+#sadanalytics-stripe-status.sadanalytics-connected.sadanalytics-live-mode {
+	background: #dcfce7;
+	color: #15803d;
+}
+#sadanalytics-stripe-status.sadanalytics-connected.sadanalytics-live-mode::before { background: var(--sadanalytics-success); }
+
+/* Card body */
+.sadanalytics-card-body {
+	padding: 22px;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	flex: 1;
+}
+
+/* Modifier aliases applied alongside base classes for JS selector scoping */
+.sadanalytics-provider-body { flex: 1; }
+.sadanalytics-provider-actions { flex-shrink: 0; }
+
+.sadanalytics-field { display: flex; flex-direction: column; gap: 6px; }
+
+.sadanalytics-field-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--sadanalytics-text-2);
+	letter-spacing: .05em;
+	text-transform: uppercase;
+}
+
+.sadanalytics-field-hint {
+	font-size: 12px;
+	color: var(--sadanalytics-text-3);
+	line-height: 1.5;
+	margin: 0;
+}
+/* 12px pink text on the white .sadanalytics-card-body: 4.5:1 applies and --sadanalytics-primary
+   gives 4.35:1. See --sadanalytics-primary-aa in admin-tokens.css. */
+.sadanalytics-field-hint a { color: var(--sadanalytics-primary-aa); text-decoration: none; }
+.sadanalytics-field-hint a:hover { text-decoration: underline; }
+
+/* Masked API key display */
+.sadanalytics-masked-key {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 13px;
+	letter-spacing: .04em;
+	color: var(--sadanalytics-text-2);
+}
+
+.sadanalytics-masked-key-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 0;
+}
+
+/* Segmented control */
+.sadanalytics-seg {
+	display: inline-flex;
+	background: #f3f4f6;
+	border-radius: 8px;
+	padding: 3px;
+}
+
+.sadanalytics-seg input[type="radio"] {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+	width: 1px;
+	height: 1px;
+}
+
+.sadanalytics-seg-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 18px;
+	border-radius: 6px;
+	font-size: 12.5px;
+	font-weight: 500;
+	color: var(--sadanalytics-text-3);
+	cursor: pointer;
+	transition: all var(--sadanalytics-ease);
+	user-select: none;
+	margin: 0 !important; /* Reset WP core label margin inside segmented control */
+	white-space: nowrap;
+}
+
+.sadanalytics-seg input[type="radio"]:checked + .sadanalytics-seg-label {
+	background: var(--sadanalytics-surface);
+	color: var(--sadanalytics-text-strong);
+	font-weight: 600;
+	box-shadow: var(--sadanalytics-shadow-sm), 0 0 0 1px rgba(0,0,0,.06);
+}
+
+.sadanalytics-seg input[type="radio"]:disabled + .sadanalytics-seg-label {
+	opacity: .45;
+	cursor: not-allowed;
+}
+
+.sadanalytics-seg-label:hover { color: var(--sadanalytics-text-2); }
+
+/* Password input */
+.sadanalytics-input-wrap {
+	position: relative;
+	display: flex;
+}
+
+.sadanalytics-input {
+	width: 100%;
+	padding: 8px 12px;
+	font-size: 13px;
+	color: var(--sadanalytics-text-strong);
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-border-light);
+	border-radius: var(--sadanalytics-radius-md);
+	outline: none;
+	transition: border-color var(--sadanalytics-ease), box-shadow var(--sadanalytics-ease);
+	font-family: inherit;
+}
+.sadanalytics-input:focus {
+	border-color: var(--sadanalytics-primary);
+	box-shadow: 0 0 0 3px rgba(233,30,99,.12);
+}
+/* ⚠ 4.71:1, AND IT IS EXEMPT ANYWAY. RECORDED SO THE NEXT SWEEP DOES NOT TREAT
+   THE EXEMPTION AS THE THING KEEPING IT LIGHT. SC 1.4.3 excludes text that is
+   part of an INACTIVE user interface component, and a disabled <input> is
+   exactly that -- unlike the greyed provider CARD elsewhere, which is a
+   role-less <div> and therefore not a UI component at all, so it needs its own
+   separate argument.
+   ⚠ THIS RATIO MOVED WITHOUT THIS RULE BEING TOUCHED. --sadanalytics-text-4 was darkened
+   for the three NON-exempt sites it also colours, which took this one from
+   2.43:1 to 4.71:1 as a side effect. The affordance survives it: an enabled
+   input paints --sadanalytics-text-strong at 16.98:1 on this same #f9fafb, so the
+   disabled state is still the visibly lighter of the two, which is how "you
+   cannot type in this" is communicated. */
+.sadanalytics-input:disabled {
+	background: #f9fafb;
+	color: var(--sadanalytics-text-4);
+	cursor: not-allowed;
+}
+.sadanalytics-input--password {
+	padding-right: 40px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	letter-spacing: .04em;
+}
+
+.sadanalytics-pw-toggle {
+	position: absolute;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 38px;
+	background: none;
+	border: none;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--sadanalytics-text-4);
+	padding: 0;
+	transition: color var(--sadanalytics-ease);
+}
+.sadanalytics-pw-toggle:hover { color: var(--sadanalytics-text-2); }
+.sadanalytics-pw-toggle svg { width: 15px; height: 15px; }
+
+/* Mismatch warning — hidden via inline style; CSS sets display:flex so jQuery show() works */
+.sadanalytics-mismatch {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 12px;
+	background: #fef9c3;
+	border: 1px solid #fde047;
+	border-radius: var(--sadanalytics-radius-md);
+	font-size: 12px;
+	color: #713f12;
+	line-height: 1.4;
+}
+/* ⚠ WAS #ca8a04, WHICH FAILED SC 1.4.11 AT 2.74:1 on this block's own #fef9c3
+   ground. It is a warning GLYPH, so the bar is 3:1 (non-text contrast), not the
+   4.5:1 that would apply to lettering -- but 2.74 misses even that easier bar.
+   Minimality, STATED NARROWLY: #C08304 clears at 3.0129, and #C18404 -- the
+   value an earlier version of this comment named as the next step lighter -- is
+   2.9761 and misses.
+   ⚠ TWO CORRECTIONS, THE SAME PAIR THE DIGEST TEMPLATE'S AMBER ALREADY CARRIES.
+   #C18404 IS NOT THE ADJACENT NEIGHBOUR: it raises R and G together and so
+   SKIPS #C18304, which raises R alone. And neither figure proves a minimum:
+   #C18304 is lighter than the shipped value and still clears, at 3.0008, and so
+   is #C08305, at 3.0127. The honest claim is the narrow one above -- the
+   shipped value clears and the step named does not -- and NOT that #C08304 is
+   the lightest value on any ray. DELIBERATELY NOT RE-PICKED: the margins in
+   play are inside measurement noise and the shipped value is correct. What is
+   corrected here is the CLAIM, not the colour.
+   ⚠ FOUND ONLY BECAUSE THE GUARD LEARNED TO REFUSE. An earlier sweep would have
+   measured this at the 4.5:1 text bar and reported it with the wrong criterion;
+   the guard now reports an `svg` subject as UNRESOLVED with a named reason rather
+   than judging a graphic by a text threshold, and that refusal is what surfaced
+   it as a real 1.4.11 finding instead of noise. Its sibling .sadanalytics-callout-icon svg
+   measures 4.35:1 and PASSES 3:1 -- it is deliberately untouched. */
+.sadanalytics-mismatch svg { width: 14px; height: 14px; flex-shrink: 0; color: #C08304; }
+
+/* Card footer */
+.sadanalytics-card-foot {
+	padding: 14px 22px;
+	border-top: 1px solid var(--sadanalytics-border-light);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	background: #fafafa;
+	border-radius: 0 0 var(--sadanalytics-radius-lg) var(--sadanalytics-radius-lg);
+}
+
+/* Dynamically inserted connection messages */
+.sadanalytics-connection-message {
+	margin-top: 12px;
+	padding: 9px 13px;
+	border-radius: var(--sadanalytics-radius-md);
+	font-size: 13px;
+	line-height: 1.4;
+}
+.sadanalytics-connection-message.sadanalytics-success { background: #dcfce7; color: #15803d; }
+/* ⚠ --sadanalytics-error-aa, NOT --sadanalytics-error: the base token measures 3.95:1 on this
+   rule's own #fee2e2 tint. See the token declaration for why the base one was
+   not simply darkened (four of its uses are borders and a background). */
+.sadanalytics-connection-message.sadanalytics-error   { background: #fee2e2; color: var(--sadanalytics-error-aa); }
+
+/* Buttons — the .sadanalytics-btn family (base, -primary, -secondary, -danger, -ghost,
+   -link, -sm) now lives in admin-components.css so the shared button system
+   loads on every SadAnalytics page, including the onboarding modal on the Dashboard.
+   See assets/css/admin-components.css § Buttons. */
+
+/* Coming soon overlay */
+/* ⚠ RECORDED, NOT FIXED -- A PRE-EXISTING 1.4.3 EXPOSURE, LEFT ALONE ON PURPOSE.
+   This scrim covers the whole card, so it washes out the card's OWN text as well
+   as the icon. ⚠ THE CARD IT COVERS IS THE PayPal ONE IN connection-status.php AND
+   NO OTHER -- naming text from the Stripe card beside it, which carries no overlay,
+   is how an earlier version of this note described ratios nothing renders.
+   Composited against the white card surface, the PayPal card's own text is:
+   .sadanalytics-card-name (--sadanalytics-text-strong) at 1.61:1, and both --sadanalytics-text-3 sites at
+   1.33:1 -- the 11px .sadanalytics-card-sub identity line, and the 13px hint paragraph,
+   which is an inline style on the <p> inside .sadanalytics-card-body rather than a class in
+   this file. The ratio is the same for both because it is the token that is washed
+   out, not the type size. All are far under 4.5:1, and unlike the icon above they
+   are ordinary prose.
+   Whether a "coming soon" card may render its own content unreadable is a PRODUCT
+   decision about the overlay, not a colour fix -- no choice of text token helps
+   while the scrim is there. Noted here so the next accessibility sweep finds a
+   recorded verdict instead of rediscovering it as new. */
+.sadanalytics-coming-overlay {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: rgba(255,255,255,.78);
+	backdrop-filter: blur(2px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 2;
+}
+
+.sadanalytics-coming-badge {
+	padding: 8px 20px;
+	/* This badge is a CHILD of .sadanalytics-coming-overlay, so it paints on top of that
+	   scrim rather than under it and its white 11px/700 text renders at full
+	   strength -- 4.5:1 applies. --sadanalytics-primary gives 4.35:1, --sadanalytics-primary-aa
+	   gives 4.52:1. Rationale: admin-tokens.css. */
+	background: var(--sadanalytics-primary-aa);
+	color: #fff;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .1em;
+	text-transform: uppercase;
+	border-radius: 99px;
+	/* rgb of --sadanalytics-primary-aa (230,23,93), the pink this badge paints. */
+	box-shadow: 0 4px 16px rgba(230,23,93,.35);
+}
+
+/* Provider request callout */
+.sadanalytics-provider-callout {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 14px 18px;
+	background: var(--sadanalytics-primary-light);
+	border: 1px solid var(--sadanalytics-primary-mid);
+	border-radius: var(--sadanalytics-radius-md);
+	max-width: 860px;
+}
+
+.sadanalytics-callout-icon {
+	width: 32px;
+	height: 32px;
+	background: #fff;
+	border-radius: 8px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	box-shadow: var(--sadanalytics-shadow-sm);
+}
+.sadanalytics-callout-icon svg { width: 15px; height: 15px; color: var(--sadanalytics-primary); }
+
+.sadanalytics-callout-text {
+	font-size: 13px;
+	color: var(--sadanalytics-primary-darker);
+	flex: 1;
+	line-height: 1.5;
+}
+
+.sadanalytics-callout-link {
+	font-size: 13px;
+	font-weight: 600;
+	/* ⚠ THIS LINK'S GROUND IS NOT WHITE. It sits inside .sadanalytics-provider-callout,
+	   whose background is --sadanalytics-primary-light #FCE4EC, and 13px/600 needs 4.5:1.
+	   Measured on THAT ground: --sadanalytics-primary 3.61:1 and --sadanalytics-primary-aa 3.76:1
+	   BOTH FAIL -- the accessible-on-white token is not accessible here.
+	   --sadanalytics-primary-dark gives 4.88:1. Resolve the real background before
+	   reaching for a colour; measuring this one against white passes it at
+	   4.35:1 and misses the failure entirely. */
+	color: var(--sadanalytics-primary-dark) !important;
+	text-decoration: none;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+.sadanalytics-callout-link:hover { text-decoration: underline !important; }
+
+/* ── Data Sync Section ─────────────────────────────────────────────
+   ⚠ THERE IS NO `.sadanalytics-sync-manual` WRAPPER, ONLY THE `-row` BELOW. Two rules
+   naming the wrapper class were deleted here as dead: nothing in the plugin
+   emits it, so removing them is rendering-neutral by construction. Note why the
+   earlier dead-selector pass over this file missed them -- that pass examined
+   only COMMA-JOINED selector lists, and each of these was a rule with a single
+   selector, so neither was ever inside the population it looked at.
+   ⚠ The second of the two set a `margin-bottom` on a field label under that
+   wrapper and sat under "Inline styles migrated from template", so a
+   declaration was most likely mis-targeted at migration time. Today's rendering
+   already reflects its absence, which is why deleting it changes nothing;
+   whether `.sadanalytics-sync-manual-row` was the intended subject is a separate
+   question and deliberately NOT answered here, because answering it would
+   change what the page looks like. ── */
+
+.sadanalytics-sync-manual-row {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-bottom: 10px;
+}
+
+/* Cancel button and progress bar hidden by default; JS calls .show()/.hide() */
+#sadanalytics-cancel-sync { display: none; }
+#sadanalytics-sync-progress { display: none; }
+.sadanalytics-progress-wrap { margin-top: 12px; }
+
+.sadanalytics-progress-track {
+	height: 3px;
+	background: #e5e7eb;
+	border-radius: 99px;
+	overflow: hidden;
+}
+
+.sadanalytics-progress-fill {
+	height: 100%;
+	background: var(--sadanalytics-primary);
+	border-radius: inherit;
+	width: 0%;
+	transition: width 400ms ease;
+}
+
+/* "Working" barber-pole animation while a sync is actively advancing. Mirrors
+   the onboarding progress bar's stripe design (admin-onboarding.css); the
+   keyframe is duplicated here because the Settings page does not load
+   admin-onboarding.css. */
+.sadanalytics-progress-fill.sadanalytics-is-syncing {
+	background-size: 24px 24px;
+	background-image: linear-gradient(
+		45deg,
+		rgba(255,255,255,0.15) 25%,
+		transparent 25%,
+		transparent 50%,
+		rgba(255,255,255,0.15) 50%,
+		rgba(255,255,255,0.15) 75%,
+		transparent 75%,
+		transparent
+	);
+	animation: sadanalytics-progress-stripe 0.8s linear infinite;
+}
+@keyframes sadanalytics-progress-stripe {
+	from { background-position: 24px 0; }
+	to   { background-position: 0 0; }
+}
+
+#sadanalytics-progress-fill.sadanalytics-is-cancelled {
+	background-color: #d97706;
+}
+
+#sadanalytics-progress-fill.sadanalytics-is-failed {
+	background-color: var(--sadanalytics-error);
+}
+
+.sadanalytics-progress-label {
+	margin-top: 8px;
+	font-size: 12px;
+	color: var(--sadanalytics-text-3);
+}
+
+/* ── Notifications Section ───────────────────────────────────────── */
+
+/* Toggle switch */
+.sadanalytics-toggle {
+	position: relative;
+	flex-shrink: 0;
+	width: 40px;
+	height: 22px;
+	margin-top: 1px;
+}
+
+.sadanalytics-toggle input {
+	opacity: 0;
+	width: 0;
+	height: 0;
+	position: absolute;
+}
+
+.sadanalytics-toggle-track {
+	position: absolute;
+	inset: 0;
+	background: #d1d5db;
+	border-radius: 99px;
+	transition: background var(--sadanalytics-ease);
+	cursor: pointer;
+}
+
+.sadanalytics-toggle-track::after {
+	content: '';
+	position: absolute;
+	left: 3px;
+	top: 3px;
+	width: 16px;
+	height: 16px;
+	background: #fff;
+	border-radius: 50%;
+	box-shadow: 0 1px 3px rgb(0 0 0/.2);
+	transition: transform var(--sadanalytics-ease);
+}
+
+.sadanalytics-toggle input:checked + .sadanalytics-toggle-track { background: var(--sadanalytics-primary); }
+.sadanalytics-toggle input:checked + .sadanalytics-toggle-track::after { transform: translateX(18px); }
+.sadanalytics-toggle input:disabled + .sadanalytics-toggle-track { opacity: .45; cursor: not-allowed; }
+
+/* ── Save status text (rendered inside the live .sadanalytics-set-bar) ────────────── */
+#sadanalytics-save-status {
+	font-size: 13px;
+	font-weight: 500;
+	min-width: 100px;
+	text-align: right;
+}
+/* ⚠ THE SUCCESS AND ERROR COLOURS ARE SET ABOVE, ON THE `.sadanalytics-set-bar`-PREFIXED
+   PAIR, AND NOT HERE -- AND THAT PREFIXED PAIR IS THE ACCESSIBLE ONE, SO DO NOT
+   "TIDY" IT DOWN INTO THIS BLOCK. An unprefixed twin used to sit here, citing
+   the PRE-contrast-sweep tokens. It was dead by specificity -- one id plus two
+   classes beats one id plus one, and the span is emitted in exactly one place,
+   inside the save bar -- so it changed nothing on screen while disagreeing with
+   the live pair about accessibility. The tokens it named both MISS 4.5:1 on
+   this bar's own ground; the --sadanalytics-pos / --sadanalytics-neg the live rules cite both
+   clear it. Dropping the prefix is therefore the tempting simplification, and
+   it turns the save confirmation into a contrast failure with both suites green
+   and every golden byte-identical. */
+
+/* ── Configuration Banner ────────────────────────────────────────────
+   Old .sadanalytics-config-banner rules deleted in Phase 13 M3 — the not-configured
+   notice now renders through sadanalytics_notice() partial; styling lives in
+   admin-components.css .sadanalytics-notice / .sadanalytics-notice-warning. */
+
+/* ── Header Sync Status Pill ─────────────────────────────────────────
+   Old .sadanalytics-header-sync-status / .sadanalytics-header-sync-dot / @keyframes sadanalytics-header-pulse
+   were deleted in Phase 13 M2. New .sadanalytics-sync-pill + @keyframes pulse-ring
+   live in admin-shell.css with the v3 color palette. .sadanalytics-header-right
+   also moved to the shell. */
+
+/* ── Inline styles migrated from template ───────────────────────── */
+.sadanalytics-notice.sadanalytics-notice-warning { margin-top: 24px; }
+
+#sadanalytics-minimum-payments { max-width: 160px; }
+#sadanalytics-notification-email { max-width: 320px; }
+
+/* Inline disconnect confirmation */
+.sadanalytics-inline-confirm {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-left: 8px;
+	font-size: 13px;
+	color: var(--sadanalytics-text-2);
+}
+.sadanalytics-inline-confirm-label { white-space: nowrap; }

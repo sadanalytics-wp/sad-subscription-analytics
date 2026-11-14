@@ -1,0 +1,322 @@
+/*!
+ * SadAnalytics shared reporting surface — Admin UI Redesign.
+ *
+ * Styles the shared report template used by every report page (Subscriptions,
+ * Upcoming payments, Revenue, Customers, Transactions): toolbar (range picker +
+ * filter chips + group-by + search + CSV), summary strip, grouped table.
+ *
+ * The report toolbar/summary/table + the range picker are rendered by
+ * sadanalytics-report-page.js / sadanalytics-range-picker.js against the .sadanalytics-report-* /
+ * .sadanalytics-range-* class contract, so those structural classes are preserved and
+ * restyled here to the redesign's calm, mono-header / serif-figure aesthetic
+ * (design handoff pages.css + ui.css values). Shared component classes
+ * (.dr) remain available from admin-components.css for the static wrappers.
+ *
+ * Depends on admin-tokens.css + admin-components.css.
+ */
+
+/* --- Page canvas (matches the dashboard/cohorts canvas so the report content
+   left edge aligns with the centered header rows) --- */
+.sadanalytics-report {
+	position: relative;
+	max-width: 1320px;
+	width: 100%;
+	margin: 0 auto;
+	padding: var(--sadanalytics-block-gap) 40px 64px;
+}
+/* .sadanalytics-report-head margin comes from the unified header rule in admin-shell.css (18px). */
+.sadanalytics-report-head .sadanalytics-page-sub {
+	margin: 8px 0 0;
+	color: var(--sadanalytics-ink-500);
+	font-size: 14px;
+}
+
+/* Loading state — JS toggles .is-loading on [data-sadanalytics-report-root] during fetch.
+   The rows table gets the shared veil + spinner overlay (admin-components.css);
+   the summary cards just dim (no spinner) so the whole report reads as busy. */
+.sadanalytics-report.sadanalytics-is-loading [data-sadanalytics-report-summary] {
+	opacity: .55;
+	transition: opacity var(--sadanalytics-ease);
+	pointer-events: none;
+}
+
+/* --- Toolbar --- */
+.sadanalytics-report-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 var(--sadanalytics-block-gap);
+	padding: 14px 16px;
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-r-lg);
+	box-shadow: var(--sadanalytics-sh-xs);
+}
+.sadanalytics-report-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+}
+.sadanalytics-report-export { margin-left: auto; }
+
+/* --- Range picker: the two leftover custom-date inputs (the popover shell,
+   preset rows and Apply live in the .dr-* family in admin-components.css,
+   rendered by report/range-picker.php) --- */
+.sadanalytics-range-start,
+.sadanalytics-range-end {
+	font-family: var(--sadanalytics-font-mono);
+	font-size: 12px;
+	padding: 7px 8px;
+	border: 1px solid var(--sadanalytics-line-strong);
+	border-radius: var(--sadanalytics-r-sm);
+	color: var(--sadanalytics-ink-700);
+	background: var(--sadanalytics-surface);
+}
+
+/* --- Filter chips + group-by + search (selects/inputs) ---
+   The box look (height/border/radius/chevron/focus) comes from the
+   unified control base in admin-components.css; only the report-specific
+   width constraints live here. */
+.sadanalytics-report-filter,
+.sadanalytics-groupby-select {
+	max-width: 220px;
+}
+.sadanalytics-report-groupby {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	color: var(--sadanalytics-ink-500);
+}
+.sadanalytics-groupby-label {
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--sadanalytics-ink-500);
+}
+.sadanalytics-report-search { display: inline-flex; }
+.sadanalytics-report-q {
+	min-width: 200px;
+}
+
+/* --- "All time" data-floor caption --- */
+.sadanalytics-report-since {
+	margin: 0 0 var(--sadanalytics-block-gap);
+	color: var(--sadanalytics-ink-400);
+	font-size: 13px;
+}
+
+/* --- Excluded-currencies note (multi-currency sites) --- */
+.sadanalytics-summary-note {
+	margin: 0 0 var(--sadanalytics-block-gap);
+	color: var(--sadanalytics-ink-400);
+	font-size: 12px;
+	font-style: italic;
+}
+
+/* --- Summary strip --- */
+.sadanalytics-report-summary {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 16px;
+	margin: 0 0 var(--sadanalytics-block-gap);
+}
+.sadanalytics-summary-card {
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-r-lg);
+	box-shadow: var(--sadanalytics-sh-xs);
+	padding: 18px 20px;
+}
+.sadanalytics-summary-value {
+	font-family: var(--sadanalytics-font-serif);
+	font-size: 30px;
+	font-weight: 400;
+	color: var(--sadanalytics-ink-900);
+	line-height: 1.05;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+}
+.sadanalytics-summary-label {
+	margin-top: 6px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: .02em;
+	text-transform: uppercase;
+	color: var(--sadanalytics-ink-500);
+}
+
+/* --- Grouped table --- */
+.sadanalytics-report-table {
+	width: 100%;
+	border-collapse: collapse;
+	background: var(--sadanalytics-surface);
+	border: 1px solid var(--sadanalytics-line);
+	border-radius: var(--sadanalytics-r-lg);
+	/* clip (not hidden) so the table does not become a scroll container, which
+	   would scope the sticky thead below to the table instead of the page. */
+	overflow: clip;
+	box-shadow: var(--sadanalytics-sh-xs);
+}
+.sadanalytics-report-table thead th {
+	/* Freeze the column headers below the sticky shell header on long reports.
+	   --sadanalytics-report-thead-top is published by admin-shell.js (header height) --
+	   it is the ONLY writer, and it loads on every SadAnalytics page. Not by
+	   sadanalytics-report-page.js, which this comment used to credit and which says so
+	   itself. admin-manual.css's twin of this comment names admin-shell.js too. */
+	position: sticky;
+	top: var( --sadanalytics-report-thead-top, 191px );
+	z-index: 2;
+	text-align: left;
+	font-family: var(--sadanalytics-font-mono);
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--sadanalytics-ink-400);
+	padding: 13px 16px;
+	border-bottom: 1px solid var(--sadanalytics-line);
+	background: var(--sadanalytics-bg-raised);
+	white-space: nowrap;
+}
+.sadanalytics-report-table tbody td {
+	padding: 14px 16px;
+	font-size: 13.5px;
+	color: var(--sadanalytics-ink-700);
+	border-bottom: 1px solid var(--sadanalytics-line);
+	vertical-align: middle;
+}
+.sadanalytics-report-table tbody tr:last-child td { border-bottom: 0; }
+.sadanalytics-report-table tbody tr:hover { background: var(--sadanalytics-bg-sunken); }
+.sadanalytics-report-table .sadanalytics-num {
+	text-align: right;
+	font-family: var(--sadanalytics-font-mono);
+	font-variant-numeric: tabular-nums;
+	color: var(--sadanalytics-ink-800);
+}
+.sadanalytics-report-table th.sadanalytics-num { text-align: right; }
+
+/* Sortable column headers (Task 23): a plain <button> inside the <th> so it is
+   keyboard operable and screen-reader focusable, styled to read exactly like
+   the surrounding uppercase header label. */
+.sadanalytics-report-table .sadanalytics-sort {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	background: none;
+	border: 0;
+	margin: 0;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+	cursor: pointer;
+}
+.sadanalytics-report-table th.sadanalytics-num .sadanalytics-sort { justify-content: flex-end; }
+.sadanalytics-report-table .sadanalytics-sort:hover,
+.sadanalytics-report-table .sadanalytics-sort:focus-visible {
+	color: var(--sadanalytics-primary-darker);
+}
+.sadanalytics-report-table .sadanalytics-sort-arrow {
+	display: inline-block;
+	width: 9px;
+	font-size: 9px;
+	line-height: 1;
+	color: var(--sadanalytics-ink-300);
+}
+.sadanalytics-report-table .sadanalytics-sort[data-sadanalytics-sort-dir="asc"] .sadanalytics-sort-arrow { color: var(--sadanalytics-ink-500); }
+.sadanalytics-report-table .sadanalytics-sort[data-sadanalytics-sort-dir="asc"] .sadanalytics-sort-arrow::after { content: "\25B2"; }
+.sadanalytics-report-table .sadanalytics-sort[data-sadanalytics-sort-dir="desc"] .sadanalytics-sort-arrow { color: var(--sadanalytics-ink-500); }
+.sadanalytics-report-table .sadanalytics-sort[data-sadanalytics-sort-dir="desc"] .sadanalytics-sort-arrow::after { content: "\25BC"; }
+
+/* Group header rows */
+.sadanalytics-report-table .sadanalytics-group-header td {
+	background: var(--sadanalytics-primary-soft);
+	color: var(--sadanalytics-primary-darker);
+	font-weight: 700;
+	font-size: 12px;
+	letter-spacing: .02em;
+}
+
+/* Subtotal rows */
+.sadanalytics-report-table .sadanalytics-subtotal-row td {
+	background: var(--sadanalytics-bg-raised);
+	font-weight: 600;
+	color: var(--sadanalytics-ink-900);
+	border-bottom: 1px solid var(--sadanalytics-line-strong);
+}
+.sadanalytics-report-table .sadanalytics-subtotal-label { font-style: italic; }
+
+/* Grand total footer */
+.sadanalytics-report-table tfoot .sadanalytics-grand-total td {
+	padding: 14px 16px;
+	font-size: 13.5px;
+	font-weight: 700;
+	color: var(--sadanalytics-ink-900);
+	background: var(--sadanalytics-bg-raised);
+	border-top: 2px solid var(--sadanalytics-line-strong);
+}
+.sadanalytics-report-table tfoot .sadanalytics-grand-total .sadanalytics-num {
+	font-family: var(--sadanalytics-font-mono);
+}
+
+/* Empty + placeholder cells */
+.sadanalytics-report-table .sadanalytics-empty-row td {
+	text-align: center;
+	color: var(--sadanalytics-ink-400);
+	padding: 30px 16px;
+}
+.sadanalytics-report-table .sadanalytics-empty { color: var(--sadanalytics-ink-300); }
+
+/* Overdue due date (Upcoming Payments chase list): a renewal whose expected
+   charge date has already passed but is not yet lapsed. */
+.sadanalytics-report-table .sadanalytics-overdue { color: var(--sadanalytics-error); font-weight: 600; }
+
+/* Customer cell (drawer trigger) */
+.sadanalytics-report-customer-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	color: var(--sadanalytics-ink-800);
+	font-weight: 500;
+	cursor: pointer;
+	background: none;
+	border: 0;
+	padding: 0;
+	font: inherit;
+	text-align: left;
+}
+.sadanalytics-report-customer-link:hover { color: var(--sadanalytics-primary-dark); }
+
+/* Pagination spacing */
+[data-sadanalytics-report-pagination] { margin-top: var(--sadanalytics-block-gap); }
+
+/* Conversions: trial-source row badge */
+.sadanalytics-trial-source-badge {
+	display: inline-flex; align-items: center;
+	padding: 2px 9px; border-radius: var(--sadanalytics-r-full);
+	font-size: 11.5px; font-weight: 600; line-height: 1.6;
+	border: 1px solid var(--sadanalytics-line-strong); color: var(--sadanalytics-ink-600); background: var(--sadanalytics-surface);
+}
+.sadanalytics-trial-source-badge.sadanalytics-is-provider { color: var(--sadanalytics-primary-dark); border-color: var(--sadanalytics-primary-mid); background: var(--sadanalytics-primary-tint); }
+.sadanalytics-trial-source-badge.sadanalytics-is-both { color: var(--sadanalytics-ink-800); }
+
+.sadanalytics-summary-sub { margin-top: 4px; font-size: 12px; color: var(--sadanalytics-ink-400); line-height: 1.45; }
+
+/* Collapsible date-grouped reports (feedback item 2). */
+.sadanalytics-collapsible-actions { margin: 0 0 8px; text-align: right; }
+.sadanalytics-collapsible-table .sadanalytics-group-summary:not(.sadanalytics-is-static) { cursor: pointer; }
+.sadanalytics-collapsible-table .sadanalytics-group-summary:not(.sadanalytics-is-static):hover { background: var(--sadanalytics-bg-sunken); }
+.sadanalytics-collapsible-table .sadanalytics-group-summary:focus-visible { outline: 2px solid var(--sadanalytics-primary); outline-offset: -2px; }
+.sadanalytics-collapsible-table .sadanalytics-group-summary.sadanalytics-is-loading .sadanalytics-group-chevron { opacity: 0.35; }
+.sadanalytics-group-chevron { display: inline-block; width: 0; height: 0; margin-right: 8px; vertical-align: middle;
+	border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+	transition: transform 0.15s ease; }
+.sadanalytics-group-summary[aria-expanded="true"] .sadanalytics-group-chevron { transform: rotate(90deg); }
+.sadanalytics-group-panel > td { padding: 0; background: var(--sadanalytics-bg-section); }
+.sadanalytics-group-panel .sadanalytics-report-table { margin: 0; box-shadow: none; }
+/* The parent summary row already states this group's total; hide the nested one. */
+.sadanalytics-group-panel .sadanalytics-grand-total, .sadanalytics-group-panel .sadanalytics-total-note { display: none; }
+.sadanalytics-group-viewall { display: block; padding: 8px 12px; }
