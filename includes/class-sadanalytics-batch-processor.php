@@ -278,20 +278,19 @@ abstract class SadAnalytics_Batch_Processor {
 		if ( SadAnalytics_Sync_Job::STATUS_PENDING === $job['status'] ) {
 			global $wpdb;
 			$now     = sadanalytics_now_utc();
-			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name comes from SadAnalytics_DB_Helper::table(); every value is a $wpdb->prepare() placeholder.
 			$updated = $wpdb->query( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				'UPDATE %i
 				 SET status = %s,
 				     started_at = CASE WHEN started_at IS NULL THEN %s ELSE started_at END,
 				     updated_at = %s
-				 WHERE id = %d AND status = %s",
+				 WHERE id = %d AND status = %s',
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				SadAnalytics_Sync_Job::STATUS_RUNNING,
 				$now,
 				$now,
 				$job_id,
 				SadAnalytics_Sync_Job::STATUS_PENDING
 			) );
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 			if ( false === $updated ) {
 				throw new \RuntimeException(

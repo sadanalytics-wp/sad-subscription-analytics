@@ -49,7 +49,7 @@ $sadanalytics_page     = max( 1, (int) ( isset( $sadanalytics_report_filters[ Sa
 // here) moved to the SadAnalytics Pro add-on at Milestone 4b: CSV export is Pro (D3).
 // toolbar.php fires the sadanalytics_report_toolbar seam with the report id + filters, and
 // the add-on's SadAnalytics_Report_Export listener renders the button when active. The
-// free core registers no export route; toolbar.php shows a locked button.
+// free core registers no export route; toolbar.php shows a Pro button.
 
 // Single source of truth: first-render shares query_report() with the AJAX path,
 // and both hand their result through the SAME scope builder so the two paths

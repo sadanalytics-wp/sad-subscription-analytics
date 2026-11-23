@@ -6,7 +6,6 @@
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
  */
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder, except that a report's select expressions can carry mrr_contributing_sql()'s grace in days (an (int) cast), Conversions inlines trial-role slugs from saved settings (each esc_sql( esc_like() )'d) and the capabilities meta key (esc_sql()'d) inside quotes, and group_aggregates() runs the WHERE the sadanalytics_report_query_args filter returns.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -143,8 +142,7 @@ abstract class SadAnalytics_Report {
 			return '';
 		}
 		$from = $this->from_sql( '' );
-		// $basis + $from are fixed report-defined SQL identifiers, not user input.
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$basis} is this report's range_basis() and {$from} its from_sql() (the report framework): table names (SadAnalytics_DB_Helper::table() and core tables) and fixed fragments built from class constants, except that Conversions' FROM inlines trial-role slugs from saved settings (each esc_sql( esc_like() )'d) and the capabilities meta key (esc_sql()'d) inside quotes. The statement binds no value.
 		$val  = $wpdb->get_var( "SELECT DATE( MIN( {$basis} ) ) {$from}" );
 		$date = $val ? (string) $val : '';
 
@@ -349,7 +347,7 @@ abstract class SadAnalytics_Report {
 		list( $where, $args ) = $this->build_where( $filters, $start, $end );
 		$from                 = $this->from_sql( SadAnalytics_Report_Group::GROUP_NONE );
 		$sql                  = 'SELECT ' . $this->count_expression() . " {$from} WHERE 1=1 {$where}";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is this report's count_expression(), from_sql() and build_where() (the report framework): table names (SadAnalytics_DB_Helper::table() and core tables) and fixed fragments built from class constants, every value a placeholder bound by $args, except that Conversions' FROM inlines trial-role slugs from saved settings (each esc_sql( esc_like() )'d) and the capabilities meta key (esc_sql()'d) inside quotes.
 		return empty( $args ) ? (int) $wpdb->get_var( $sql ) : (int) $wpdb->get_var( $wpdb->prepare( $sql, $args ) );
 	}
 
@@ -674,7 +672,7 @@ abstract class SadAnalytics_Report {
 		// Placeholder order: the SELECT's %s (currency, when used) precedes the WHERE
 		// placeholders in the SQL string, so it binds first.
 		$prep_args = $has_cur ? $args : array_merge( array( $currency ), $args );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is SadAnalytics_Report_Group's sql_fragment() and group_order_by() and this report's select_expressions(), from_sql() and the WHERE the sadanalytics_report_query_args filter returns from build_where() (the report framework): table names and fixed fragments built from class constants, every value a placeholder bound by $prep_args, except that a select expression can carry mrr_contributing_sql()'s grace in days (an (int) cast) and Conversions' FROM inlines trial-role slugs from saved settings (each esc_sql( esc_like() )'d) and the capabilities meta key (esc_sql()'d) inside quotes.
 		$rows = $wpdb->get_results( empty( $prep_args ) ? $sql : $wpdb->prepare( $sql, $prep_args ), ARRAY_A );
 		$rows = is_array( $rows ) ? $rows : array();
 

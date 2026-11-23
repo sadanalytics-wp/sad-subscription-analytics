@@ -18,7 +18,6 @@
  * @package Sad_Subscription_Analytics
  * @since 1.2.38
  */
-// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -283,15 +282,15 @@ class SadAnalytics_Exempt_Accounts {
 	private static function customer_ids_for_list( array $emails, $provider_id ) {
 		global $wpdb;
 		$table = SadAnalytics_DB_Helper::table( 'customers' );
-		$ph    = SadAnalytics_DB_Helper::placeholders( count( $emails ), '%s' );
-		$sql   = "SELECT id, email FROM {$table} WHERE id > 0 AND email COLLATE utf8mb4_unicode_ci IN ({$ph})";
-		$args  = $emails;
 		if ( $provider_id > 0 ) {
-			$sql   .= ' AND provider_id = %d';
-			$args[] = $provider_id;
+			$args = array_values( array_merge( array( $table ), $emails, array( $provider_id ) ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, email FROM %i WHERE id > 0 AND email COLLATE utf8mb4_unicode_ci IN (' . implode( ', ', array_fill( 0, count( $emails ), '%s' ) ) . ') AND provider_id = %d', $args ), ARRAY_A );
+		} else {
+			$args = array_values( array_merge( array( $table ), $emails ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, email FROM %i WHERE id > 0 AND email COLLATE utf8mb4_unicode_ci IN (' . implode( ', ', array_fill( 0, count( $emails ), '%s' ) ) . ')', $args ), ARRAY_A );
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
 		// Captured into a local immediately, never re-read after: __() below runs
 		// the gettext filters, and a callback there (a translation plugin's, say)
 		// can run a query, which resets $wpdb->last_error to '' before the
@@ -341,34 +340,55 @@ class SadAnalytics_Exempt_Accounts {
 	 */
 	private static function delete_customers( array $ids ) {
 		global $wpdb;
-		$ph         = SadAnalytics_DB_Helper::placeholders( count( $ids ), '%d' );
-		$subs       = SadAnalytics_DB_Helper::table( 'subscriptions' );
-		$statements = array(
-			'subscription events' => 'DELETE e FROM ' . SadAnalytics_DB_Helper::table( 'subscription_events' ) . " e INNER JOIN {$subs} s ON s.id = e.subscription_id WHERE s.customer_id IN ({$ph})",
-			'payments'            => 'DELETE FROM ' . SadAnalytics_DB_Helper::table( 'payments' ) . " WHERE customer_id IN ({$ph})",
-			'invoices'            => 'DELETE FROM ' . SadAnalytics_DB_Helper::table( 'invoices' ) . " WHERE customer_id IN ({$ph})",
-			'pattern ignores'     => 'DELETE FROM ' . SadAnalytics_DB_Helper::table( 'pattern_ignores' ) . " WHERE customer_id IN ({$ph})",
-			'subscriptions'       => "DELETE FROM {$subs} WHERE customer_id IN ({$ph})",
-			'customers'           => 'DELETE FROM ' . SadAnalytics_DB_Helper::table( 'customers' ) . " WHERE id IN ({$ph})",
+		$subs = SadAnalytics_DB_Helper::table( 'subscriptions' );
+
+		// The events first, through their subscription: they carry no customer_id.
+		$args = array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'subscription_events' ), $subs ), $ids ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( false === $wpdb->query( $wpdb->prepare( 'DELETE e FROM %i e INNER JOIN %i s ON s.id = e.subscription_id WHERE s.customer_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', $args ) ) ) {
+			return self::purge_failure( 'subscription events' );
+		}
+
+		// Then the other five, in this order: label => array( table, the column holding the customer id ).
+		$deletes = array(
+			'payments'        => array( SadAnalytics_DB_Helper::table( 'payments' ), 'customer_id' ),
+			'invoices'        => array( SadAnalytics_DB_Helper::table( 'invoices' ), 'customer_id' ),
+			'pattern ignores' => array( SadAnalytics_DB_Helper::table( 'pattern_ignores' ), 'customer_id' ),
+			'subscriptions'   => array( $subs, 'customer_id' ),
+			'customers'       => array( SadAnalytics_DB_Helper::table( 'customers' ), 'id' ),
 		);
-		foreach ( $statements as $label => $sql ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
-			if ( false === $wpdb->query( $wpdb->prepare( $sql, $ids ) ) ) {
-				// Captured into a local immediately, for the reason given in
-				// customer_ids_for_list(): __() below can run a query that
-				// resets $wpdb->last_error.
-				$last_error = (string) $wpdb->last_error;
-				return new WP_Error(
-					'sadanalytics_exempt_purge_failed',
-					sprintf(
-						/* translators: 1: which table's rows failed to delete, 2: MySQL error message. */
-						__( 'Failed to remove exempted-account %1$s: %2$s', 'sad-subscription-analytics' ),
-						$label,
-						$last_error
-					)
-				);
+		foreach ( $deletes as $label => $target ) {
+			$args = array_values( array_merge( $target, $ids ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE %i IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', $args ) ) ) {
+				return self::purge_failure( $label );
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * The purge's error for the delete that just failed, carrying MySQL's message.
+	 *
+	 * Call it straight after the failed query: it reads $wpdb->last_error into a
+	 * local before anything else, for the reason given in customer_ids_for_list()
+	 * (__() can run a query that resets it).
+	 *
+	 * @since 1.3.2
+	 * @param string $label Which table's rows failed to delete.
+	 * @return WP_Error
+	 */
+	private static function purge_failure( $label ) {
+		global $wpdb;
+		$last_error = (string) $wpdb->last_error;
+		return new WP_Error(
+			'sadanalytics_exempt_purge_failed',
+			sprintf(
+				/* translators: 1: which table's rows failed to delete, 2: MySQL error message. */
+				__( 'Failed to remove exempted-account %1$s: %2$s', 'sad-subscription-analytics' ),
+				$label,
+				$last_error
+			)
+		);
 	}
 }

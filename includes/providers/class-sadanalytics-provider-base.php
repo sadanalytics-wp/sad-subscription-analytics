@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 // Prevent direct access.
 if ( ! defined( 'ABSPATH' ) ) {
@@ -149,7 +148,8 @@ abstract class SadAnalytics_Provider_Base implements SadAnalytics_Provider_Inter
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$existing_id = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE provider_type = %s LIMIT 1",
+				'SELECT id FROM %i WHERE provider_type = %s LIMIT 1',
+				$table,
 				$this->get_provider_type()
 			)
 		);
@@ -251,7 +251,8 @@ abstract class SadAnalytics_Provider_Base implements SadAnalytics_Provider_Inter
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$record = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, provider_type, label, status, settings, created_at, updated_at FROM {$table} WHERE provider_type = %s LIMIT 1",
+				'SELECT id, provider_type, label, status, settings, created_at, updated_at FROM %i WHERE provider_type = %s LIMIT 1',
+				$table,
 				$this->get_provider_type()
 			),
 			ARRAY_A

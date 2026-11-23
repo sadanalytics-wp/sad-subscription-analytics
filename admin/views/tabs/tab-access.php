@@ -5,7 +5,7 @@
  * Choosing who can see SadAnalytics is a Pro feature (1.3.0). While an add-on claims
  * SadAnalytics_Admin_Pages::FEATURE_ACCESS, this tab renders what it hooks onto
  * sadanalytics_settings_access_panel (SadAnalytics Pro's list, search and Remove buttons).
- * Otherwise it shows a locked card linking to SadAnalytics Pro: without it every
+ * Otherwise it shows a Pro card linking to SadAnalytics Pro: without it every
  * administrator can see SadAnalytics and nobody else can (SadAnalytics_Access).
  *
  * @package Sad_Subscription_Analytics
@@ -36,7 +36,7 @@ if ( SadAnalytics_Admin_Pages::is_feature_claimed( SadAnalytics_Admin_Pages::FEA
 }
 ?>
 <div class="sadanalytics-set-wrap">
-	<div class="sadanalytics-set-section sadanalytics-set-card" id="sadanalytics-access-locked">
+	<div class="sadanalytics-set-section sadanalytics-set-card" id="sadanalytics-access-pro">
 		<div class="sadanalytics-set-card-pad">
 			<div class="sadanalytics-set-h">
 				<?php esc_html_e( 'Who can see SadAnalytics', 'sad-subscription-analytics' ); ?>

@@ -9,7 +9,6 @@
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
  */
-// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder, except the grace in days inside SadAnalytics_Metrics_Calculator::mrr_contributing_sql()'s fragment, an (int) cast.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -425,6 +424,9 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * @since 1.2.34 Each query's statement and each row fold are private seams;
 	 *               the four get_results() calls stay here, which is what keeps
 	 *               this method's own `global $wpdb;` live.
+	 * @since 1.3.2  Q1 and Q4 run in their own seams, fetch_new_reactivation_rows()
+	 *               and fetch_value_change_rows(), so their SQL sits inside
+	 *               prepare(); Q2 and Q3 still run here.
 	 * @param array  $filters Sanitised filters (unused in v1).
 	 * @param string $start   Range start 'Y-m-d'.
 	 * @param string $end     Range end 'Y-m-d'.
@@ -459,23 +461,19 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		// AND no other subscription still active at this sub's start (x.has_overlap = 0).
 		// A customer who merely cancels one add-on while keeping another active is NOT
 		// reactivating; that new sub is New.
-		$new_react    = array();
-		$overlap      = self::has_active_overlap_sql( $subs, 's' );
-		$prior_cancel = self::prior_cancellation_sql( $subs );
-		// Derived from SadAnalytics_Event_Type so the read set cannot drift from the writers.
-		// Used by $sql1 below and again by $sql4.
-		$value_change_in = SadAnalytics_Event_Type::in_sql( SadAnalytics_Event_Type::VALUE_CHANGE_TYPES );
-		$sql1            = self::new_reactivation_sql( $subs, $events_tbl, $overlap, $prior_cancel, $value_change_in );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows1 = $wpdb->get_results( $wpdb->prepare( $sql1, $s_lo, $s_hi ), ARRAY_A );
+		$new_react = array();
+		$rows1     = self::fetch_new_reactivation_rows( $events_tbl, $subs, $s_lo, $s_hi );
 		$new_react = self::fold_new_reactivation( $new_react, $rows1, $converter );
 
 		// Q2 — churn by cancel month, grouped by currency for conversion.
 		$churn = array();
-		$sql2  = "SELECT DATE_FORMAT(cancelled_at, '%Y-%m') AS ym, currency AS cur, SUM(monthly_amount) AS churn
-			FROM {$subs} WHERE cancelled_at BETWEEN %s AND %s GROUP BY ym, currency";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows2 = $wpdb->get_results( $wpdb->prepare( $sql2, $s_lo, $s_hi ), ARRAY_A );
+		$rows2 = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT DATE_FORMAT(cancelled_at, '%%Y-%%m') AS ym, currency AS cur, SUM(monthly_amount) AS churn
+			FROM %i WHERE cancelled_at BETWEEN %s AND %s GROUP BY ym, currency",
+			$subs,
+			$s_lo,
+			$s_hi
+		), ARRAY_A );
 		$churn = self::fold_churn_by_month( $churn, $rows2, $converter );
 
 		// Q3 — one-off cash by payment month (signed for refunds), grouped by
@@ -486,15 +484,20 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		// exactly so the two surfaces cannot disagree on which payments are
 		// cash (@since 1.2.33).
 		$oneoff = array();
-		// Unqualified column names: Q3 runs FROM {$pays} with no table alias, so
+		// Unqualified column names: Q3 runs against the payments table with no alias, so
 		// a qualified literal (e.g. 'p.refunded_amount' or 'p.status') would
 		// reference a nonexistent alias and silently zero every month (@since 1.2.33).
-		$signed    = SadAnalytics_Payment_Status::signed_amount_sql( 'amount', 'refunded_amount' );
-		$succeeded = SadAnalytics_Payment_Status::SUCCEEDED;
-		$sql3      = "SELECT DATE_FORMAT(payment_date, '%Y-%m') AS ym, currency AS cur, SUM({$signed}) AS one_off
-			FROM {$pays} WHERE is_subscription_payment = 0 AND status = %s AND payment_date BETWEEN %s AND %s GROUP BY ym, currency";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows3 = $wpdb->get_results( $wpdb->prepare( $sql3, $succeeded, $s_lo, $s_hi ), ARRAY_A );
+		$signed = SadAnalytics_Payment_Status::signed_amount_sql( 'amount', 'refunded_amount' );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $signed is SadAnalytics_Payment_Status::signed_amount_sql() over fixed column names, the shared refund-netting rule, kept as one definition.
+		$rows3 = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT DATE_FORMAT(payment_date, '%%Y-%%m') AS ym, currency AS cur, SUM({$signed}) AS one_off
+			FROM %i WHERE is_subscription_payment = 0 AND status = %s AND payment_date BETWEEN %s AND %s GROUP BY ym, currency",
+			$pays,
+			SadAnalytics_Payment_Status::SUCCEEDED,
+			$s_lo,
+			$s_hi
+		), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$oneoff = self::fold_oneoff_by_month( $oneoff, $rows3, $converter );
 
 		// Q4 — expansion / contraction by plan-change month. Forward-only: only
@@ -503,9 +506,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		// Currency comes from the parent subscription via a LEFT JOIN (subscription_events
 		// has no currency column); empty cur (orphaned event) treats stored amounts as
 		// already-majority (pre-change fallback).
-		$sql4      = self::expansion_contraction_sql( $events_tbl, $subs, $value_change_in );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows4     = $wpdb->get_results( $wpdb->prepare( $sql4, $s_lo, $s_hi ), ARRAY_A );
+		$rows4     = self::fetch_value_change_rows( $events_tbl, $subs, $s_lo, $s_hi );
 		$converted = self::convert_value_change_rows( $rows4, $converter );
 		$ec_map = self::expansion_contraction_map( $converted );
 
@@ -562,23 +563,36 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	}
 
 	/**
-	 * Q1's statement: new and reactivation MRR by start month, per currency.
+	 * Q1: new and reactivation MRR by start month, per currency.
 	 *
 	 * The reactivation and start_amount rules are adjudicated at the Q1 comment in
 	 * compute_rows(); they are not restated here.
 	 *
-	 * Takes two %s placeholders: range start and range end.
+	 * The two shared rules, has_active_overlap_sql() and prior_cancellation_sql(),
+	 * are also SadAnalytics_Report_Reactivation::from_sql()'s, so the two reports
+	 * classify a win-back alike; they stay interpolated, written once. Neither
+	 * carries a `%` (Test_SQL_Seams_Reports pins it), so the placeholders after
+	 * them keep their positions.
 	 *
-	 * @since 1.2.34
-	 * @param string $subs            Subscriptions table name.
-	 * @param string $events_tbl      Subscription-events table name.
-	 * @param string $overlap         Active-overlap EXISTS subquery.
-	 * @param string $prior_cancel    Prior-cancellation subquery.
-	 * @param string $value_change_in IN-list of value-change event types.
-	 * @return string
+	 * @since 1.2.34 As new_reactivation_sql(), which returned this statement for
+	 *               compute_rows() to run.
+	 * @since 1.3.2  Runs the statement itself, so its SQL sits inside prepare(): the
+	 *               two tables and the value-change event types are placeholders
+	 *               (wordpress.org review).
+	 * @param string $events_tbl Subscription-events table name.
+	 * @param string $subs       Subscriptions table name.
+	 * @param string $s_lo       Range start, 'Y-m-d H:i:s'.
+	 * @param string $s_hi       Range end, 'Y-m-d H:i:s'.
+	 * @return array|null The rows; get_results() can return null.
 	 */
-	private static function new_reactivation_sql( $subs, $events_tbl, $overlap, $prior_cancel, $value_change_in ): string {
-		$sql1         = "SELECT DATE_FORMAT(x.started_at, '%Y-%m') AS ym, x.cur AS cur,
+	private static function fetch_new_reactivation_rows( $events_tbl, $subs, $s_lo, $s_hi ) {
+		global $wpdb;
+		$overlap      = self::has_active_overlap_sql( $subs, 's' );
+		$prior_cancel = self::prior_cancellation_sql( $subs );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $overlap and $prior_cancel are has_active_overlap_sql() and prior_cancellation_sql(), the shared reactivation rules (also the Reactivation report's), kept as one definition; the tables, the value-change event types and the range are $wpdb->prepare() placeholders.
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT DATE_FORMAT(x.started_at, '%%Y-%%m') AS ym, x.cur AS cur,
 			SUM(CASE WHEN x.min_cancel IS NOT NULL AND x.min_cancel < x.started_at AND x.has_overlap = 0 THEN x.start_amount ELSE 0 END) AS reactivation,
 			SUM(CASE WHEN x.min_cancel IS NULL OR x.min_cancel >= x.started_at OR x.has_overlap = 1 THEN x.start_amount ELSE 0 END) AS new_mrr
 			FROM (
@@ -586,21 +600,25 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 					( SELECT EXISTS ( {$overlap} ) ) AS has_overlap,
 					COALESCE(
 						( SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(e.metadata, '$.from_amount')) AS SIGNED)
-						  FROM {$events_tbl} e
+						  FROM %i e
 						  WHERE e.subscription_id = s.id
-						    AND e.event_type IN ({$value_change_in})
+						    AND e.event_type IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Event_Type::VALUE_CHANGE_TYPES ), '%s' ) ) . ")
 						    AND JSON_EXTRACT(e.metadata, '$.from_amount') IS NOT NULL
 						  ORDER BY e.occurred_at ASC LIMIT 1 ),
 						s.monthly_amount
 					) AS start_amount
-				FROM {$subs} s
+				FROM %i s
 				LEFT JOIN ( {$prior_cancel} ) prior
 					ON prior.customer_id = s.customer_id
 				WHERE s.started_at BETWEEN %s AND %s
 			) x
-			GROUP BY ym, x.cur";
-
-		return $sql1;
+			GROUP BY ym, x.cur",
+				array_merge( array( $events_tbl ), SadAnalytics_Event_Type::VALUE_CHANGE_TYPES, array( $subs, $s_lo, $s_hi ) )
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		return $rows;
 	}
 
 	/**
@@ -683,31 +701,40 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	}
 
 	/**
-	 * Q4's statement: value-change events with their from/to amounts.
+	 * Q4: the value-change events in the range, with their from/to amounts.
 	 *
 	 * The LEFT JOIN and the orphaned-event rule are adjudicated at the Q4 comment
 	 * in compute_rows(); they are not restated here.
 	 *
-	 * Takes two %s placeholders: range start and range end.
-	 *
-	 * @since 1.2.34
-	 * @param string $events_tbl      Subscription-events table name.
-	 * @param string $subs            Subscriptions table name.
-	 * @param string $value_change_in IN-list of value-change event types.
-	 * @return string
+	 * @since 1.2.34 As expansion_contraction_sql(), which returned this statement
+	 *               for compute_rows() to run.
+	 * @since 1.3.2  Runs the statement itself, so its SQL sits inside prepare(): the
+	 *               two tables and the value-change event types are placeholders
+	 *               (wordpress.org review).
+	 * @param string $events_tbl Subscription-events table name.
+	 * @param string $subs       Subscriptions table name.
+	 * @param string $s_lo       Range start, 'Y-m-d H:i:s'.
+	 * @param string $s_hi       Range end, 'Y-m-d H:i:s'.
+	 * @return array|null The rows; get_results() can return null.
 	 */
-	private static function expansion_contraction_sql( $events_tbl, $subs, $value_change_in ): string {
-		$sql4       = "SELECT DATE_FORMAT(e.occurred_at, '%Y-%m') AS ym,
+	private static function fetch_value_change_rows( $events_tbl, $subs, $s_lo, $s_hi ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DATE_FORMAT(e.occurred_at, '%%Y-%%m') AS ym,
 			COALESCE(s2.currency, '') AS cur,
 			CAST(JSON_UNQUOTE(JSON_EXTRACT(e.metadata, '$.from_amount')) AS SIGNED) AS from_amount,
 			CAST(JSON_UNQUOTE(JSON_EXTRACT(e.metadata, '$.to_amount')) AS SIGNED) AS to_amount
-			FROM {$events_tbl} e
-			LEFT JOIN {$subs} s2 ON s2.id = e.subscription_id
-			WHERE e.event_type IN ({$value_change_in})
+			FROM %i e
+			LEFT JOIN %i s2 ON s2.id = e.subscription_id
+			WHERE e.event_type IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Event_Type::VALUE_CHANGE_TYPES ), '%s' ) ) . ")
 			  AND e.occurred_at BETWEEN %s AND %s
-			  AND JSON_EXTRACT(e.metadata, '$.to_amount') IS NOT NULL";
-
-		return $sql4;
+			  AND JSON_EXTRACT(e.metadata, '$.to_amount') IS NOT NULL",
+				array_merge( array( $events_tbl, $subs ), SadAnalytics_Event_Type::VALUE_CHANGE_TYPES, array( $s_lo, $s_hi ) )
+			),
+			ARRAY_A
+		);
 	}
 
 	/**
@@ -860,12 +887,19 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		// bound TWICE (DATE_SUB + DATE_ADD); with the two outer-WHERE %s that is 4 binds
 		// of $start, in SQL order.
 		$contributing = SadAnalytics_Metrics_Calculator::mrr_contributing_sql( 's', $mrr_in, '%s' );
-		$sql = "SELECT s.currency AS cur, SUM(s.monthly_amount) AS amt FROM {$subs} s
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $contributing is SadAnalytics_Metrics_Calculator::mrr_contributing_sql(), the shared MRR contribution rule, kept as one definition; its grace in days is an (int) cast, and its anchor is two %s the sniff cannot count, bound here as the last two $start.
+		$rows = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT s.currency AS cur, SUM(s.monthly_amount) AS amt FROM %i s
 			WHERE s.started_at < %s AND ( s.cancelled_at IS NULL OR s.cancelled_at >= %s )
 			  AND ( s.cancelled_at IS NOT NULL OR {$contributing} )
-			GROUP BY s.currency";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows  = $wpdb->get_results( $wpdb->prepare( $sql, $start, $start, $start, $start ), ARRAY_A );
+			GROUP BY s.currency",
+			$subs,
+			$start,
+			$start,
+			$start,
+			$start
+		), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		$total = 0;
 		foreach ( (array) $rows as $r ) {
 			$conv = $converter->to_majority( (int) $r['amt'], (string) $r['cur'] );

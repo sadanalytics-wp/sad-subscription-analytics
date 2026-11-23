@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.NoCaching -- a sync job row's status and progress change from request to request while the job runs (some status changes are compare-and-swap UPDATEs: ... WHERE status = ...), so reads go to the database, never the object cache, and no write has a cache entry to clear.
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -299,9 +298,10 @@ class SadAnalytics_Sync_Job {
 				        items_processed, items_failed, error_message,
 				        total_steps, completed_steps, current_step, step_cursor,
 				        error_count, max_retries, metadata, run_id, created_at, updated_at
-				 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				 FROM %i
 				 WHERE run_id = %s
 				 ORDER BY id ASC",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$run_id
 			),
 			ARRAY_A
@@ -328,13 +328,17 @@ class SadAnalytics_Sync_Job {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			"SELECT id, provider_id, sync_type, status, started_at, completed_at,
+			$wpdb->prepare(
+				"SELECT id, provider_id, sync_type, status, started_at, completed_at,
 			        items_processed, items_failed, error_message,
 			        total_steps, completed_steps, current_step, step_cursor,
 			        error_count, max_retries, metadata, created_at, updated_at
-			 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
-			 WHERE id IN ( SELECT MAX(id) FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . " GROUP BY provider_id )
+			 FROM %i
+			 WHERE id IN ( SELECT MAX(id) FROM %i GROUP BY provider_id )
 			 ORDER BY id ASC",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
+				SadAnalytics_DB_Helper::table( 'sync_jobs' )
+			),
 			ARRAY_A
 		);
 		return is_array( $rows ) ? $rows : array();
@@ -364,7 +368,8 @@ class SadAnalytics_Sync_Job {
 		if ( empty( $provider_ids ) ) {
 			return array();
 		}
-		$placeholders = SadAnalytics_DB_Helper::placeholders( count( $provider_ids ), '%d' );
+		// In placeholder order: the table, the IDs, the table, the IDs. A list (array_values()): prepare() matches each %i to its argument by key.
+		$args = array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'sync_jobs' ) ), $provider_ids, array( SadAnalytics_DB_Helper::table( 'sync_jobs' ) ), $provider_ids ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
@@ -372,11 +377,11 @@ class SadAnalytics_Sync_Job {
 				        items_processed, items_failed, error_message,
 				        total_steps, completed_steps, current_step, step_cursor,
 				        error_count, max_retries, metadata, created_at, updated_at
-				 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
-				 WHERE provider_id IN ({$placeholders})
-				   AND id IN ( SELECT MAX(id) FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . " WHERE provider_id IN ({$placeholders}) GROUP BY provider_id )
-				 ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- both IN lists' placeholders come from SadAnalytics_DB_Helper::placeholders(), one per provider ID (the IDs are bound once per list), so the sniff cannot see them.
-				array_merge( $provider_ids, $provider_ids )
+				 FROM %i
+				 WHERE provider_id IN (" . implode( ', ', array_fill( 0, count( $provider_ids ), '%d' ) ) . ")
+				   AND id IN ( SELECT MAX(id) FROM %i WHERE provider_id IN (" . implode( ', ', array_fill( 0, count( $provider_ids ), '%d' ) ) . ") GROUP BY provider_id )
+				 ORDER BY id ASC",
+				$args
 			),
 			ARRAY_A
 		);
@@ -489,9 +494,10 @@ class SadAnalytics_Sync_Job {
 				        items_processed, items_failed, error_message,
 				        total_steps, completed_steps, current_step, step_cursor,
 				        error_count, max_retries, metadata, run_id, created_at, updated_at
-				 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				 FROM %i
 				 WHERE id = %d
 				 LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$job_id
 			),
 			ARRAY_A
@@ -520,11 +526,12 @@ class SadAnalytics_Sync_Job {
 		if ( self::STATUS_RUNNING === $status ) {
 			return false !== $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				$wpdb->prepare(
-					"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+					"UPDATE %i
 					 SET status = %s,
 					     started_at = CASE WHEN started_at IS NULL THEN %s ELSE started_at END,
 					     updated_at = %s
 					 WHERE id = %d",
+					SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 					$status,
 					$now,
 					$now,
@@ -557,10 +564,11 @@ class SadAnalytics_Sync_Job {
 
 		$id = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"SELECT id FROM %i
 				 WHERE provider_id = %d AND status IN (%s, %s, %s)
 				 ORDER BY id DESC
 				 LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$provider_id,
 				self::STATUS_PENDING,
 				self::STATUS_RUNNING,
@@ -585,10 +593,11 @@ class SadAnalytics_Sync_Job {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$id = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT id FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"SELECT id FROM %i
 				 WHERE status IN (%s, %s, %s)
 				 ORDER BY id DESC
 				 LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				self::STATUS_PENDING,
 				self::STATUS_RUNNING,
 				self::STATUS_PROCESSING
@@ -635,10 +644,11 @@ class SadAnalytics_Sync_Job {
 		// row, so its false does not mean no job has ever run -- re-check
 		// across ALL jobs to preserve has_run()'s original semantics.
 		global $wpdb;
+		$args  = array_merge( array( SadAnalytics_DB_Helper::table( 'sync_jobs' ) ), self::HAS_RUN_STATUSES );
 		$found = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the three statuses are spread from self::HAS_RUN_STATUSES, which the sniff counts as one.
-				"SELECT 1 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . " WHERE status IN (%s, %s, %s) LIMIT 1",
-				...self::HAS_RUN_STATUSES
+			$wpdb->prepare(
+				"SELECT 1 FROM %i WHERE status IN (" . implode( ', ', array_fill( 0, count( self::HAS_RUN_STATUSES ), '%s' ) ) . ") LIMIT 1",
+				$args
 			)
 		);
 
@@ -661,9 +671,10 @@ class SadAnalytics_Sync_Job {
 		global $wpdb;
 		$found = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"SELECT id FROM %i
 				 WHERE provider_id = %d AND status = %s AND sync_type = %s
 				 LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$provider_id,
 				self::STATUS_COMPLETED,
 				self::TYPE_FULL
@@ -721,9 +732,12 @@ class SadAnalytics_Sync_Job {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$found = $wpdb->get_row(
-			"SELECT id, status, completed_at
-			 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+			$wpdb->prepare(
+				"SELECT id, status, completed_at
+			 FROM %i
 			 ORDER BY id DESC LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' )
+			),
 			ARRAY_A
 		);
 
@@ -748,9 +762,10 @@ class SadAnalytics_Sync_Job {
 		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
 				"SELECT id, status, started_at, completed_at, items_processed, error_message
-				 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				 FROM %i
 				 WHERE status IN (%s, %s, %s)
 				 ORDER BY id DESC LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				self::STATUS_COMPLETED,
 				self::STATUS_FAILED,
 				self::STATUS_CANCELLED
@@ -804,10 +819,11 @@ class SadAnalytics_Sync_Job {
 		global $wpdb;
 
 		return false !== $wpdb->query( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-			"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+			"UPDATE %i
 			 SET current_step = %s,
 			     updated_at = %s
 			 WHERE id = %d AND ( current_step IS NULL OR current_step <> %s )",
+			SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 			$step,
 			sadanalytics_now_utc(),
 			$job_id,
@@ -835,10 +851,11 @@ class SadAnalytics_Sync_Job {
 
 		return false !== $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"UPDATE %i
 				 SET items_processed = items_processed + %d,
 				     updated_at = %s
 				 WHERE id = %d",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$items_count,
 				sadanalytics_now_utc(),
 				$job_id
@@ -860,10 +877,11 @@ class SadAnalytics_Sync_Job {
 
 		return false !== $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"UPDATE %i
 				 SET completed_steps = completed_steps + 1,
 				     updated_at = %s
 				 WHERE id = %d",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				sadanalytics_now_utc(),
 				$job_id
 			)
@@ -883,11 +901,12 @@ class SadAnalytics_Sync_Job {
 
 		return false !== $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"UPDATE %i
 				 SET error_count   = error_count + 1,
 				     error_message = %s,
 				     updated_at    = %s
 				 WHERE id = %d",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$message,
 				sadanalytics_now_utc(),
 				$job_id
@@ -913,17 +932,19 @@ class SadAnalytics_Sync_Job {
 		if ( self::STATUS_COMPLETED === $to ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$updated = $wpdb->query( $wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"UPDATE %i
 				 SET status = %s, completed_at = %s, updated_at = %s
 				 WHERE id = %d AND status = %s",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$to, $now, $now, $job_id, $from
 			) );
 		} else {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$updated = $wpdb->query( $wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"UPDATE %i
 				 SET status = %s, updated_at = %s
 				 WHERE id = %d AND status = %s",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$to, $now, $job_id, $from
 			) );
 		}
@@ -948,9 +969,10 @@ class SadAnalytics_Sync_Job {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$updated = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"UPDATE %i
 				 SET status = %s, updated_at = %s
 				 WHERE id = %d AND status IN (%s, %s, %s)",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				self::STATUS_CANCELLED,
 				sadanalytics_now_utc(),
 				$job_id,
@@ -996,9 +1018,10 @@ class SadAnalytics_Sync_Job {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, updated_at FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"SELECT id, updated_at FROM %i
 				 WHERE provider_id = %d AND status IN (%s, %s, %s)
 				 ORDER BY id DESC LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$provider_id,
 				self::STATUS_PENDING,
 				self::STATUS_RUNNING,

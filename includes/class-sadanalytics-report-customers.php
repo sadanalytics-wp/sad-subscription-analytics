@@ -14,7 +14,6 @@
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -198,7 +197,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	public function earliest_data_date() {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$val  = $wpdb->get_var( 'SELECT DATE( MIN( payment_date ) ) FROM ' . SadAnalytics_DB_Helper::table( 'payments' ) );
+		$val  = $wpdb->get_var( $wpdb->prepare( 'SELECT DATE( MIN( payment_date ) ) FROM %i', SadAnalytics_DB_Helper::table( 'payments' ) ) );
 		$date = $val ? (string) $val : '';
 
 		// ⚠ RE-FIRED, NOT FORGOTTEN. Overriding the base wholesale silently drops
@@ -371,15 +370,16 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	/**
 	 * Summary KPI cards: total customers, new in range, active, unmatched.
 	 *
-	 * Two queries (both cached): query_customers_summary( 0 ) gives total +
-	 * unmatched across all providers; one combined aggregate gives new-in-range
-	 * (by first payment date) + active count.
+	 * One aggregate statement gives total, new-in-range (by first payment date),
+	 * active and unmatched.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.38 Routes the status filter through with_resolved_status()
 	 *               (shared with build_where()) instead of passing $filters
 	 *               raw, so the Total card cannot disagree with the row list
 	 *               on any status input -- 'current' included.
+	 * @since 1.3.2  Always prepared, with no arguments too: the tables and the
+	 *               subscriber statuses are placeholders (wordpress.org review).
 	 * @param array  $filters Sanitised filters.
 	 * @param string $start   Range start 'Y-m-d'.
 	 * @param string $end     Range end 'Y-m-d'.
@@ -387,9 +387,8 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 */
 	public function summary( array $filters, $start, $end ) {
 		global $wpdb;
-		$cust      = SadAnalytics_DB_Helper::table( 'customers' );
-		$pay       = SadAnalytics_DB_Helper::table( 'payments' );
-		$active_in = SadAnalytics_Metrics_Calculator::subscriber_statuses_in_sql();
+		$cust = SadAnalytics_DB_Helper::table( 'customers' );
+		$pay  = SadAnalytics_DB_Helper::table( 'payments' );
 
 		// Honour every active filter (tab/status/plan/provider/search) so the cards
 		// match the row list. build_customers_where() keys off alias `c` with its
@@ -429,29 +428,38 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		// wraps summary() in SadAnalytics_Report_Cache::get()), the dominant cost here is
 		// the payments derived-table JOIN below, and a card that disagrees with
 		// the list beneath it is worse than +25% on a cached path.
-		$active_expr = 'COUNT(DISTINCT CASE WHEN ' . SadAnalytics_CSV_Export::latest_subscription_column( 'status' ) . " IN ({$active_in}) THEN c.id END)";
+		$latest_status = SadAnalytics_CSV_Export::latest_subscription_column( 'status' );
 
-		// Total / Active / Unmatched are filter-scoped but all-time; New-in-range
-		// adds the first-payment-date window on top of the same filters.
-		$sql = "SELECT
-				COUNT(DISTINCT c.id) AS total,
-				{$new_expr} AS new_in_range,
-				{$active_expr} AS active_count,
-				{$unmatched_expr} AS unmatched
-			FROM {$cust} c
-			LEFT JOIN ( SELECT customer_id, MIN(payment_date) AS first_dt FROM {$pay} GROUP BY customer_id ) fp ON fp.customer_id = c.id
-			WHERE 1=1
-			{$where}";
-
+		// Placeholder order follows the SQL: the range (when $new_expr carries it),
+		// the subscriber statuses, the two tables, then the filters' arguments.
+		// $where_args is built by appends in build_customers_where(), so it is a list.
 		$args = array();
 		if ( $has_range ) {
 			$args[] = $start . ' 00:00:00';
 			$args[] = $end . ' 23:59:59';
 		}
-		$args = array_merge( $args, $where_args );
+		$args = array_merge( $args, SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES, array( $cust, $pay ), $where_args );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$row = ! empty( $args ) ? $wpdb->get_row( $wpdb->prepare( $sql, $args ), ARRAY_A ) : $wpdb->get_row( $sql, ARRAY_A );
+		// Total / Active / Unmatched are filter-scoped but all-time; New-in-range
+		// adds the first-payment-date window on top of the same filters. Always
+		// prepared: the statement always holds the tables and the status list.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $latest_status is SadAnalytics_CSV_Export::latest_subscription_column(), the shared current-subscription rule, kept as one definition; $unmatched_expr wraps the shared SadAnalytics_CSV_Export::UNMATCHED_SQL; $new_expr is one of this method's two literals; $where is the Customers WHERE from build_customers_where(), whose values are placeholders.
+		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT
+				COUNT(DISTINCT c.id) AS total,
+				{$new_expr} AS new_in_range,
+				COUNT(DISTINCT CASE WHEN {$latest_status} IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES ), '%s' ) ) . ") THEN c.id END) AS active_count,
+				{$unmatched_expr} AS unmatched
+			FROM %i c
+			LEFT JOIN ( SELECT customer_id, MIN(payment_date) AS first_dt FROM %i GROUP BY customer_id ) fp ON fp.customer_id = c.id
+			WHERE 1=1
+			{$where}",
+				$args
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$row = is_array( $row ) ? $row : array();
 
 		$total        = (int) ( isset( $row['total'] ) ? $row['total'] : 0 );

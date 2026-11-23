@@ -4,7 +4,7 @@ Tags: stripe, subscriptions, membership, mrr, churn
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,14 +57,14 @@ SadAnalytics is built to read more than one payment source. Today it reads Strip
 
 = SadAnalytics Pro =
 
-SadAnalytics Pro is a separate add-on for when your revenue lives in more than one place, or you need to get your data out:
+SadAnalytics Pro is a separate add-on. It adds CSV export, upcoming payments and access control, and payment sources beyond Stripe:
 
-* **Paid Memberships Pro connector:** brings in members who pay offline, by check or by bank transfer, so that revenue counts alongside your Stripe data. Orders paid by card through Stripe are left out, because they already arrive through your Stripe connection, so nothing is counted twice. Imported members show up under their own source, PMPro Offline, with its own option in the Source filter on the Customers, Subscriptions and Transactions lists and on Upcoming Payments.
-* **WooCommerce Subscriptions connector (coming soon):** next in line after Paid Memberships Pro. It will read your subscriptions straight from WooCommerce, so a new subscriber counts from their first payment instead of their third.
-* **Manual payments:** record subscriptions and one-off sales by hand, mark renewals paid, or import many at once from a CSV file, so bank transfers and invoices count too.
 * **CSV export** on the Customers, Subscriptions and Transactions lists and on every report except Cohorts, so you can open your numbers in a spreadsheet.
 * **Upcoming payments:** what's due, what's overdue and what's coming, across all your sources.
 * **Access control:** choose who can see SadAnalytics, with view-only access for people who aren't administrators. Without SadAnalytics Pro, every administrator can see SadAnalytics.
+* **Paid Memberships Pro connector:** brings in members who pay offline, by check or by bank transfer, so that revenue counts alongside your Stripe data. Orders paid by card through Stripe are left out, because they already arrive through your Stripe connection, so nothing is counted twice. Imported members show up under their own source, PMPro Offline, with its own option in the Source filter on the Customers, Subscriptions and Transactions lists and on Upcoming Payments.
+* **WooCommerce Subscriptions connector (coming soon):** next in line after Paid Memberships Pro. It will read your subscriptions straight from WooCommerce, so a new subscriber counts from their first payment instead of their third.
+* **Manual payments:** record subscriptions and one-off sales by hand, mark renewals paid, or import many at once from a CSV file, so bank transfers and invoices count too.
 
 The free plugin is complete on its own. SadAnalytics Pro comes with a 30-day money-back guarantee. Buy it at [sadanalytics.com/pricing](https://sadanalytics.com/pricing/) or on the Add-Ons page under SadAnalytics, then download it and upload it under Plugins, Add New Plugin.
 
@@ -73,10 +73,6 @@ The free plugin is complete on its own. SadAnalytics Pro comes with a 30-day mon
 * [Install and activate](https://sadanalytics.com/docs/install-and-activate/)
 * [Create a restricted Stripe key](https://sadanalytics.com/docs/create-a-restricted-key/)
 * [All docs](https://sadanalytics.com/docs/)
-
-= Who made this? =
-
-I'm Sadik Bhimani, a WordPress developer who has built membership sites for clients since 2011. SadAnalytics started on a client's membership business whose revenue was split between Stripe and bank transfers.
 
 == Installation ==
 
@@ -89,7 +85,7 @@ I'm Sadik Bhimani, a WordPress developer who has built membership sites for clie
 
 = Is SadAnalytics free? =
 
-Yes. The free plugin is complete on its own. SadAnalytics Pro is a separate paid add-on for revenue outside Stripe, CSV export, Upcoming Payments and access control; if a Pro license lapses, your numbers stay live and the sync keeps running.
+Yes. The free plugin is complete on its own. SadAnalytics Pro is a separate paid add-on for CSV export, Upcoming Payments, access control and payment sources beyond Stripe; if a Pro license lapses, your numbers stay live and the sync keeps running.
 
 = Which Stripe key do I need? =
 
@@ -97,7 +93,23 @@ A restricted key with read access to customers, subscriptions, charges, invoices
 
 = Where is my data stored? =
 
-In your own WordPress database. SadAnalytics reads from Stripe and calculates everything on your site; your billing and customer records aren't sent anywhere. The External services section below lists every outside service SadAnalytics can contact, and when.
+In your own WordPress database. SadAnalytics reads from Stripe and calculates everything on your site; your billing and customer records aren't sent anywhere. The next question lists every outside service SadAnalytics can contact, and when.
+
+= What outside services does SadAnalytics contact? =
+
+SadAnalytics contacts these outside services. It never sends them the billing and customer records it stores.
+
+**Stripe** (your payment provider). SadAnalytics reads your customers, subscriptions, charges, invoices, products and prices from the Stripe API with the key you enter, when you connect or test the key and on every sync. It only reads. [Terms](https://stripe.com/legal/ssa), [Privacy Policy](https://stripe.com/privacy).
+
+**freecurrencyapi.com** (exchange rates). Used only if your site bills in more than one currency and you save a freecurrencyapi.com key in Settings. SadAnalytics sends that key and your main currency code, and gets exchange rates back. It does this when you save the key, and after a sync when no rates are stored yet, the stored rates are a day old, or your main currency has changed. If a request fails, SadAnalytics waits an hour before it tries again, or a day if the key was rejected. [Terms](https://freecurrencyapi.com/terms-of-service/), [Privacy Policy](https://freecurrencyapi.com/privacy-policy/).
+
+**Sentry** (error reports). Off by default. If you turn on error reporting (Settings, Diagnostics), SadAnalytics sends a report when an error happens inside the plugin: the error message, where in the plugin it happened, what the plugin was doing, and the plugin and PHP versions. A report can quote an ID from your payment provider. Email addresses, Stripe secret keys, your Stripe account ID and your server's WordPress and plugin folder paths are removed from its text, and fields named for personal details or secrets are blanked, before it's sent. [Terms](https://sentry.io/terms/), [Privacy Policy](https://sentry.io/privacy/).
+
+**Freemius** (opt-in and SadAnalytics Pro licensing). On activation SadAnalytics shows an opt-in screen. If you skip it, Freemius receives nothing unless you do one of these yourself: open the Add-Ons page under SadAnalytics, which asks Freemius for the list of add-ons and sends your site's web address; buy SadAnalytics Pro there, which sends Freemius's checkout your name and email, your site's address, title and language, and your WordPress, PHP and SadAnalytics versions, and connects the site to your Freemius account once you complete the purchase; or send the optional feedback form when you deactivate SadAnalytics. If you opt in, Freemius receives your site's web address and title, WordPress and PHP versions and language, SadAnalytics' version and whether it's active, your WordPress user's name and email, and, unless you untick it on that screen, the list of your plugins and themes. You can skip it, and SadAnalytics works the same. If you opted in, you can pause sharing with the Opt Out link under Sad Subscription Analytics on the Plugins page, or disconnect the site from your account page, which Settings, Diagnostics links to. [Terms](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/).
+
+Requests to freecurrencyapi.com and Sentry also carry your site's web address and WordPress version, which WordPress adds by default; requests to Freemius carry your site's web address, which the Freemius code adds.
+
+The SadAnalytics privacy policy: [sadanalytics.com/privacy-policy](https://sadanalytics.com/privacy-policy/).
 
 = Do I need an account? =
 
@@ -131,6 +143,10 @@ No. SadAnalytics works on single WordPress sites and won't activate on a Multisi
 
 No. SadAnalytics is an independent plugin that reads your data through Stripe's API. It isn't made, endorsed or supported by Stripe.
 
+= Who made SadAnalytics? =
+
+I'm Sadik Bhimani, a WordPress developer who has built membership sites for clients since 2011. SadAnalytics started on a client's membership business whose revenue was split between Stripe and bank transfers.
+
 = Is SadAnalytics a Baremetrics or ChartMogul alternative? =
 
 Yes, for WordPress sites that bill through Stripe. Baremetrics and ChartMogul are hosted services built for SaaS teams; SadAnalytics works inside wp-admin, matches each customer to their WordPress user and keeps your data on your own site. Compare [SadAnalytics and Baremetrics](https://sadanalytics.com/alternatives/baremetrics/) or [SadAnalytics and ChartMogul](https://sadanalytics.com/alternatives/chartmogul/).
@@ -138,22 +154,6 @@ Yes, for WordPress sites that bill through Stripe. Baremetrics and ChartMogul ar
 = Where can I get help? =
 
 In the support forum here on WordPress.org, where every topic gets an answer. SadAnalytics Pro users also get email support. Details at [sadanalytics.com/support](https://sadanalytics.com/support/).
-
-== External services ==
-
-SadAnalytics contacts these outside services. It never sends them the billing and customer records it stores.
-
-**Stripe** (your payment provider). SadAnalytics reads your customers, subscriptions, charges, invoices, products and prices from the Stripe API with the key you enter, when you connect or test the key and on every sync. It only reads. [Terms](https://stripe.com/legal/ssa), [Privacy Policy](https://stripe.com/privacy).
-
-**freecurrencyapi.com** (exchange rates). Used only if your site bills in more than one currency and you save a freecurrencyapi.com key in Settings. SadAnalytics sends that key and your main currency code, and gets exchange rates back. It does this when you save the key, and after a sync when no rates are stored yet, the stored rates are a day old, or your main currency has changed. If a request fails, SadAnalytics waits an hour before it tries again, or a day if the key was rejected. [Terms](https://freecurrencyapi.com/terms-of-service/), [Privacy Policy](https://freecurrencyapi.com/privacy-policy/).
-
-**Sentry** (error reports). Off by default. If you turn on error reporting (Settings, Diagnostics), SadAnalytics sends a report when an error happens inside the plugin: the error message, where in the plugin it happened, what the plugin was doing, and the plugin and PHP versions. A report can quote an ID from your payment provider. Email addresses, Stripe secret keys, your Stripe account ID and your server's WordPress and plugin folder paths are removed from its text, and fields named for personal details or secrets are blanked, before it's sent. [Terms](https://sentry.io/terms/), [Privacy Policy](https://sentry.io/privacy/).
-
-**Freemius** (opt-in and SadAnalytics Pro licensing). On activation SadAnalytics shows an opt-in screen. If you skip it, Freemius receives nothing unless you do one of these yourself: open the Add-Ons page under SadAnalytics, which asks Freemius for the list of add-ons and sends your site's web address; buy SadAnalytics Pro there, which sends Freemius's checkout your name and email, your site's address, title and language, and your WordPress, PHP and SadAnalytics versions, and connects the site to your Freemius account once you complete the purchase; or send the optional feedback form when you deactivate SadAnalytics. If you opt in, Freemius receives your site's web address and title, WordPress and PHP versions and language, SadAnalytics' version and whether it's active, your WordPress user's name and email, and, unless you untick it on that screen, the list of your plugins and themes. You can skip it, and SadAnalytics works the same. If you opted in, you can pause sharing with the Opt Out link under Sad Subscription Analytics on the Plugins page, or disconnect the site from your account page, which Settings, Diagnostics links to. [Terms](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/).
-
-Requests to freecurrencyapi.com and Sentry also carry your site's web address and WordPress version, which WordPress adds by default; requests to Freemius carry your site's web address, which the Freemius code adds.
-
-The SadAnalytics privacy policy: [sadanalytics.com/privacy-policy](https://sadanalytics.com/privacy-policy/).
 
 == Source code ==
 
@@ -176,6 +176,12 @@ SadAnalytics' own code is not minified. Two bundled libraries ship compiled file
 
 == Changelog ==
 
+= 1.3.2 =
+* Database queries pass table names and fixed value lists to WordPress as placeholders.
+* SadAnalytics' error recording (Settings, Diagnostics) no longer reads PHP's error reporting level. Unless WP_DEBUG is on, it records only the error levels WordPress reports on a production site.
+* The bundled Stripe library is updated to 23.1.0.
+* The Export button's link to the SadAnalytics Pro page no longer carries the report's search text and filters.
+
 = 1.3.1 =
 * The bundled Stripe PHP library is now 23.0.0. Stripe data that SadAnalytics caches during a sync no longer holds a copy of your Stripe key.
 * The Freemius opt-in and other Freemius notices for this plugin now show only on the Plugins screen and SadAnalytics' own pages.
@@ -185,6 +191,9 @@ SadAnalytics' own code is not minified. Two bundled libraries ship compiled file
 * First public release.
 
 == Upgrade Notice ==
+
+= 1.3.2 =
+Database queries pass table names and fixed value lists to WordPress as placeholders, and error recording follows WordPress's own error levels.
 
 = 1.3.1 =
 Updates the bundled Stripe library, so data SadAnalytics caches during a sync no longer holds a copy of your Stripe key, and shows its own Freemius notices only on the Plugins screen and SadAnalytics' pages.

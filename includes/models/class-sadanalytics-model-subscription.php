@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -616,7 +615,8 @@ class SadAnalytics_Model_Subscription {
 		// every onboarding sync, so it is not the rarity "crossing path" suggests.
 		global $wpdb;
 		$this_provider_has_rows = null !== $wpdb->get_var( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			'SELECT 1 FROM ' . SadAnalytics_DB_Helper::table( 'subscriptions' ) . ' WHERE provider_id = %d LIMIT 1',
+			'SELECT 1 FROM %i WHERE provider_id = %d LIMIT 1',
+			SadAnalytics_DB_Helper::table( 'subscriptions' ),
 			$provider_id
 		) );
 
@@ -715,16 +715,16 @@ class SadAnalytics_Model_Subscription {
 			return array();
 		}
 
-		$placeholders = SadAnalytics_DB_Helper::placeholders( count( $provider_sub_ids ) );
-		$table        = SadAnalytics_DB_Helper::table( 'subscriptions' );
+		$table = SadAnalytics_DB_Helper::table( 'subscriptions' );
+		$args  = array_values( array_merge( array( $table, $provider_id ), $provider_sub_ids ) );
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id, provider_subscription_id, status, amount, monthly_amount, plan_id
-				 FROM `{$table}`
+				'SELECT id, provider_subscription_id, status, amount, monthly_amount, plan_id
+				 FROM %i
 				 WHERE provider_id = %d
-				   AND provider_subscription_id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-				array_merge( array( $provider_id ), $provider_sub_ids )
+				   AND provider_subscription_id IN (' . implode( ', ', array_fill( 0, count( $provider_sub_ids ), '%s' ) ) . ')',
+				$args
 			),
 			ARRAY_A
 		);

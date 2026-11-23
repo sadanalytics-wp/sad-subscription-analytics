@@ -552,15 +552,15 @@
 	text-decoration: none; display: inline-block;
 }
 .sadanalytics-pro-hint-cta:hover { border-color: var(--sadanalytics-primary-mid); background: var(--sadanalytics-primary-tint); }
-/* A Pro button the owner cannot use yet (1.3.0). The free plugin's locked
-   Export link (.sadanalytics-btn-locked) keeps Pro's working-button look plus a lock
-   and a Pro tag, inside a .sadanalytics-tip wrapper whose bubble explains it; the
-   wrapper drops the "?" mark's spacing. SadAnalytics Pro's own "renew to unlock"
-   export span (.sadanalytics-btn-disabled) is greyed. */
-.sadanalytics-tip.sadanalytics-locked-tip { margin-left: 0; line-height: normal; }
+/* A Pro button that links to the pricing page (1.3.0). The free plugin's Pro
+   Export link (.sadanalytics-btn-pro) keeps Pro's working-button look plus a Pro
+   tag, inside a .sadanalytics-tip wrapper whose bubble explains it; the
+   wrapper drops the "?" mark's spacing. SadAnalytics Pro's own export span
+   for a licence that is not current (.sadanalytics-btn-disabled) is greyed. */
+.sadanalytics-tip.sadanalytics-pro-tip { margin-left: 0; line-height: normal; }
 .sadanalytics-btn.sadanalytics-btn-disabled { color: var(--sadanalytics-ink-400); cursor: not-allowed; }
 .sadanalytics-pro-tag { font-family: var(--sadanalytics-font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 7px; border-radius: var(--sadanalytics-r-full); background: var(--sadanalytics-primary-soft); color: var(--sadanalytics-primary-darker); }
-/* Locked Pro-feature page (admin/views/shared/pro-placeholder.php, 1.3.0):
+/* Pro-feature placeholder page (admin/views/shared/pro-placeholder.php, 1.3.0):
    the message sits in a card in the page content, below the SadAnalytics header. The
    canvas matches .sadanalytics-report's (admin-reports.css, not loaded on these pages),
    so the card lines up with a report's table. */

@@ -5,7 +5,6 @@
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
  */
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -92,9 +91,10 @@ class SadAnalytics_Error_Store {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$table} (signature, level, message, file, line, context, occurrences, first_seen, last_seen)
+				'INSERT INTO %i (signature, level, message, file, line, context, occurrences, first_seen, last_seen)
 				 VALUES (%s, %s, %s, %s, %d, %s, 1, %s, %s)
-				 ON DUPLICATE KEY UPDATE occurrences = occurrences + 1, last_seen = VALUES(last_seen), message = VALUES(message), context = VALUES(context)",
+				 ON DUPLICATE KEY UPDATE occurrences = occurrences + 1, last_seen = VALUES(last_seen), message = VALUES(message), context = VALUES(context)',
+				$table,
 				$signature,
 				$level,
 				$message,
@@ -123,14 +123,14 @@ class SadAnalytics_Error_Store {
 		global $wpdb;
 		$table = SadAnalytics_DB_Helper::table( self::TABLE );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+		$count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) );
 		if ( $count <= self::MAX_ROWS ) {
 			return;
 		}
 		$over = $count - self::MAX_ROWS;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query(
-			$wpdb->prepare( "DELETE FROM {$table} ORDER BY last_seen ASC LIMIT %d", $over )
+			$wpdb->prepare( 'DELETE FROM %i ORDER BY last_seen ASC LIMIT %d', $table, $over )
 		);
 	}
 
@@ -147,8 +147,9 @@ class SadAnalytics_Error_Store {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, signature, level, message, file, line, context, occurrences, first_seen, last_seen
-				 FROM {$table} ORDER BY last_seen DESC LIMIT %d",
+				'SELECT id, signature, level, message, file, line, context, occurrences, first_seen, last_seen
+				 FROM %i ORDER BY last_seen DESC LIMIT %d',
+				$table,
 				(int) $limit
 			),
 			ARRAY_A
@@ -165,6 +166,6 @@ class SadAnalytics_Error_Store {
 	public static function clear_all() {
 		global $wpdb;
 		$table = SadAnalytics_DB_Helper::table( self::TABLE );
-		return (int) $wpdb->query( "DELETE FROM {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 }

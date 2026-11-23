@@ -162,20 +162,18 @@ class SadAnalytics_Gap_Detector_Pmpro implements SadAnalytics_Gap_Detector_Inter
 			return null;
 		}
 
-		// The table name is built from the site prefix and a class constant, so
-		// it is safe to interpolate; the offline-signal values are bound
-		// through prepare().
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is $wpdb->prefix plus ORDERS_TABLE; every value is a $wpdb->prepare() placeholder.
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// The table name (the site prefix plus a class constant) is bound as an
+		// identifier, and the offline-signal values as values.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT( DISTINCT user_id ) FROM {$table} WHERE status = %s AND gateway IN ( %s, %s )",
+				'SELECT COUNT( DISTINCT user_id ) FROM %i WHERE status = %s AND gateway IN ( %s, %s )',
+				$table,
 				self::SUCCESS_STATUS,
 				'',
 				'check'
 			)
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return ( null === $count ) ? null : (int) $count;
 	}

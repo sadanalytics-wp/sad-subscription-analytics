@@ -1,6 +1,6 @@
 <?php
 /**
- * Locked Pro-feature placeholder: rendered on a Pro feature's submenu page
+ * Pro-feature placeholder: rendered on a Pro feature's submenu page
  * when no active add-on claims it (SadAnalytics_Admin_Pages::unclaimed_features()).
  * Title, body and CTA link all come from the feature's descriptor
  * (SadAnalytics_Admin_Pages::pro_features()) -- this template owns no copy of its own

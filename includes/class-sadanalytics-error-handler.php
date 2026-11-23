@@ -34,6 +34,16 @@ class SadAnalytics_Error_Handler {
 	const FATAL_MASK = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR;
 
 	/**
+	 * A copy of the level wp_debug_mode() sets in wp-includes/load.php when
+	 * WP_DEBUG is off. records_level() holds the rule that uses it. The
+	 * strict-standards level is left out on purpose: PHP 8.4 deprecates its
+	 * constant, and WordPress's own mask does not name it.
+	 *
+	 * @since 1.3.2
+	 */
+	const PRODUCTION_LEVELS = E_CORE_ERROR | E_CORE_WARNING | E_COMPILE_ERROR | E_ERROR | E_WARNING | E_PARSE | E_USER_ERROR | E_USER_WARNING | E_RECOVERABLE_ERROR;
+
+	/**
 	 * Guard against capturing errors raised by our own capture path.
 	 *
 	 * @since 1.1.0
@@ -154,14 +164,38 @@ class SadAnalytics_Error_Handler {
 	}
 
 	/**
-	 * Non-fatal error handler. Records SadAnalytics-origin warnings/notices/deprecations,
-	 * then hands every error, SadAnalytics' or not, to the handler init() replaced and
+	 * Pure: is an error of this level recorded?
+	 *
+	 * Every level when WP_DEBUG is on; otherwise only the levels in
+	 * PRODUCTION_LEVELS, so notices and deprecations stay out, as they do from
+	 * WordPress's own reporting. It reads no PHP error level. No hook: this runs
+	 * on every PHP error of every request, and an error raised inside a callback
+	 * here would bypass this handler and reach PHP's own handling: the log, or
+	 * the screen only with display_errors.
+	 *
+	 * @since 1.3.2
+	 * @param int  $errno PHP error level.
+	 * @param bool $debug Whether WP_DEBUG is on.
+	 * @return bool
+	 */
+	public static function records_level( int $errno, bool $debug ): bool {
+		return $debug || 0 !== ( self::PRODUCTION_LEVELS & $errno );
+	}
+
+	/**
+	 * Non-fatal error handler. Records SadAnalytics-origin errors by the rule in
+	 * records_level(), which reads no PHP error level, so a warning the @
+	 * operator hides is recorded too, including one from the bundled libraries
+	 * under the plugin folder, which use @ on purpose (is_sadanalytics_file() is
+	 * a prefix test and covers vendor/). Then hands every error,
+	 * SadAnalytics' or not, to the handler init() replaced and
 	 * returns its answer unchanged: PHP runs its own handling only when a handler
 	 * returns exactly false, so a null ("handled") must not become false. With no
 	 * previous handler it returns false, so PHP's normal logging still runs.
 	 *
 	 * @since 1.1.0
 	 * @since 1.3.0 Calls the handler it replaced and returns its answer unchanged.
+	 * @since 1.3.2 Records by WP_DEBUG and WordPress's production level, without reading the PHP error level.
 	 * @param int    $errno   Error level.
 	 * @param string $errstr  Message.
 	 * @param string $errfile File.
@@ -170,9 +204,8 @@ class SadAnalytics_Error_Handler {
 	 *               when there was none (do not suppress default handling).
 	 */
 	public static function handle_error( $errno, $errstr, $errfile = '', $errline = 0 ) {
-		// Respect the @-operator and error_reporting() level.
-		$reported = 0 !== ( error_reporting() & $errno ); // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- read-only (no argument): honours @ and the site's level, changes nothing.
-		if ( $reported && self::is_sadanalytics_file( $errfile ) ) {
+		// The rule is in records_level(); the docblock above says what it means for @.
+		if ( self::records_level( $errno, defined( 'WP_DEBUG' ) && WP_DEBUG ) && self::is_sadanalytics_file( $errfile ) ) {
 			self::record( self::build_record( self::level_label( $errno ), $errstr, $errfile, $errline, array( 'context' => 'php_error' ) ) );
 		}
 		if ( null !== self::$previous_handler ) {

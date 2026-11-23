@@ -1018,25 +1018,23 @@ class SadAnalytics_Ajax_Handler {
 		global $wpdb;
 
 		$subs_table = SadAnalytics_DB_Helper::table( 'subscriptions' );
-		$pph        = SadAnalytics_DB_Helper::placeholders( count( $ids ) );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the table name comes from SadAnalytics_DB_Helper::table() and the IN list's placeholders from SadAnalytics_DB_Helper::placeholders(), one per provider ID; every value is a $wpdb->prepare() placeholder.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT cancellation_reason, COUNT(*) AS cnt
-				 FROM {$subs_table}
-				 WHERE provider_id IN ({$pph})
+				'SELECT cancellation_reason, COUNT(*) AS cnt
+				 FROM %i
+				 WHERE provider_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%s' ) ) . ")
 				   AND cancelled_at >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 90 DAY )
 				   AND cancellation_reason IS NOT NULL
 				   AND cancellation_reason != ''
 				 GROUP BY cancellation_reason
 				 ORDER BY cnt DESC
 				 LIMIT 8",
-				$ids
+				array_merge( array( $subs_table ), $ids )
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
 		$reasons     = array();
 		$total_count = 0;
@@ -2429,18 +2427,18 @@ class SadAnalytics_Ajax_Handler {
 
 		$subs_tbl = SadAnalytics_DB_Helper::table( 'subscriptions' );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name comes from SadAnalytics_DB_Helper::table(); every value is a $wpdb->prepare() placeholder.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$sub = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, provider_id, customer_id, source, amount, currency,
+				'SELECT id, provider_id, customer_id, source, amount, currency,
 				        interval_days, monthly_amount, started_at, status, updated_at
-				   FROM {$subs_tbl}
-				  WHERE id = %d",
+				   FROM %i
+				  WHERE id = %d',
+				$subs_tbl,
 				$subscription_id
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		if ( ! $sub ) {
 			return new WP_Error( self::ERROR_NOT_FOUND, __( 'Subscription not found.', 'sad-subscription-analytics' ) );
@@ -2552,13 +2550,14 @@ class SadAnalytics_Ajax_Handler {
 		$providers_tbl = SadAnalytics_DB_Helper::table( 'providers' );
 
 		// q1 — customer + all subs (unrestricted by status) + LTV + matched WP user.
-		$st_failed = SadAnalytics_Payment_Status::FAILED;
 		// Net-of-refund per succeeded payment (@since 1.2.33 -- refunded_amount
 		// is the single source of truth, not a distinct status). Shared with
 		// SadAnalytics_Report_Customers::select_expressions()'s ltv column so both LTV
 		// surfaces can never disagree.
 		$ltv_sum = SadAnalytics_Payment_Status::net_ltv_sum_sql( 'p2.status', 'p2.amount', 'p2.refunded_amount' );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table names come from SadAnalytics_DB_Helper::table() and $wpdb->users, the LTV sum from SadAnalytics_Payment_Status::net_ltv_sum_sql() over fixed column names, and the failed status from a class constant; the customer ID is a $wpdb->prepare() placeholder.
+		// WordPress's user table stays interpolated, never %i: a CUSTOM_USER_TABLE can be
+		// database-qualified (otherdb.wp_users), which %i would quote as one identifier.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the LTV sum is SadAnalytics_Payment_Status::net_ltv_sum_sql() over fixed column names, the LTV rule shared with the Customers report, kept as one definition; our tables, the failed status and the customer ID are $wpdb->prepare() placeholders, and WordPress's user table is interpolated on purpose (comment above).
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT
@@ -2568,9 +2567,9 @@ class SadAnalytics_Ajax_Handler {
 					COALESCE(u.display_name, '') AS wp_display_name,
 					COALESCE(u.user_email, '')  AS wp_user_email,
 					COALESCE(pr.provider_type, '') AS provider_type,
-					(SELECT {$ltv_sum} FROM {$payments_tbl} p2 WHERE p2.customer_id = c.id) AS ltv_cents,
-					(SELECT COUNT(*) FROM {$payments_tbl} p4
-					  WHERE p4.customer_id = c.id AND p4.status = '{$st_failed}'
+					(SELECT {$ltv_sum} FROM %i p2 WHERE p2.customer_id = c.id) AS ltv_cents,
+					(SELECT COUNT(*) FROM %i p4
+					  WHERE p4.customer_id = c.id AND p4.status = %s
 					    AND p4.payment_date >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 90 DAY)) AS failed_90d,
 					s.id AS sub_id,
 					s.provider_subscription_id, s.plan_name,
@@ -2580,12 +2579,18 @@ class SadAnalytics_Ajax_Handler {
 					s.started_at, s.ended_at, s.cancelled_at,
 					s.cancel_at_period_end, s.cancel_at,
 					s.cancellation_reason, s.metadata AS sub_metadata
-				FROM {$customers_tbl} c
-				LEFT JOIN {$subs_tbl} s ON s.customer_id = c.id
-				LEFT JOIN {$providers_tbl} pr ON pr.id = c.provider_id
+				FROM %i c
+				LEFT JOIN %i s ON s.customer_id = c.id
+				LEFT JOIN %i pr ON pr.id = c.provider_id
 				LEFT JOIN {$wpdb->users} u ON u.ID = c.wp_user_id
 				WHERE c.id = %d
 				ORDER BY s.started_at DESC, s.id DESC",
+				$payments_tbl,
+				$payments_tbl,
+				SadAnalytics_Payment_Status::FAILED,
+				$customers_tbl,
+				$subs_tbl,
+				$providers_tbl,
 				$customer_id
 			),
 			ARRAY_A
@@ -2846,20 +2851,20 @@ class SadAnalytics_Ajax_Handler {
 		global $wpdb;
 
 		// q2 — last 20 payments.
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name is the caller's SadAnalytics_DB_Helper::table( 'payments' ); every value is a $wpdb->prepare() placeholder.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$payments = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, provider_payment_id, amount, refunded_amount, currency, status,
+				'SELECT id, provider_payment_id, amount, refunded_amount, currency, status,
 				        is_subscription_payment, payment_date, product_label
-				 FROM {$payments_tbl}
+				 FROM %i
 				 WHERE customer_id = %d
 				 ORDER BY payment_date DESC
-				 LIMIT 20",
+				 LIMIT 20',
+				$payments_tbl,
 				$customer_id
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$payments_out = array();
 		foreach ( (array) $payments as $p ) {
@@ -3101,10 +3106,11 @@ class SadAnalytics_Ajax_Handler {
 			$sub_snapshot = $sub;
 
 			// Pre-fetch payment IDs linked to this subscription (for response payload).
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name comes from SadAnalytics_DB_Helper::table(); every value is a $wpdb->prepare() placeholder.
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$payment_ids = $wpdb->get_col(
 				$wpdb->prepare(
-					"SELECT id FROM {$payments_tbl} WHERE subscription_id = %d",
+					'SELECT id FROM %i WHERE subscription_id = %d',
+					$payments_tbl,
 					$subscription_id
 				)
 			);
@@ -3112,13 +3118,14 @@ class SadAnalytics_Ajax_Handler {
 			// q1 — Reset linked payments to one-off.
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$payments_tbl}
+					'UPDATE %i
 					    SET subscription_id = NULL, is_subscription_payment = 0
-					  WHERE subscription_id = %d",
+					  WHERE subscription_id = %d',
+					$payments_tbl,
 					$subscription_id
 				)
 			);
-			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 			// q2 — Insert tombstone.
 			$tombstone = SadAnalytics_Model_Pattern_Ignore::insert( array(

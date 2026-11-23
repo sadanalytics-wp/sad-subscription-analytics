@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -69,12 +68,13 @@ class SadAnalytics_Metrics_Reader {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$value = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT value FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
+				"SELECT value FROM %i
 				 WHERE provider_id = %d
 				   AND metric_key = %s
 				   AND period_start = %s
 				   AND currency = %s
 				 LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'metrics' ),
 				$provider_id,
 				$metric_key,
 				$period_start,
@@ -106,43 +106,43 @@ class SadAnalytics_Metrics_Reader {
 		$monthly_keys = SadAnalytics_Metrics_Calculator::monthly_keys();
 		if ( ! empty( $monthly_keys ) ) {
 			$month_start = gmdate( 'Y-m-01' );
-			$out         = array_merge(
-				$out,
-				$this->fetch_keyed_rows(
-					$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
-						"SELECT metric_key, value, metadata FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
-						 WHERE provider_id = %d
-						   AND currency = %s
-						   AND period_start = %s
-						   AND metric_key IN (" . SadAnalytics_DB_Helper::placeholders( count( $monthly_keys ) ) . ')',
-						array_merge( array( $provider_id, $currency, $month_start ), $monthly_keys )
-					)
-				)
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT metric_key, value, metadata FROM %i
+					 WHERE provider_id = %d
+					   AND currency = %s
+					   AND period_start = %s
+					   AND metric_key IN (" . implode( ', ', array_fill( 0, count( $monthly_keys ), '%s' ) ) . ')',
+					array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ), $provider_id, $currency, $month_start ), $monthly_keys ) )
+				),
+				ARRAY_A
 			);
+			$out = array_merge( $out, self::key_rows_by_metric( $rows ) );
 		}
 
 		// Query 2 — as-of-today metrics via MAX(period_start) per key.
 		$daily_keys = SadAnalytics_Metrics_Calculator::as_of_today_keys();
 		if ( ! empty( $daily_keys ) ) {
-			$out = array_merge(
-				$out,
-				$this->fetch_keyed_rows(
-					$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
-						"SELECT m.metric_key, m.value, m.metadata
-						 FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . " m
-						 WHERE m.provider_id = %d
-						   AND m.currency = %s
-						   AND m.metric_key IN (" . SadAnalytics_DB_Helper::placeholders( count( $daily_keys ) ) . ")
-						   AND m.period_start = (
-						     SELECT MAX(m2.period_start) FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . " m2
-						     WHERE m2.provider_id = m.provider_id
-						       AND m2.currency    = m.currency
-						       AND m2.metric_key  = m.metric_key
-						   )",
-						array_merge( array( $provider_id, $currency ), $daily_keys )
-					)
-				)
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT m.metric_key, m.value, m.metadata
+					 FROM %i m
+					 WHERE m.provider_id = %d
+					   AND m.currency = %s
+					   AND m.metric_key IN (" . implode( ', ', array_fill( 0, count( $daily_keys ), '%s' ) ) . ")
+					   AND m.period_start = (
+					     SELECT MAX(m2.period_start) FROM %i m2
+					     WHERE m2.provider_id = m.provider_id
+					       AND m2.currency    = m.currency
+					       AND m2.metric_key  = m.metric_key
+					   )",
+					array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ), $provider_id, $currency ), $daily_keys, array( SadAnalytics_DB_Helper::table( 'metrics' ) ) ) )
+				),
+				ARRAY_A
 			);
+			$out = array_merge( $out, self::key_rows_by_metric( $rows ) );
 		}
 
 		return $out;
@@ -253,18 +253,17 @@ class SadAnalytics_Metrics_Reader {
 			return array();
 		}
 		$cohorts = SadAnalytics_DB_Helper::table( 'cohorts' );
-		$pph     = SadAnalytics_DB_Helper::placeholders( count( $ids ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT cohort_month, period_offset,
 				        SUM(subscribers_start) AS ss,
 				        SUM(subscribers_retained) AS sr
-				 FROM {$cohorts}
-				 WHERE provider_id IN ({$pph})
+				 FROM %i
+				 WHERE provider_id IN (" . implode( ', ', array_fill( 0, count( $ids ), '%s' ) ) . ")
 				   AND cohort_month >= DATE_FORMAT( DATE_SUB( UTC_TIMESTAMP(), INTERVAL 12 MONTH ), '%%Y-%%m' )
-				 GROUP BY cohort_month, period_offset", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-				$ids
+				 GROUP BY cohort_month, period_offset",
+				array_values( array_merge( array( $cohorts ), $ids ) )
 			),
 			ARRAY_A
 		);
@@ -348,25 +347,26 @@ class SadAnalytics_Metrics_Reader {
 			return self::pool_retention_90day( array() );
 		}
 		$cohorts     = SadAnalytics_DB_Helper::table( 'cohorts' );
-		$pph         = SadAnalytics_DB_Helper::placeholders( count( $ids ) );
 		// Single source with the per-provider calculator (SadAnalytics_Cohort_Calculator::
 		// retention_window_start_month(), @since 1.2.30) so the 24-month cap
 		// cannot silently diverge between the two paths.
 		$since_month = SadAnalytics_Cohort_Calculator::retention_window_start_month();
-		$args        = array_merge(
-			array( SadAnalytics_Cohort_Calculator::RETENTION_90DAY_PERIOD ),
-			$ids,
-			array( $since_month )
+		$args        = array_values(
+			array_merge(
+				array( $cohorts, SadAnalytics_Cohort_Calculator::RETENTION_90DAY_PERIOD ),
+				$ids,
+				array( $since_month )
+			)
 		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
+			$wpdb->prepare(
 				"SELECT cohort_month,
 				        SUM(subscribers_start) AS ss,
 				        SUM(subscribers_retained) AS sr
-				 FROM {$cohorts}
+				 FROM %i
 				 WHERE period_offset = %d
-				   AND provider_id IN ({$pph})
+				   AND provider_id IN (" . implode( ', ', array_fill( 0, count( $ids ), '%s' ) ) . ")
 				   AND subscribers_retained IS NOT NULL
 				   AND cohort_month >= %s
 				 GROUP BY cohort_month
@@ -460,35 +460,59 @@ class SadAnalytics_Metrics_Reader {
 			);
 		}
 		$metrics = SadAnalytics_DB_Helper::table( 'metrics' );
-		$kph     = SadAnalytics_DB_Helper::placeholders( count( $metric_keys ) );
-		$pph     = SadAnalytics_DB_Helper::placeholders( count( $provider_ids ) );
 
 		// The metadata column is only decoded for the caller-named $meta_keys, so
 		// it is selected via a scoped CASE rather than unconditionally per row.
-		$meta_sql  = 'NULL AS metadata';
-		$meta_args = array();
-		if ( ! empty( $meta_keys ) ) {
-			$mph       = SadAnalytics_DB_Helper::placeholders( count( $meta_keys ) );
-			$meta_sql  = "CASE WHEN m.metric_key IN ({$mph}) THEN m.metadata ELSE NULL END AS metadata";
-			$meta_args = $meta_keys;
-		}
-
-		$sql = "SELECT m.provider_id, m.metric_key, m.value, {$meta_sql}
-			FROM {$metrics} m
+		// Two statements, one per shape of that column (NULL, or the CASE over
+		// $meta_keys), identical otherwise; exactly one of them runs. prepare() picks
+		// the %i arguments by array key, so the CASE shape needs array_values(): its
+		// caller-named $meta_keys come before the two tables, and a string-keyed
+		// array there would escape a value as an identifier and a table as a value.
+		// In the NULL shape the tables are always keys 0 and 1; it wraps too, so that
+		// every argument array beside a %i is a list.
+		if ( empty( $meta_keys ) ) {
+			$args = array_values( array_merge( array( $metrics, $metrics ), $metric_keys, array( $currency ), $provider_ids, array( $currency ), $provider_ids ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT m.provider_id, m.metric_key, m.value, NULL AS metadata
+			FROM %i m
 			INNER JOIN (
 				SELECT provider_id, metric_key, MAX(period_start) AS mx
-				FROM {$metrics}
-				WHERE metric_key IN ({$kph}) AND currency = %s AND provider_id IN ({$pph})
+				FROM %i
+				WHERE metric_key IN (" . implode( ', ', array_fill( 0, count( $metric_keys ), '%s' ) ) . ") AND currency = %s AND provider_id IN (" . implode( ', ', array_fill( 0, count( $provider_ids ), '%s' ) ) . ")
 				GROUP BY provider_id, metric_key
 			) latest
 				ON latest.provider_id = m.provider_id
 				AND latest.metric_key = m.metric_key
 				AND latest.mx = m.period_start
-			WHERE m.currency = %s AND m.provider_id IN ({$pph})";
-
-		$args = array_merge( $meta_args, $metric_keys, array( $currency ), $provider_ids, array( $currency ), $provider_ids );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
+			WHERE m.currency = %s AND m.provider_id IN (" . implode( ', ', array_fill( 0, count( $provider_ids ), '%s' ) ) . ')',
+					$args
+				),
+				ARRAY_A
+			);
+		} else {
+			$args = array_values( array_merge( $meta_keys, array( $metrics, $metrics ), $metric_keys, array( $currency ), $provider_ids, array( $currency ), $provider_ids ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT m.provider_id, m.metric_key, m.value, CASE WHEN m.metric_key IN (" . implode( ', ', array_fill( 0, count( $meta_keys ), '%s' ) ) . ") THEN m.metadata ELSE NULL END AS metadata
+			FROM %i m
+			INNER JOIN (
+				SELECT provider_id, metric_key, MAX(period_start) AS mx
+				FROM %i
+				WHERE metric_key IN (" . implode( ', ', array_fill( 0, count( $metric_keys ), '%s' ) ) . ") AND currency = %s AND provider_id IN (" . implode( ', ', array_fill( 0, count( $provider_ids ), '%s' ) ) . ")
+				GROUP BY provider_id, metric_key
+			) latest
+				ON latest.provider_id = m.provider_id
+				AND latest.metric_key = m.metric_key
+				AND latest.mx = m.period_start
+			WHERE m.currency = %s AND m.provider_id IN (" . implode( ', ', array_fill( 0, count( $provider_ids ), '%s' ) ) . ')',
+					$args
+				),
+				ARRAY_A
+			);
+		}
 
 		$map      = array();
 		$meta_map = array();
@@ -522,15 +546,14 @@ class SadAnalytics_Metrics_Reader {
 			return array();
 		}
 		$cohorts = SadAnalytics_DB_Helper::table( 'cohorts' );
-		$pph     = SadAnalytics_DB_Helper::placeholders( count( $provider_ids ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT provider_id, SUM(subscribers_start) AS base_count
-				 FROM {$cohorts}
-				 WHERE period_offset = 0 AND provider_id IN ({$pph})
-				 GROUP BY provider_id", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-				$provider_ids
+				 FROM %i
+				 WHERE period_offset = 0 AND provider_id IN (" . implode( ', ', array_fill( 0, count( $provider_ids ), '%s' ) ) . ")
+				 GROUP BY provider_id",
+				array_values( array_merge( array( $cohorts ), $provider_ids ) )
 			),
 			ARRAY_A
 		);
@@ -553,20 +576,22 @@ class SadAnalytics_Metrics_Reader {
 	 */
 	public function get_aggregate_history( string $metric_key, string $currency ): array {
 		global $wpdb;
-		$prov_ids_sql = SadAnalytics_Provider_Manager::ids_with_status_sql();
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// The active-provider subquery, written inline: SadAnalytics_Provider_Manager::ids_with_status_sql() says why.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the active-provider subquery from SadAnalytics_Provider_Manager::ids_with_status_sql() carries a %s placeholder, bound to STATUS_ACTIVE, so the sniff cannot count it.
+			$wpdb->prepare(
 				"SELECT period_start, SUM(value) AS total
-				 FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
+				 FROM %i
 				 WHERE metric_key = %s
 				   AND currency = %s
 				   AND value IS NOT NULL
-				   AND provider_id IN ( {$prov_ids_sql} )
+				   AND provider_id IN ( SELECT id FROM %i WHERE status = %s )
 				 GROUP BY period_start
 				 ORDER BY period_start ASC",
+				SadAnalytics_DB_Helper::table( 'metrics' ),
 				$metric_key,
 				strtoupper( $currency ),
+				SadAnalytics_DB_Helper::table( 'providers' ),
 				SadAnalytics_Provider_Base::STATUS_ACTIVE
 			),
 			ARRAY_A
@@ -602,17 +627,21 @@ class SadAnalytics_Metrics_Reader {
 	 */
 	public function count_customers_total(): int {
 		global $wpdb;
-		$prov_ids_sql = SadAnalytics_Provider_Manager::ids_with_status_sql();
 		$act = SadAnalytics_Model_Customer::activity_exists_sql( 'c' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// The active-provider subquery, written inline: SadAnalytics_Provider_Manager::ids_with_status_sql() says why.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$act} is SadAnalytics_Model_Customer::activity_exists_sql(), the shared customer-activity rule, kept as one definition; the tables and the status are placeholders.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM " . SadAnalytics_DB_Helper::table( 'customers' ) . " c
-				 WHERE c.provider_id IN ( {$prov_ids_sql} )
-				   AND {$act}", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the active-provider subquery from SadAnalytics_Provider_Manager::ids_with_status_sql() carries a %s placeholder, bound to STATUS_ACTIVE, so the sniff cannot count it.
+				"SELECT COUNT(*) FROM %i c
+				 WHERE c.provider_id IN ( SELECT id FROM %i WHERE status = %s )
+				   AND {$act}",
+				SadAnalytics_DB_Helper::table( 'customers' ),
+				SadAnalytics_DB_Helper::table( 'providers' ),
 				SadAnalytics_Provider_Base::STATUS_ACTIVE
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	}
 
 	/**
@@ -621,7 +650,7 @@ class SadAnalytics_Metrics_Reader {
 	 * sentinel provider_id 0. Reads the LATEST row per key via MAX(period_start)
 	 * (not `= today`) so a render on any day before the next sync has run still
 	 * returns the most recently published value instead of nothing. Mirrors
-	 * get_snapshot()'s as-of-today query shape + reuses fetch_keyed_rows() for
+	 * get_snapshot()'s as-of-today query shape + reuses key_rows_by_metric() for
 	 * the row-to-map decoding (same value/metadata shape).
 	 *
 	 * Cold-start fallback: on a site whose sentinel rows have never been published
@@ -653,24 +682,26 @@ class SadAnalytics_Metrics_Reader {
 			SadAnalytics_Metrics_Calculator::METRIC_BILLING_PERIODS,
 			SadAnalytics_Metrics_Calculator::METRIC_REFERRAL_SOURCES,
 		);
-		$ph = SadAnalytics_DB_Helper::placeholders( count( $keys ) );
 
-		$map = $this->fetch_keyed_rows(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
 				"SELECT m.metric_key, m.value, m.metadata
-				 FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . " m
+				 FROM %i m
 				 WHERE m.provider_id = %d
 				   AND m.currency    = %s
-				   AND m.metric_key  IN ({$ph})
+				   AND m.metric_key  IN (" . implode( ', ', array_fill( 0, count( $keys ), '%s' ) ) . ")
 				   AND m.period_start = (
-				     SELECT MAX(m2.period_start) FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . " m2
+				     SELECT MAX(m2.period_start) FROM %i m2
 				     WHERE m2.provider_id = m.provider_id
 				       AND m2.currency    = m.currency
 				       AND m2.metric_key  = m.metric_key
 				   )",
-				array_merge( array( $pid, $currency ), $keys )
-			)
+				array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ), $pid, $currency ), $keys, array( SadAnalytics_DB_Helper::table( 'metrics' ) ) )
+			),
+			ARRAY_A
 		);
+		$map = self::key_rows_by_metric( $rows );
 
 		$tk = SadAnalytics_Metrics_Calculator::METRIC_TRIAL_CONV_COMBINED;
 		$wk = SadAnalytics_Metrics_Calculator::METRIC_WP_SIGNUP_COMBINED;
@@ -696,7 +727,7 @@ class SadAnalytics_Metrics_Reader {
 			: $this->count_customers_total();
 
 		$bp_key = SadAnalytics_Metrics_Calculator::METRIC_BILLING_PERIODS;
-		// fetch_keyed_rows() already decoded metadata to an array; use it directly
+		// key_rows_by_metric() already decoded metadata to an array; use it directly
 		// (no re-decode). No live-compute fallback here (unlike the 3 keys above):
 		// this metric has no cheap live-equivalent read path, so until it is
 		// published the dashboard has no figures to break down.
@@ -785,16 +816,14 @@ class SadAnalytics_Metrics_Reader {
 
 		list( $ids, ) = $this->active_provider_meta();
 		$prov_ids     = array_merge( array( SadAnalytics_Metrics_Calculator::PROVIDER_ID_COMBINED ), $ids );
-		$pph          = SadAnalytics_DB_Helper::placeholders( count( $prov_ids ) );
-		$kph          = SadAnalytics_DB_Helper::placeholders( count( $all_keys ) );
-		$args         = array_merge( $prov_ids, $all_keys, array( $currency, $lo, $current_month ) );
+		$args         = array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ) ), $prov_ids, $all_keys, array( $currency, $lo, $current_month ) ) );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the two IN lists' placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
+			$wpdb->prepare(
 				"SELECT provider_id, metric_key, period_start, value
-				 FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
-				 WHERE provider_id IN ({$pph}) AND metric_key IN ({$kph}) AND currency = %s
+				 FROM %i
+				 WHERE provider_id IN (" . implode( ', ', array_fill( 0, count( $prov_ids ), '%s' ) ) . ") AND metric_key IN (" . implode( ', ', array_fill( 0, count( $all_keys ), '%s' ) ) . ") AND currency = %s
 				   AND value IS NOT NULL AND period_start BETWEEN %s AND %s
 				 ORDER BY period_start ASC",
 				$args
@@ -979,16 +1008,21 @@ class SadAnalytics_Metrics_Reader {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Run a prepared SQL string and return rows keyed by metric_key.
+	 * Key metric rows by metric_key: the value as an int (NULL kept as null) and the
+	 * metadata decoded.
 	 *
-	 * @param string $prepared_sql
+	 * Its callers, get_snapshot() (twice) and get_combined_dashboard_extras(), run
+	 * their own prepared statements and hand it the rows. Until 1.3.2 it was
+	 * fetch_keyed_rows( $prepared_sql ) and ran the query itself; the wordpress.org
+	 * review flags SQL a method receives as a parameter.
+	 *
+	 * @since 1.3.2
+	 * @param array|null $rows Rows from $wpdb->get_results( …, ARRAY_A ), each with
+	 *                         metric_key, value and metadata.
 	 * @return array<string, array{value: ?int, metadata: array}>
 	 */
-	private function fetch_keyed_rows( string $prepared_sql ): array {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
-		$rows = $wpdb->get_results( $prepared_sql, ARRAY_A );
-		$out  = array();
+	private static function key_rows_by_metric( $rows ): array {
+		$out = array();
 		foreach ( (array) $rows as $row ) {
 			$out[ (string) $row['metric_key'] ] = array(
 				'value'    => ( null === $row['value'] ) ? null : (int) $row['value'],

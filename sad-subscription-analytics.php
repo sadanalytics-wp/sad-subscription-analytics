@@ -3,7 +3,7 @@
  * Plugin Name:       Sad Subscription Analytics
  * Plugin URI:        https://sadanalytics.com
  * Description:       MRR, churn, LTV and cohorts for your subscription business, right inside WordPress.
- * Version:           1.3.1
+ * Version:           1.3.2
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Sadik Bhimani
@@ -57,7 +57,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Skipped under the WordPress PHPUnit suite (WP_TESTS_DOMAIN defined), so the suites,
  * the add-on's included (its test bootstrap requires this file), run SadAnalytics without
  * the Freemius SDK. The add-on skips its own SDK the same way, which is what keeps
- * SadAnalytics_Pro_Licence at its unlocked default there. The real SDK behaviour is
+ * SadAnalytics_Pro_Licence at its no-Freemius default there. The real SDK behaviour is
  * checked live on the licensed dev site, not in unit tests.
  */
 if ( ! defined( 'WP_TESTS_DOMAIN' ) && ! function_exists( 'sadanalytics_fs' ) ) {
@@ -405,7 +405,7 @@ if ( file_exists( SADANALYTICS_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
  * the core has loaded, so defining it before a guard returned would let Pro run
  * against a core whose classes never loaded (a fatal error on every request).
  */
-define( 'SADANALYTICS_VERSION', '1.3.1' );
+define( 'SADANALYTICS_VERSION', '1.3.2' );
 
 /**
  * Load the autoloader.

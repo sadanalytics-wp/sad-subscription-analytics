@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 // Prevent direct access.
 if ( ! defined( 'ABSPATH' ) ) {
@@ -1030,11 +1029,11 @@ class SadAnalytics_Pattern_Detector {
 			"SELECT s.id, s.provider_subscription_id, s.interval_days,
 			        MAX(p.payment_date) AS last_pd,
 			        COALESCE(SUM(p.is_refunded = 0), 0) AS live_count
-			   FROM {$subs} s
-			   LEFT JOIN {$pays} p ON p.subscription_id = s.id
+			   FROM %i s
+			   LEFT JOIN %i p ON p.subscription_id = s.id
 			  WHERE s.provider_id = %d AND s.source = %s AND s.status = %s
 			  GROUP BY s.id, s.provider_subscription_id, s.interval_days",
-			$provider_id, SadAnalytics_Subscription_Source::DETECTED, SadAnalytics_Subscription_Status::ACTIVE
+			$subs, $pays, $provider_id, SadAnalytics_Subscription_Source::DETECTED, SadAnalytics_Subscription_Status::ACTIVE
 		), ARRAY_A );
 
 		// Collect the lapsed + safety-net rows, then flush each set in one
@@ -1114,30 +1113,27 @@ class SadAnalytics_Pattern_Detector {
 		global $wpdb;
 
 		foreach ( array_chunk( $cancel_at, self::CASE_WHEN_BATCH_SIZE, true ) as $chunk ) {
-			$cases = array();
-			$args  = array( SadAnalytics_Subscription_Status::CANCELLED );
+			$args = array( SadAnalytics_Subscription_Status::CANCELLED );
 			foreach ( $chunk as $id => $at ) {
-				$cases[] = 'WHEN %d THEN %s';
-				$args[]  = (int) $id;
-				$args[]  = $at;
+				$args[] = (int) $id;
+				$args[] = $at;
 			}
 			$args[] = SadAnalytics_Subscription_Status::REASON_LAPSED;
 			$args[] = $now_str;
 			$ids    = array_map( 'intval', array_keys( $chunk ) );
-			$args   = array_merge( $args, $ids );
-			$in     = SadAnalytics_DB_Helper::placeholders( count( $ids ), '%d' );
 
-			$sql = 'UPDATE ' . $table . '
-				SET status = %s,
-				    cancelled_at = CASE id ' . implode( ' ', $cases ) . ' END,
-				    cancellation_reason = %s,
-				    updated_at = %s
-				WHERE id IN (' . $in . ')';
-
+			// One CASE arm per row: the arms bind the (sub id, cancelled_at) pairs above.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->query(
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$wpdb->prepare( $sql, $args )
+				$wpdb->prepare(
+					'UPDATE %i
+				SET status = %s,
+				    cancelled_at = CASE id ' . implode( ' ', array_fill( 0, count( $chunk ), 'WHEN %d THEN %s' ) ) . ' END,
+				    cancellation_reason = %s,
+				    updated_at = %s
+				WHERE id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+					array_values( array_merge( array( $table ), $args, $ids ) )
+				)
 			);
 		}
 	}
@@ -1355,8 +1351,10 @@ class SadAnalytics_Pattern_Detector {
 	/**
 	 * Fetch + group eligible payments, optionally SCOPED to a set of customer IDs.
 	 *
-	 * When $customer_ids is empty this is the whole-provider scan (the synchronous
-	 * detect_all() behaviour). When non-empty, an `AND p.customer_id IN (...)` clause
+	 * When $customer_ids is empty this is the whole-provider scan, which has no
+	 * production caller: detect_batch() returns before the call when it has no ids
+	 * (kept, and covered by tests/integration/test-sql-coverage-detector-db.php).
+	 * When non-empty, an `AND p.customer_id IN (...)` clause
 	 * is added to the OUTER WHERE — the eligibility subquery stays BYTE-IDENTICAL, so
 	 * the union of all batches' eligible sets equals the unscoped eligible set. All
 	 * bucketing (per customer|currency), native-source exclusion, chain_payments(),
@@ -1384,14 +1382,6 @@ class SadAnalytics_Pattern_Detector {
 	private static function fetch_and_group_for_customers( $provider_id, $min_occurrences, array $tombstones, $start, array $customer_ids ) {
 		global $wpdb;
 
-		$scope_sql  = '';
-		$scope_args = array();
-		if ( ! empty( $customer_ids ) ) {
-			$customer_ids = array_map( 'intval', $customer_ids );
-			$scope_sql    = ' AND p.customer_id IN (' . SadAnalytics_DB_Helper::placeholders( count( $customer_ids ), '%d' ) . ')';
-			$scope_args   = $customer_ids;
-		}
-
 		// Guest charges (no customer) are stored with customer_id = 0 (see
 		// SadAnalytics_Model_Payment). They must never be grouped into a detected
 		// subscription: the unscoped path ($customer_ids empty) would otherwise
@@ -1399,7 +1389,28 @@ class SadAnalytics_Pattern_Detector {
 		// customer 0 and inflate MRR. Both the eligibility subquery and the outer
 		// scan therefore exclude customer_id = 0. The production batch path is
 		// already protected by its keyset cursor (customer_id > cursor, starting 0).
-		$sql = 'SELECT p.customer_id,
+		//
+		// The statement is written out once per shape, the whole provider and a
+		// list of customers. Both bind these three tables and five values first,
+		// in this order; the scoped shape binds the customer ids after them. The two
+		// literals must stay identical apart from the customer-id term of the outer
+		// WHERE (tests/test-sql-seams-detector.php holds them to that).
+		$args = array(
+			SadAnalytics_DB_Helper::table( 'payments' ),
+			SadAnalytics_DB_Helper::table( 'subscriptions' ),
+			SadAnalytics_DB_Helper::table( 'payments' ),
+			$provider_id,
+			SadAnalytics_Payment_Status::SUCCEEDED,
+			$min_occurrences,
+			$provider_id,
+			SadAnalytics_Payment_Status::SUCCEEDED,
+		);
+
+		if ( empty( $customer_ids ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- eight placeholders and the eight values in $args; the sniff counts the one array as one replacement.
+					'SELECT p.customer_id,
 		        p.id AS payment_id,
 		        p.amount AS amount_cents,
 		        p.currency,
@@ -1408,12 +1419,12 @@ class SadAnalytics_Pattern_Detector {
 		        p.subscription_id,
 		        p.is_subscription_payment,
 		        s.source AS sub_source
-		   FROM ' . SadAnalytics_DB_Helper::table( 'payments' ) . ' p
-		   LEFT JOIN ' . SadAnalytics_DB_Helper::table( 'subscriptions' ) . ' s
+		   FROM %i p
+		   LEFT JOIN %i s
 		          ON p.subscription_id = s.id
 		  INNER JOIN (
 		      SELECT customer_id, currency
-		        FROM ' . SadAnalytics_DB_Helper::table( 'payments' ) . '
+		        FROM %i
 		       WHERE provider_id = %d
 		         AND status = %s
 		         AND is_refunded = 0
@@ -1423,22 +1434,48 @@ class SadAnalytics_Pattern_Detector {
 		  ) elig ON elig.customer_id = p.customer_id AND elig.currency = p.currency
 		  WHERE p.provider_id = %d
 		    AND p.status = %s
-		    AND p.customer_id > 0' . $scope_sql . '
-		  ORDER BY p.customer_id ASC, p.currency ASC, p.payment_date ASC, p.id ASC';
-
-		$args = array_merge(
-			array(
-				$provider_id,
-				SadAnalytics_Payment_Status::SUCCEEDED,
-				$min_occurrences,
-				$provider_id,
-				SadAnalytics_Payment_Status::SUCCEEDED,
-			),
-			$scope_args
-		);
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
+		    AND p.customer_id > 0
+		  ORDER BY p.customer_id ASC, p.currency ASC, p.payment_date ASC, p.id ASC',
+					$args
+				),
+				ARRAY_A
+			);
+		} else {
+			$customer_ids = array_map( 'intval', $customer_ids );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT p.customer_id,
+		        p.id AS payment_id,
+		        p.amount AS amount_cents,
+		        p.currency,
+		        p.payment_date,
+		        p.is_refunded,
+		        p.subscription_id,
+		        p.is_subscription_payment,
+		        s.source AS sub_source
+		   FROM %i p
+		   LEFT JOIN %i s
+		          ON p.subscription_id = s.id
+		  INNER JOIN (
+		      SELECT customer_id, currency
+		        FROM %i
+		       WHERE provider_id = %d
+		         AND status = %s
+		         AND is_refunded = 0
+		         AND customer_id > 0
+		       GROUP BY customer_id, currency
+		      HAVING COUNT(*) >= %d
+		  ) elig ON elig.customer_id = p.customer_id AND elig.currency = p.currency
+		  WHERE p.provider_id = %d
+		    AND p.status = %s
+		    AND p.customer_id > 0 AND p.customer_id IN (' . implode( ', ', array_fill( 0, count( $customer_ids ), '%d' ) ) . ')
+		  ORDER BY p.customer_id ASC, p.currency ASC, p.payment_date ASC, p.id ASC',
+					array_values( array_merge( $args, $customer_ids ) )
+				),
+				ARRAY_A
+			);
+		}
 
 		if ( ! is_array( $rows ) ) {
 			return array();
@@ -1506,12 +1543,12 @@ class SadAnalytics_Pattern_Detector {
 		global $wpdb;
 
 		$payments = SadAnalytics_DB_Helper::table( 'payments' );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT DISTINCT customer_id FROM (
 				     SELECT customer_id, currency
-				       FROM {$payments}
+				       FROM %i
 				      WHERE provider_id = %d
 				        AND status = %s
 				        AND is_refunded = 0
@@ -1521,6 +1558,7 @@ class SadAnalytics_Pattern_Detector {
 				 WHERE customer_id > %d
 				 ORDER BY customer_id ASC
 				 LIMIT %d",
+				$payments,
 				(int) $provider_id,
 				SadAnalytics_Payment_Status::SUCCEEDED,
 				(int) $min_occurrences,
@@ -1770,10 +1808,14 @@ class SadAnalytics_Pattern_Detector {
 			return array();
 		}
 
-		$placeholders = SadAnalytics_DB_Helper::placeholders( count( $pids ), '%d' );
+		$args = array_values(
+			array_merge(
+				array( SadAnalytics_DB_Helper::table( 'payments' ), SadAnalytics_DB_Helper::table( 'subscriptions' ), (int) $provider_id ),
+				array_map( 'intval', $pids )
+			)
+		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$wpdb->prepare(
 				'SELECT p.id AS payment_id,
 				        p.payment_date,
@@ -1781,12 +1823,12 @@ class SadAnalytics_Pattern_Detector {
 				        p.subscription_id,
 				        s.status,
 				        s.source
-				   FROM ' . SadAnalytics_DB_Helper::table( 'payments' ) . ' p
-				   LEFT JOIN ' . SadAnalytics_DB_Helper::table( 'subscriptions' ) . ' s
+				   FROM %i p
+				   LEFT JOIN %i s
 				          ON p.subscription_id = s.id
 				  WHERE p.provider_id = %d
-				    AND p.id IN (' . $placeholders . ')',
-				array_merge( array( (int) $provider_id ), array_map( 'intval', $pids ) )
+				    AND p.id IN (' . implode( ', ', array_fill( 0, count( $pids ), '%d' ) ) . ')',
+				$args
 			),
 			ARRAY_A
 		);
@@ -1954,24 +1996,22 @@ class SadAnalytics_Pattern_Detector {
 			if ( ( microtime( true ) - $start ) >= self::HARD_CAP_SECONDS ) {
 				return new WP_Error( 'sadanalytics_pattern_hard_cap', __( 'Pattern detection exceeded the 5-minute hard cap during payment link update.', 'sad-subscription-analytics' ) );
 			}
-			$cases = array();
-			$args  = array();
+			$args = array();
 			foreach ( $chunk as $pid => $sub_id ) {
-				$cases[] = 'WHEN %d THEN %d';
-				$args[]  = (int) $pid;
-				$args[]  = (int) $sub_id;
+				$args[] = (int) $pid;
+				$args[] = (int) $sub_id;
 			}
-			$ids  = array_map( 'intval', array_keys( $chunk ) );
-			$args = array_merge( $args, $ids );
-			$in   = SadAnalytics_DB_Helper::placeholders( count( $ids ), '%d' );
-			$sql  = 'UPDATE ' . $table . '
-				SET subscription_id = CASE id ' . implode( ' ', $cases ) . ' END,
-				    is_subscription_payment = 1
-				WHERE id IN (' . $in . ')';
+			$ids = array_map( 'intval', array_keys( $chunk ) );
+			// One CASE arm per payment: the arms bind the (payment id, sub id) pairs above.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$query_result = $wpdb->query(
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$wpdb->prepare( $sql, $args )
+				$wpdb->prepare(
+					'UPDATE %i
+				SET subscription_id = CASE id ' . implode( ' ', array_fill( 0, count( $chunk ), 'WHEN %d THEN %d' ) ) . ' END,
+				    is_subscription_payment = 1
+				WHERE id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+					array_values( array_merge( array( $table ), $args, $ids ) )
+				)
 			);
 			if ( false === $query_result ) {
 				return new WP_Error(
@@ -2007,15 +2047,13 @@ class SadAnalytics_Pattern_Detector {
 		if ( empty( $ids ) ) {
 			return null;
 		}
-		$ids          = array_map( 'intval', $ids );
-		$placeholders = SadAnalytics_DB_Helper::placeholders( count( $ids ), '%d' );
+		$ids = array_map( 'intval', $ids );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$r0 = $wpdb->query(
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$wpdb->prepare(
-				'UPDATE ' . SadAnalytics_DB_Helper::table( 'payments' ) . ' SET subscription_id = NULL, is_subscription_payment = 0 WHERE subscription_id IN (' . $placeholders . ')', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-				$ids
+				'UPDATE %i SET subscription_id = NULL, is_subscription_payment = 0 WHERE subscription_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+				array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'payments' ) ), $ids ) )
 			)
 		);
 		if ( false === $r0 ) {
@@ -2026,10 +2064,9 @@ class SadAnalytics_Pattern_Detector {
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$r1 = $wpdb->query(
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$wpdb->prepare(
-				'DELETE FROM ' . SadAnalytics_DB_Helper::table( 'subscription_events' ) . ' WHERE subscription_id IN (' . $placeholders . ')', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-				$ids
+				'DELETE FROM %i WHERE subscription_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+				array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'subscription_events' ) ), $ids ) )
 			)
 		);
 		if ( false === $r1 ) {
@@ -2040,10 +2077,9 @@ class SadAnalytics_Pattern_Detector {
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$r2 = $wpdb->query(
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$wpdb->prepare(
-				'DELETE FROM ' . SadAnalytics_DB_Helper::table( 'subscriptions' ) . ' WHERE id IN (' . $placeholders . ')', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-				$ids
+				'DELETE FROM %i WHERE id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+				array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'subscriptions' ) ), $ids ) )
 			)
 		);
 		if ( false === $r2 ) {
@@ -2222,8 +2258,8 @@ class SadAnalytics_Pattern_Detector {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$labels = $wpdb->get_col(
 			$wpdb->prepare(
-				'SELECT provider_subscription_id FROM ' . SadAnalytics_DB_Helper::table( 'subscriptions' )
-					. ' WHERE provider_id = %d AND provider_subscription_id LIKE %s',
+				'SELECT provider_subscription_id FROM %i WHERE provider_id = %d AND provider_subscription_id LIKE %s',
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id,
 				$wpdb->esc_like( self::SYNTHETIC_ID_PREFIX ) . '%'
 			)

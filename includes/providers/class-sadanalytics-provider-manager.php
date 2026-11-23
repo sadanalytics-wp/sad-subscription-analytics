@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 // Prevent direct access.
 if ( ! defined( 'ABSPATH' ) ) {
@@ -107,7 +106,8 @@ class SadAnalytics_Provider_Manager {
 		// active provider.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id, provider_type FROM " . SadAnalytics_DB_Helper::table( 'providers' ) . " WHERE status = %s ORDER BY id ASC",
+				'SELECT id, provider_type FROM %i WHERE status = %s ORDER BY id ASC',
+				SadAnalytics_DB_Helper::table( 'providers' ),
 				SadAnalytics_Provider_Base::STATUS_ACTIVE
 			),
 			ARRAY_A
@@ -338,42 +338,27 @@ class SadAnalytics_Provider_Manager {
 
 	/**
 	 * SQL selecting provider ids by status, for use inside an IN ( ... ) clause:
-	 * `SELECT id FROM wp_sadanalytics_providers WHERE status = %s`.
+	 * `SELECT id FROM wp_sadanalytics_providers WHERE status = %s`, whose one %s
+	 * the caller binds.
 	 *
-	 * Single source for a subquery that was written out at seven sites across
-	 * SadAnalytics_Comparable_History, SadAnalytics_Metrics_Calculator and SadAnalytics_Metrics_Reader (four
+	 * Kept as public API; no shipped query uses it. The wordpress.org review flags
+	 * any value our own method returns inside SQL text, so since 1.3.2 every site
+	 * that used it writes the subquery itself, `IN ( SELECT id FROM %i WHERE
+	 * status = %s )`, binding SadAnalytics_DB_Helper::table( 'providers' ) and
+	 * SadAnalytics_Provider_Base::STATUS_ACTIVE: seven sites across
+	 * SadAnalytics_Comparable_History, SadAnalytics_Metrics_Calculator and
+	 * SadAnalytics_Metrics_Reader, plus SadAnalytics_Metrics_Calculator::active_provider_ids(),
+	 * which ran this SQL as its whole query.
+	 * Test_DB_Helper_Placeholders::test_every_active_provider_subquery_is_written_inline()
+	 * pins the eight sites, and that no shipped code calls this method.
+	 *
+	 * When it was added (1.2.33) it replaced seven written-out copies: four
 	 * spelling the table `{$wpdb->prefix}sadanalytics_providers`, three spelling it
 	 * `{$provs}` via SadAnalytics_DB_Helper::table(); both resolve to the same string, so
-	 * one spelling here changes no emitted SQL).
-	 *
-	 * Callers keep writing the `IN ( ... )` themselves, matching how every other
-	 * fragment builder in this codebase is consumed, and supply the status as
-	 * their own bound argument:
-	 *
-	 *     $prov_ids_sql = SadAnalytics_Provider_Manager::ids_with_status_sql();
-	 *     $wpdb->prepare(
-	 *         "SELECT ... WHERE provider_id IN ( {$prov_ids_sql} )",
-	 *         SadAnalytics_Provider_Base::STATUS_ACTIVE
-	 *     );
-	 *
-	 * Emits exactly one placeholder. A second would consume the caller's next
-	 * argument and shift every bind after it.
-	 *
-	 * ⚠ THE COST OF NOT RETURNING THE STATUS TOO: a new call site can interpolate
-	 * this and forget the argument. wpdb::prepare() then calls _doing_it_wrong()
-	 * and returns the EMPTY STRING, and wpdb::query() bails on a falsy query, so
-	 * the query silently does not run. (Verified against the bundled WP 7.0.4:
-	 * class-wpdb.php returns '' when args are fewer than placeholders, and stamps
-	 * the notice '4.8.3'. An earlier draft of this block said "returns null since
-	 * WP 6.2" -- both halves wrong, and this block exists precisely to describe
-	 * this hazard's signature.) The six existing methods are pinned by
-	 * tests/integration/test-active-provider-subquery-db.php; a new one would not
-	 * be. The status is nonetheless left to callers because it is
-	 * SadAnalytics_Provider_Base::STATUS_ACTIVE at all seven sites -- an already
-	 * single-sourced class constant, so returning it would deduplicate nothing
-	 * while adding a destructuring step everywhere.
+	 * one spelling here changed no emitted SQL.
 	 *
 	 * @since 1.2.33
+	 * @since 1.3.2 Its call sites write the subquery inline instead.
 	 * @return string SQL with one %s placeholder for the status value.
 	 */
 	public static function ids_with_status_sql(): string {
@@ -481,7 +466,8 @@ class SadAnalytics_Provider_Manager {
 			global $wpdb;
 			$type = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				$wpdb->prepare(
-					"SELECT provider_type FROM " . SadAnalytics_DB_Helper::table( 'providers' ) . " WHERE id = %d LIMIT 1",
+					'SELECT provider_type FROM %i WHERE id = %d LIMIT 1',
+					SadAnalytics_DB_Helper::table( 'providers' ),
 					$provider_id
 				)
 			);

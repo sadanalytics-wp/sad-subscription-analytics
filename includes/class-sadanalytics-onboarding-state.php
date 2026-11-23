@@ -292,17 +292,16 @@ class SadAnalytics_Onboarding_State {
 		// mid-run therefore reads as not-yet-complete, which matches the wizard
 		// UX (its sync step polls to completion).
 		global $wpdb;
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name comes from SadAnalytics_DB_Helper::table(); every value is a $wpdb->prepare() placeholder.
 		$found = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT 1 FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				'SELECT 1 FROM %i
 				 WHERE status = %s AND completed_at IS NOT NULL AND completed_at >= %s
-				 LIMIT 1",
+				 LIMIT 1',
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				SadAnalytics_Sync_Job::STATUS_COMPLETED,
 				$epoch
 			)
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		self::$sync_has_run_this_install_cache = (bool) $found;
 		return self::$sync_has_run_this_install_cache;

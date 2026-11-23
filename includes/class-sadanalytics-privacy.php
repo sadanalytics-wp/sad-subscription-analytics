@@ -5,7 +5,6 @@
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
  */
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -144,7 +143,8 @@ class SadAnalytics_Privacy {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, email, name, created_at, metadata FROM {$table} WHERE email = %s LIMIT %d",
+				'SELECT id, email, name, created_at, metadata FROM %i WHERE email = %s LIMIT %d',
+				$table,
 				$email_address,
 				self::PAGE_SIZE
 			),
@@ -181,7 +181,8 @@ class SadAnalytics_Privacy {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$manual_ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE email = %s AND provider_customer_id LIKE %s",
+				'SELECT id FROM %i WHERE email = %s AND provider_customer_id LIKE %s',
+				$table,
 				$email_address,
 				$like
 			)
@@ -193,27 +194,27 @@ class SadAnalytics_Privacy {
 			// above, so the interpolated list could only ever be integers. What
 			// they violated is the house standard -- "always $wpdb->prepare();
 			// never interpolate input into SQL" -- and they were one dropped
-			// intval() away from being the real thing. Bound through
-			// SadAnalytics_DB_Helper::placeholders(), which task 41 built for exactly this.
+			// intval() away from being the real thing.
 			//
-			// Behaviour-identical: `IN (1,2,3)` and a prepared `IN (%d,%d,%d)`
-			// with integer args render the same bytes. The `! empty()` guard above
-			// is load-bearing -- placeholders( 0 ) returns '' and `IN ()` is a
-			// syntax error -- and the test pins that.
-			$ph = SadAnalytics_DB_Helper::placeholders( count( $manual_ids ), '%d' );
-
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-			$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET provider_customer_id = CONCAT('erased_', id) WHERE id IN ({$ph})", $manual_ids ) );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-			$wpdb->query( $wpdb->prepare( "UPDATE {$subs} SET metadata = NULL WHERE customer_id IN ({$ph})", $manual_ids ) );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, so the sniff cannot count them.
-			$wpdb->query( $wpdb->prepare( "UPDATE {$pays} SET metadata = NULL WHERE customer_id IN ({$ph})", $manual_ids ) );
+			// Each binds one %d per id, its list written inline (why: the
+			// SadAnalytics_DB_Helper::placeholders() docblock). The `! empty()` guard
+			// above is load-bearing: an empty list would give `IN ()`, a syntax error.
+			$args = array_values( array_merge( array( $table ), $manual_ids ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( $wpdb->prepare( "UPDATE %i SET provider_customer_id = CONCAT('erased_', id) WHERE id IN (" . implode( ', ', array_fill( 0, count( $manual_ids ), '%d' ) ) . ')', $args ) );
+			$args = array_values( array_merge( array( $subs ), $manual_ids ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET metadata = NULL WHERE customer_id IN (' . implode( ', ', array_fill( 0, count( $manual_ids ), '%d' ) ) . ')', $args ) );
+			$args = array_values( array_merge( array( $pays ), $manual_ids ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET metadata = NULL WHERE customer_id IN (' . implode( ', ', array_fill( 0, count( $manual_ids ), '%d' ) ) . ')', $args ) );
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$affected = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET email = '', name = '', metadata = NULL WHERE email = %s",
+				"UPDATE %i SET email = '', name = '', metadata = NULL WHERE email = %s",
+				$table,
 				$email_address
 			)
 		);

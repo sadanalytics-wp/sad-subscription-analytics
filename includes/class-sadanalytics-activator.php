@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder. A migration also inlines index names from a literal array.
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- the activator creates and migrates SadAnalytics' own tables and reads their live schema, so it queries them directly and never through a cache.
 
 // Prevent direct access.
@@ -959,7 +958,9 @@ class SadAnalytics_Activator {
 	 * differences, every line uniformly -1 tab.** ⚠ Both figures describe the same
 	 * run and an earlier draft used them interchangeably without saying which set
 	 * each counted -- 329 is every line, 317 excludes the 12 blanks. A count is
-	 * not a population; say which.
+	 * not a population; say which. This paragraph and the two below record the
+	 * 1.2.34 extraction: the 1.3.2 wordpress.org review conversion later rewrote
+	 * these bodies' SQL (table names through `%i`), so they are no longer verbatim.
 	 *
 	 * Each step gains exactly two statements it did not have -- a `global $wpdb;`
 	 * and a trailing `return null;` -- and all 21 error returns moved with the
@@ -1003,7 +1004,7 @@ class SadAnalytics_Activator {
 
 		// Drop the redundant sync_log table — every column it carried already
 		// lives in wp_sadanalytics_sync_jobs. Incremental sync now reads sync_jobs directly.
-		$result = $wpdb->query( "DROP TABLE IF EXISTS " . SadAnalytics_DB_Helper::table( 'sync_log' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+		$result = $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', SadAnalytics_DB_Helper::table( 'sync_log' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		if ( false === $result ) {
 			return new WP_Error( 'sadanalytics_migration_1_5', __( 'SadAnalytics v1.5 migration failed dropping wp_sadanalytics_sync_log.', 'sad-subscription-analytics' ) );
 		}
@@ -1011,16 +1012,16 @@ class SadAnalytics_Activator {
 		// Drop legacy single-column indexes on sync_jobs that are replaced by
 		// the composite idx_job_provider_status (provider_id, status). dbDelta
 		// adds the new index but never removes obsolete ones — handle it here.
-		$existing = $wpdb->get_col( "SHOW INDEX FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		$existing = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', SadAnalytics_DB_Helper::table( 'sync_jobs' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		if ( is_array( $existing ) ) {
 			if ( in_array( 'provider_id', $existing, true ) ) {
-				$result = $wpdb->query( "ALTER TABLE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . " DROP INDEX provider_id" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+				$result = $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP INDEX provider_id', SadAnalytics_DB_Helper::table( 'sync_jobs' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				if ( false === $result ) {
 					return new WP_Error( 'sadanalytics_migration_1_5', __( 'SadAnalytics v1.5 migration failed dropping legacy provider_id index on wp_sadanalytics_sync_jobs.', 'sad-subscription-analytics' ) );
 				}
 			}
 			if ( in_array( 'status', $existing, true ) ) {
-				$result = $wpdb->query( "ALTER TABLE " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . " DROP INDEX status" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+				$result = $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP INDEX status', SadAnalytics_DB_Helper::table( 'sync_jobs' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				if ( false === $result ) {
 					return new WP_Error( 'sadanalytics_migration_1_5', __( 'SadAnalytics v1.5 migration failed dropping legacy status index on wp_sadanalytics_sync_jobs.', 'sad-subscription-analytics' ) );
 				}
@@ -1070,8 +1071,8 @@ class SadAnalytics_Activator {
 		// JSON_VALID() guard prevents JSON_EXTRACT mismatch on NULL/corrupt metadata.
 		$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'subscription_events' ) . " e
-				 INNER JOIN " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . " s
+				"UPDATE %i e
+				 INNER JOIN %i s
 				     ON s.provider_id = e.provider_id
 				     AND s.provider_subscription_id = e.provider_subscription_id
 				 SET e.occurred_at = s.started_at
@@ -1079,6 +1080,8 @@ class SadAnalytics_Activator {
 				   AND JSON_VALID(e.metadata) = 1
 				   AND JSON_UNQUOTE( JSON_EXTRACT( e.metadata, '$.from_value' ) ) IS NULL
 				   AND s.started_at IS NOT NULL",
+				SadAnalytics_DB_Helper::table( 'subscription_events' ),
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				'created'
 			)
 		);
@@ -1090,8 +1093,8 @@ class SadAnalytics_Activator {
 		// Guard e.occurred_at != s.cancelled_at skips already-corrected rows (idempotent).
 		$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$wpdb->prepare(
-				"UPDATE " . SadAnalytics_DB_Helper::table( 'subscription_events' ) . " e
-				 INNER JOIN " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . " s
+				"UPDATE %i e
+				 INNER JOIN %i s
 				     ON s.provider_id = e.provider_id
 				     AND s.provider_subscription_id = e.provider_subscription_id
 				 SET e.occurred_at = s.cancelled_at
@@ -1101,6 +1104,8 @@ class SadAnalytics_Activator {
 				   AND JSON_UNQUOTE( JSON_EXTRACT( e.metadata, '$.to_value' ) ) = %s
 				   AND s.cancelled_at IS NOT NULL
 				   AND e.occurred_at != s.cancelled_at",
+				SadAnalytics_DB_Helper::table( 'subscription_events' ),
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				'cancelled',
 				'active',
 				'cancelled'
@@ -1127,8 +1132,9 @@ class SadAnalytics_Activator {
 		// Backfill currency on tombstones created before v1.9 (majority-currency era),
 		// so find_signatures() keys ("customer|currency") still match.
 		$majority = sadanalytics_get_majority_currency();
-		$result   = $wpdb->query( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
-			'UPDATE ' . SadAnalytics_DB_Helper::table( 'pattern_ignores' ) . " SET currency = %s WHERE currency = ''",
+		$result   = $wpdb->query( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			"UPDATE %i SET currency = %s WHERE currency = ''",
+			SadAnalytics_DB_Helper::table( 'pattern_ignores' ),
 			$majority
 		) );
 		if ( false === $result ) {
@@ -1153,9 +1159,9 @@ class SadAnalytics_Activator {
 
 		// dbDelta is unreliable adding a plain column/KEY to an existing table on
 		// some MySQL builds — verify and add explicitly.
-		$cols = $wpdb->get_col( "SHOW COLUMNS FROM {$jobs}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		$cols = $wpdb->get_col( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $jobs ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		if ( is_array( $cols ) && ! in_array( 'run_id', $cols, true ) ) {
-			$result = $wpdb->query( "ALTER TABLE {$jobs} ADD COLUMN run_id VARCHAR(36) DEFAULT NULL" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			$result = $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN run_id VARCHAR(36) DEFAULT NULL', $jobs ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			if ( false === $result ) {
 				return new WP_Error( 'sadanalytics_migration_1_12', __( 'SadAnalytics v1.12 migration failed adding run_id column.', 'sad-subscription-analytics' ) );
 			}
@@ -1164,14 +1170,14 @@ class SadAnalytics_Activator {
 		// Index adds: check each return; a failed ALTER must surface as WP_Error so
 		// ensure_schema() leaves the version unbumped and retries (otherwise the
 		// install records "1.12 done" with a missing index and a silent perf regression).
-		$idx = $wpdb->get_col( "SHOW INDEX FROM {$jobs}", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Key_name column.
+		$idx = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $jobs ), 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Key_name column.
 		if ( is_array( $idx ) && ! in_array( 'idx_run_id', $idx, true ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$jobs} ADD KEY idx_run_id (run_id)" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD KEY idx_run_id (run_id)', $jobs ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_12', __( 'SadAnalytics v1.12 migration failed adding idx_run_id.', 'sad-subscription-analytics' ) );
 			}
 		}
 		if ( is_array( $idx ) && ! in_array( 'idx_provider_id', $idx, true ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$jobs} ADD KEY idx_provider_id (provider_id,id)" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD KEY idx_provider_id (provider_id,id)', $jobs ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_12', __( 'SadAnalytics v1.12 migration failed adding idx_provider_id.', 'sad-subscription-analytics' ) );
 			}
 		}
@@ -1181,12 +1187,15 @@ class SadAnalytics_Activator {
 		// JSON_VALID guard mirrors the v1.3 migration above: a NULL/corrupt metadata
 		// value passed to JSON_EXTRACT throws ER_INVALID_JSON_TEXT, which would return
 		// false here and WP_Error the activation, so only valid-JSON rows are touched.
-		$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
-			"UPDATE {$jobs}
+		$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$wpdb->prepare(
+				"UPDATE %i
 			 SET run_id = JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.run_id'))
 			 WHERE run_id IS NULL
 			   AND JSON_VALID(metadata) = 1
-			   AND JSON_EXTRACT(metadata, '$.run_id') IS NOT NULL"
+			   AND JSON_EXTRACT(metadata, '$.run_id') IS NOT NULL",
+				$jobs
+			)
 		);
 		if ( false === $result ) {
 			return new WP_Error( 'sadanalytics_migration_1_12', __( 'SadAnalytics v1.12 migration failed backfilling run_id.', 'sad-subscription-analytics' ) );
@@ -1194,9 +1203,9 @@ class SadAnalytics_Activator {
 
 		// Events composite index.
 		$ev   = SadAnalytics_DB_Helper::table( 'subscription_events' );
-		$eidx = $wpdb->get_col( "SHOW INDEX FROM {$ev}", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Key_name column.
+		$eidx = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $ev ), 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Key_name column.
 		if ( is_array( $eidx ) && ! in_array( 'idx_sub_occurred', $eidx, true ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$ev} ADD KEY idx_sub_occurred (subscription_id,occurred_at)" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD KEY idx_sub_occurred (subscription_id,occurred_at)', $ev ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_12', __( 'SadAnalytics v1.12 migration failed adding idx_sub_occurred.', 'sad-subscription-analytics' ) );
 			}
 		}
@@ -1218,9 +1227,9 @@ class SadAnalytics_Activator {
 		// dbDelta is unreliable adding a plain KEY to an existing table on some
 		// MySQL builds — verify and add explicitly (same pattern as v1.12 above).
 		$pay  = SadAnalytics_DB_Helper::table( 'payments' );
-		$pidx = $wpdb->get_col( "SHOW INDEX FROM {$pay}", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Key_name column.
+		$pidx = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $pay ), 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Key_name column.
 		if ( is_array( $pidx ) && ! in_array( 'idx_customer_status', $pidx, true ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$pay} ADD KEY idx_customer_status (customer_id,status,amount)" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD KEY idx_customer_status (customer_id,status,amount)', $pay ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_13', __( 'SadAnalytics v1.13 migration failed adding idx_customer_status.', 'sad-subscription-analytics' ) );
 			}
 		}
@@ -1244,9 +1253,9 @@ class SadAnalytics_Activator {
 		// Backs the Transactions report's payment_date DESC default sort so an
 		// all-provider list does a backward index scan + LIMIT instead of a filesort.
 		$pay  = SadAnalytics_DB_Helper::table( 'payments' );
-		$pidx = $wpdb->get_col( "SHOW INDEX FROM {$pay}", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Key_name column.
+		$pidx = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $pay ), 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Key_name column.
 		if ( is_array( $pidx ) && ! in_array( 'idx_payment_date', $pidx, true ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$pay} ADD KEY idx_payment_date (payment_date)" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD KEY idx_payment_date (payment_date)', $pay ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_14', __( 'SadAnalytics v1.14 migration failed adding idx_payment_date.', 'sad-subscription-analytics' ) );
 			}
 		}
@@ -1272,11 +1281,11 @@ class SadAnalytics_Activator {
 		// serves any single-column lookup off those. Dropping them removes write
 		// amplification with no read regression. SHOW-guarded + idempotent.
 		$pay  = SadAnalytics_DB_Helper::table( 'payments' );
-		$pidx = $wpdb->get_col( "SHOW INDEX FROM {$pay}", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Key_name column.
+		$pidx = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $pay ), 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Key_name column.
 		if ( is_array( $pidx ) ) {
 			foreach ( array( 'provider_id', 'customer_id' ) as $sadanalytics_dead_key ) {
 				if ( in_array( $sadanalytics_dead_key, $pidx, true ) ) {
-					if ( false === $wpdb->query( "ALTER TABLE {$pay} DROP KEY {$sadanalytics_dead_key}" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+					if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP KEY %i', $pay, $sadanalytics_dead_key ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 						return new WP_Error( 'sadanalytics_migration_1_15', __( 'SadAnalytics v1.15 migration failed dropping a redundant payments index.', 'sad-subscription-analytics' ) );
 					}
 				}
@@ -1303,9 +1312,9 @@ class SadAnalytics_Activator {
 		// (a per-customer NOT EXISTS check in the post-sync metrics stage) with
 		// an index instead of a full-table scan.
 		$ign = SadAnalytics_DB_Helper::table( 'pattern_ignores' );
-		$idx = $wpdb->get_col( "SHOW INDEX FROM {$ign}", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Key_name column.
+		$idx = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $ign ), 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Key_name column.
 		if ( is_array( $idx ) && ! in_array( 'customer_id', $idx, true ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$ign} ADD KEY customer_id (customer_id)" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD KEY customer_id (customer_id)', $ign ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_16', __( 'SadAnalytics v1.16 migration failed adding customer_id index on wp_sadanalytics_pattern_ignores.', 'sad-subscription-analytics' ) );
 			}
 		}
@@ -1332,7 +1341,7 @@ class SadAnalytics_Activator {
 			$cust
 		) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		if ( null === $column ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$cust} ADD COLUMN referral_source VARCHAR(100) NULL DEFAULT NULL AFTER user_match_source" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN referral_source VARCHAR(100) NULL DEFAULT NULL AFTER user_match_source', $cust ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_17', __( 'SadAnalytics v1.17 migration failed adding referral_source on wp_sadanalytics_customers.', 'sad-subscription-analytics' ) );
 			}
 		}
@@ -1368,9 +1377,9 @@ class SadAnalytics_Activator {
 		// 8.0.13+ against this project's 5.7 floor. Nor does it serve
 		// sorting: the column is deliberately not in sortable_columns().
 		$cust = SadAnalytics_DB_Helper::table( 'customers' );
-		$idx  = $wpdb->get_col( "SHOW INDEX FROM {$cust}", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Key_name column.
+		$idx  = $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $cust ), 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Key_name column.
 		if ( is_array( $idx ) && ! in_array( 'idx_referral_source', $idx, true ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$cust} ADD KEY idx_referral_source (referral_source)" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD KEY idx_referral_source (referral_source)', $cust ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error( 'sadanalytics_migration_1_18', __( 'SadAnalytics v1.18 migration failed adding idx_referral_source on wp_sadanalytics_customers.', 'sad-subscription-analytics' ) );
 			}
 		}
@@ -1431,7 +1440,7 @@ class SadAnalytics_Activator {
 				continue;
 			}
 
-			if ( false === $wpdb->query( "ALTER TABLE {$sadanalytics_full} ENGINE=InnoDB" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ENGINE=InnoDB', $sadanalytics_full ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				// Name the manual command, mirroring check_v17_schema(). A
 				// rebuild of a large table can outlast max_execution_time, and
 				// the version deliberately stays unbumped so the next load
@@ -1475,7 +1484,7 @@ class SadAnalytics_Activator {
 			);
 		}
 		if ( null !== $col_type && 0 === strcasecmp( 'tinyint(1)', (string) $col_type ) ) {
-			if ( false === $wpdb->query( "ALTER TABLE {$subs} MODIFY cancel_at_period_end TINYINT NOT NULL DEFAULT 0" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			if ( false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY cancel_at_period_end TINYINT NOT NULL DEFAULT 0', $subs ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				return new WP_Error(
 					'sadanalytics_migration_1_19',
 					sprintf(

@@ -2,7 +2,7 @@
 # This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sad Subscription Analytics 1.3.1\n"
+"Project-Id-Version: Sad Subscription Analytics 1.3.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sad-subscription-analytics\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -188,7 +188,7 @@ msgid "Manual Payments is a Pro feature"
 msgstr ""
 
 #: admin/class-sadanalytics-admin-pages.php:750
-msgid "Record revenue collected outside your payment provider, such as bank transfers or invoiced payments, directly in SadAnalytics. Upgrade to SadAnalytics Pro to unlock manual payments."
+msgid "Record revenue collected outside your payment provider, such as bank transfers or invoiced payments, directly in SadAnalytics. Manual Payments is part of SadAnalytics Pro, a separate add-on."
 msgstr ""
 
 #: admin/class-sadanalytics-admin-pages.php:762
@@ -196,7 +196,7 @@ msgid "Upcoming Payments is a Pro feature"
 msgstr ""
 
 #: admin/class-sadanalytics-admin-pages.php:763
-msgid "See every renewal due in a forward window as a sortable, filterable chase list, with expected cash and auto vs manual collection. Upgrade to SadAnalytics Pro to unlock the Upcoming Payments report."
+msgid "See every renewal due in a forward window as a sortable, filterable chase list, with expected cash and auto vs manual collection. Upcoming Payments is part of SadAnalytics Pro, a separate add-on."
 msgstr ""
 
 #: admin/class-sadanalytics-admin-pages.php:1116

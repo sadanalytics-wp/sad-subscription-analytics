@@ -68,7 +68,7 @@
 .sadanalytics-set-section .sadanalytics-set-card-pad { padding: 24px 26px; }
 .sadanalytics-set-h { font-size: 16px; font-weight: 700; color: var(--sadanalytics-ink-900); }
 .sadanalytics-set-desc { font-size: 13.5px; color: var(--sadanalytics-ink-500); margin-top: 4px; line-height: 1.5; }
-/* A Pro button under a card's description (the locked Access tab, 1.3.0). */
+/* A Pro button under a card's description (the Access tab's Pro card, 1.3.0). */
 .sadanalytics-set-desc + .sadanalytics-pro-hint-cta { margin-top: 14px; }
 .sadanalytics-set-row { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 22px; }
 @media (max-width: 760px) { .sadanalytics-set-row { grid-template-columns: 1fr; } }

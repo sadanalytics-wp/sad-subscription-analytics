@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder. This class builds that SQL: table and column names are identifiers checked by is_valid_ident(), and bulk_insert()'s $update_expressions are constant SQL from its callers.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,10 +24,13 @@ class SadAnalytics_DB_Helper {
 	/**
 	 * Strict identifier pattern for unquoted SQL identifiers.
 	 *
-	 * Column and table names are interpolated directly into prepared statements
-	 * (placeholders cannot bind identifiers). Restricting to [A-Za-z_][A-Za-z0-9_]*
-	 * eliminates any SQL-injection vector even if a future caller lets user
-	 * input flow into column names.
+	 * The names it checks reach SQL as %i placeholders (in update_row()'s SET
+	 * list too, since 1.3.2), except in
+	 * SadAnalytics_Model_Customer::activity_exists_sql(), which writes a validated
+	 * table alias unquoted. Restricting to [A-Za-z_][A-Za-z0-9_]* eliminates any
+	 * SQL-injection vector even if a future caller lets user input flow into
+	 * column names, and keeps each name a plain identifier, which %i quotes
+	 * exactly as backticks would.
 	 */
 	const IDENT_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*$/';
 
@@ -71,7 +73,8 @@ class SadAnalytics_DB_Helper {
 	 *
 	 * @since 1.0.0
 	 * @param string $ident Identifier to validate.
-	 * @return bool True when safe to interpolate.
+	 * @return bool True when the name is a plain identifier: safe as a %i
+	 *              argument, between backticks, or as an unquoted alias.
 	 */
 	public static function is_valid_ident( $ident ) {
 		return is_string( $ident ) && (bool) preg_match( self::IDENT_PATTERN, $ident );
@@ -83,6 +86,14 @@ class SadAnalytics_DB_Helper {
 	 * Replaces the `implode( ', ', array_fill( 0, count(...), '%s' ) )` idiom
 	 * repeated across models, the metrics reader, and the calculator's IN-clause
 	 * builders.
+	 *
+	 * ⚠ DO NOT CALL IT FROM INSIDE THE SQL TEXT OF A STATEMENT. The wordpress.org
+	 * review flags a call to the plugin's own function there, so a statement
+	 * writes its list inline, `implode( ', ', array_fill( 0, count( $bound ), '%s' ) )`,
+	 * with `$bound` among the prepare() arguments; INLINE_IN_LIST_SITES in
+	 * tests/test-db-helper-placeholders.php pins the converted sites. This helper
+	 * stays, with its signature and behaviour, for other uses and for the
+	 * SadAnalytics Pro add-on, which calls it.
 	 *
 	 * @since 1.0.0
 	 * @param int    $n    Number of placeholders required (clamped to >= 0).
@@ -212,12 +223,12 @@ class SadAnalytics_DB_Helper {
 			return array();
 		}
 
-		$placeholders = self::placeholders( count( $key_values ) );
-		$args         = array_merge( array( (int) $provider_id ), array_values( $key_values ) );
+		// A list (array_values()): prepare() matches each %i to its argument by key.
+		$args = array_values( array_merge( array( $key_column, $table, (int) $provider_id, $key_column ), $key_values ) );
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id, `{$key_column}` AS k FROM `{$table}` WHERE provider_id = %d AND `{$key_column}` IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				'SELECT id, %i AS k FROM %i WHERE provider_id = %d AND %i IN (' . implode( ', ', array_fill( 0, count( $key_values ), '%s' ) ) . ')',
 				$args
 			),
 			ARRAY_A
@@ -272,7 +283,6 @@ class SadAnalytics_DB_Helper {
 			}
 		}
 
-		$col_list     = '`' . implode( '`, `', $columns ) . '`';
 		$placeholders = array();
 		$values       = array();
 
@@ -290,29 +300,50 @@ class SadAnalytics_DB_Helper {
 			$placeholders[] = '(' . implode( ', ', $row_ph ) . ')';
 		}
 
-		$verb     = $ignore ? 'INSERT IGNORE' : 'INSERT';
 		$val_list = implode( ', ', $placeholders );
 
 		$update_clause = '';
+		$update_args   = array();
 		if ( ! empty( $on_duplicate_update ) && ! $ignore ) {
 			$update_sets = array();
 			foreach ( $on_duplicate_update as $col ) {
 				if ( ! self::is_valid_ident( $col ) ) {
 					return new WP_Error( 'sadanalytics_invalid_column', 'Invalid column identifier: ' . $col );
 				}
-				$update_sets[] = isset( $update_expressions[ $col ] )
-					? "`{$col}` = {$update_expressions[ $col ]}"
-					: "`{$col}` = VALUES(`{$col}`)";
+				if ( isset( $update_expressions[ $col ] ) ) {
+					$update_sets[] = "%i = {$update_expressions[ $col ]}";
+					$update_args[] = $col;
+				} else {
+					$update_sets[] = '%i = VALUES(%i)';
+					$update_args[] = $col;
+					$update_args[] = $col;
+				}
 			}
 			$update_clause = ' ON DUPLICATE KEY UPDATE ' . implode( ', ', $update_sets );
 		}
 
-		$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->prepare(
-				"{$verb} INTO `{$table}` ({$col_list}) VALUES {$val_list}{$update_clause}", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-				$values
-			)
-		);
+		// In placeholder order: the table, the columns, the values, then the
+		// update set's columns. A list (array_values()): prepare() matches each %i
+		// to its argument by key.
+		$args = array_values( array_merge( array( $table ), $columns, $values, $update_args ) );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the VALUES groups and the ON DUPLICATE KEY UPDATE set are built above, per row and per column: %d, %s or a literal NULL (which prepare() cannot bind) for each value, and %i = VALUES(%i), or %i = the column's $update_expressions entry (constant SQL from a caller's class constant), for each updated column. Every name is a %i placeholder, so $args holds one replacement per placeholder, which the sniff cannot count inside an array.
+		if ( $ignore ) {
+			$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->prepare(
+					'INSERT IGNORE INTO %i (' . implode( ', ', array_fill( 0, count( $columns ), '%i' ) ) . ') VALUES ' . $val_list,
+					$args
+				)
+			);
+		} else {
+			$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->prepare(
+					'INSERT INTO %i (' . implode( ', ', array_fill( 0, count( $columns ), '%i' ) ) . ') VALUES ' . $val_list . $update_clause,
+					$args
+				)
+			);
+		}
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		if ( false === $result ) {
 			return new WP_Error( 'sadanalytics_bulk_insert_failed', $wpdb->last_error );
@@ -358,6 +389,8 @@ class SadAnalytics_DB_Helper {
 	 * use the %d placeholder; all other non-null values use %s.
 	 *
 	 * @since 1.0.0
+	 * @since 1.3.2 Each column name is a %i placeholder, bound before its value, not
+	 *              written into the SQL text; the SQL MySQL receives is unchanged.
 	 * @param string $table  Full table name including prefix.
 	 * @param array  $data   Column => value pairs to update.
 	 * @param int    $row_id Primary key (id column) value.
@@ -377,10 +410,12 @@ class SadAnalytics_DB_Helper {
 			if ( ! self::is_valid_ident( $col ) ) {
 				return new WP_Error( 'sadanalytics_invalid_column', 'Invalid column identifier: ' . $col );
 			}
+			// A null value stays the literal NULL, which prepare() cannot bind.
+			$values[] = $col;
 			if ( null === $val ) {
-				$sets[] = "`{$col}` = NULL";
+				$sets[] = '%i = NULL';
 			} else {
-				$sets[]   = "`{$col}` = " . ( is_int( $val ) ? '%d' : '%s' );
+				$sets[]   = '%i = ' . ( is_int( $val ) ? '%d' : '%s' );
 				$values[] = $val;
 			}
 		}
@@ -391,12 +426,14 @@ class SadAnalytics_DB_Helper {
 
 		$values[] = $row_id;
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the SET list is built above, one column at a time from $data's keys (each checked by is_valid_ident()): %i = NULL for a null value, which prepare() cannot bind, and %i = %d or %i = %s otherwise. The table and every column are %i placeholders, so the array holds one replacement per placeholder, which the sniff cannot count.
 		$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"UPDATE `{$table}` SET " . implode( ', ', $sets ) . ' WHERE `id` = %d', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-				$values
+				'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE `id` = %d',
+				array_values( array_merge( array( $table ), $values ) )
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		if ( false === $result ) {
 			return new WP_Error( 'sadanalytics_update_row_failed', $wpdb->last_error );

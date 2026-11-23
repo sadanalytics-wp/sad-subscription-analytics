@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -824,7 +823,7 @@ class SadAnalytics_Sync_Manager {
 		// syntax error there, returning an EMPTY keep-set and deleting the newest-50
 		// the rule promises to keep — a data-loss bug). Loop providers, take newest N.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$provider_ids = $wpdb->get_col( "SELECT DISTINCT provider_id FROM {$jobs}" );
+		$provider_ids = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT provider_id FROM %i', $jobs ) );
 		// A query error here (not a genuinely empty table) must abort immediately.
 		// Reading it as "table empty" would fall through with $keep_ids also empty
 		// and run the DELETE below with NO NOT-IN guard at all, wiping every
@@ -835,13 +834,18 @@ class SadAnalytics_Sync_Manager {
 		$keep_ids = array();
 		foreach ( (array) $provider_ids as $pid ) {
 			// provider_id is nullable; one query per bucket (NULL vs a real id),
-			// sharing a single WHERE/args shape so there is one prepare() call.
-			$where = ( null === $pid ) ? 'provider_id IS NULL' : 'provider_id = %d';
-			$args  = ( null === $pid ) ? array( $keep_per_provider ) : array( (int) $pid, $keep_per_provider );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$ids = $wpdb->get_col(
-				$wpdb->prepare( "SELECT id FROM {$jobs} WHERE {$where} ORDER BY id DESC LIMIT %d", $args )
-			);
+			// each its own literal statement, written inside the prepare() call.
+			if ( null === $pid ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				$ids = $wpdb->get_col(
+					$wpdb->prepare( 'SELECT id FROM %i WHERE provider_id IS NULL ORDER BY id DESC LIMIT %d', $jobs, $keep_per_provider )
+				);
+			} else {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				$ids = $wpdb->get_col(
+					$wpdb->prepare( 'SELECT id FROM %i WHERE provider_id = %d ORDER BY id DESC LIMIT %d', $jobs, (int) $pid, $keep_per_provider )
+				);
+			}
 			// Same reasoning per-provider: a failed keep-set query must never be
 			// treated as "this provider keeps nothing" and silently fall through
 			// to a DELETE with an incomplete keep-set. Abort the whole sweep.
@@ -864,20 +868,22 @@ class SadAnalytics_Sync_Manager {
 			return 0;
 		}
 
-		$terminal  = SadAnalytics_Sync_Job::TERMINAL_STATUSES;
-		$status_ph = SadAnalytics_DB_Helper::placeholders( count( $terminal ) );
+		$terminal = SadAnalytics_Sync_Job::TERMINAL_STATUSES;
 
-		$where = "status IN ({$status_ph}) AND created_at < %s";
-		$args  = array_merge( $terminal, array( $cutoff ) );
-		if ( ! empty( $keep_ids ) ) {
+		// Two statements, with and without the NOT IN keep-set guard, each a literal
+		// for prepare(). Every argument list is built from this function's own
+		// values (the table, the class constant, the cutoff, the kept ids), so it is
+		// a list by construction.
+		if ( empty( $keep_ids ) ) {
+			$args = array_merge( array( $jobs ), $terminal, array( $cutoff ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE status IN (' . implode( ', ', array_fill( 0, count( $terminal ), '%s' ) ) . ') AND created_at < %s', $args ) );
+		} else {
 			$keep_ids = array_values( array_unique( $keep_ids ) );
-			$keep_ph  = SadAnalytics_DB_Helper::placeholders( count( $keep_ids ), '%d' );
-			$where   .= " AND id NOT IN ({$keep_ph})";
-			$args     = array_merge( $args, $keep_ids );
+			$args     = array_merge( array( $jobs ), $terminal, array( $cutoff ), $keep_ids );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE status IN (' . implode( ', ', array_fill( 0, count( $terminal ), '%s' ) ) . ') AND created_at < %s AND id NOT IN (' . implode( ', ', array_fill( 0, count( $keep_ids ), '%d' ) ) . ')', $args ) );
 		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the WHERE clause and its placeholders are built above, and its values are in $args.
-		$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$jobs} WHERE {$where}", $args ) );
 		return ( false === $deleted ) ? 0 : (int) $deleted;
 	}
 
@@ -1028,9 +1034,10 @@ class SadAnalytics_Sync_Manager {
 		global $wpdb;
 		$last_sync = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT started_at FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . "
+				"SELECT started_at FROM %i
 				 WHERE provider_id = %d AND status = %s
 				 ORDER BY id DESC LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				$provider_id,
 				SadAnalytics_Sync_Job::STATUS_COMPLETED
 			)
@@ -1099,7 +1106,10 @@ class SadAnalytics_Sync_Manager {
 
 		// LIMIT 2 is sufficient to decide single-vs-multi without scanning further.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			"SELECT currency, COUNT(*) AS cnt FROM " . SadAnalytics_DB_Helper::table( 'payments' ) . " WHERE currency != '' GROUP BY currency ORDER BY cnt DESC LIMIT 2",
+			$wpdb->prepare(
+				"SELECT currency, COUNT(*) AS cnt FROM %i WHERE currency != '' GROUP BY currency ORDER BY cnt DESC LIMIT 2",
+				SadAnalytics_DB_Helper::table( 'payments' )
+			),
 			ARRAY_A
 		);
 
@@ -1107,7 +1117,10 @@ class SadAnalytics_Sync_Manager {
 		// any payment row carries a currency (or have no payments at all).
 		if ( empty( $rows ) ) {
 			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-				"SELECT currency, COUNT(*) AS cnt FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . " WHERE currency != '' GROUP BY currency ORDER BY cnt DESC LIMIT 2",
+				$wpdb->prepare(
+					"SELECT currency, COUNT(*) AS cnt FROM %i WHERE currency != '' GROUP BY currency ORDER BY cnt DESC LIMIT 2",
+					SadAnalytics_DB_Helper::table( 'subscriptions' )
+				),
 				ARRAY_A
 			);
 		}

@@ -182,6 +182,7 @@ class ObjectTypes
         \SadAnalytics\Vendor\Stripe\V2\Core\AccountPerson::OBJECT_NAME => \SadAnalytics\Vendor\Stripe\V2\Core\AccountPerson::class,
         \SadAnalytics\Vendor\Stripe\V2\Core\AccountPersonToken::OBJECT_NAME => \SadAnalytics\Vendor\Stripe\V2\Core\AccountPersonToken::class,
         \SadAnalytics\Vendor\Stripe\V2\Core\AccountToken::OBJECT_NAME => \SadAnalytics\Vendor\Stripe\V2\Core\AccountToken::class,
+        \SadAnalytics\Vendor\Stripe\V2\Core\ClaimableSandbox::OBJECT_NAME => \SadAnalytics\Vendor\Stripe\V2\Core\ClaimableSandbox::class,
         \SadAnalytics\Vendor\Stripe\V2\Core\Event::OBJECT_NAME => \SadAnalytics\Vendor\Stripe\V2\Core\Event::class,
         \SadAnalytics\Vendor\Stripe\V2\Core\EventDestination::OBJECT_NAME => \SadAnalytics\Vendor\Stripe\V2\Core\EventDestination::class,
         \SadAnalytics\Vendor\Stripe\V2\Core\Vault\GbBankAccount::OBJECT_NAME => \SadAnalytics\Vendor\Stripe\V2\Core\Vault\GbBankAccount::class,

@@ -275,13 +275,12 @@ class SadAnalytics_Referral_Source {
 			// found, values already identical". Only the first is an error, and
 			// the return value cannot tell them apart, so probe once -- and only
 			// on this branch, so the happy path keeps its 1-query cost.
-			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name comes from SadAnalytics_DB_Helper::table(); every value is a $wpdb->prepare() placeholder.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$exists = $wpdb->get_var( $wpdb->prepare(
-				"SELECT id FROM " . SadAnalytics_DB_Helper::table( 'customers' ) . " WHERE id = %d",
+				'SELECT id FROM %i WHERE id = %d',
+				SadAnalytics_DB_Helper::table( 'customers' ),
 				$customer_id
 			) );
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			if ( null === $exists ) {
 				return new WP_Error( 'sadanalytics_referral_no_customer', __( 'That customer could not be found.', 'sad-subscription-analytics' ) );
 			}

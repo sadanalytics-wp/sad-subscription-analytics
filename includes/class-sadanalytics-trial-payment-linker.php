@@ -11,7 +11,6 @@
  * @package Sad_Subscription_Analytics
  * @since   1.2.27
  */
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -251,9 +250,8 @@ class SadAnalytics_Trial_Payment_Linker {
 	public static function link_batch( int $provider_id, int $cursor, $deadline ): array {
 		global $wpdb;
 
-		$subs_table      = SadAnalytics_DB_Helper::table( 'subscriptions' );
-		$pay_table       = SadAnalytics_DB_Helper::table( 'payments' );
-		$trialing_status = SadAnalytics_Subscription_Status::TRIALING;
+		$subs_table = SadAnalytics_DB_Helper::table( 'subscriptions' );
+		$pay_table  = SadAnalytics_DB_Helper::table( 'payments' );
 
 		/**
 		 * Trialing subscriptions examined per resumable slice.
@@ -273,17 +271,20 @@ class SadAnalytics_Trial_Payment_Linker {
 			$trialing_rows = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT s.id, s.customer_id, s.current_period_start, s.started_at
-					 FROM {$subs_table} s
-					 WHERE s.provider_id = %d AND s.status = '{$trialing_status}'
+					 FROM %i s
+					 WHERE s.provider_id = %d AND s.status = %s
 					   AND s.id > %d
 					   AND NOT EXISTS (
-					       SELECT 1 FROM {$pay_table} p
+					       SELECT 1 FROM %i p
 					       WHERE p.subscription_id = s.id AND p.status = %s AND p.is_refunded = 0
 					   )
 					 ORDER BY s.id ASC
-					 LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+					 LIMIT %d",
+					$subs_table,
 					$provider_id,
+					SadAnalytics_Subscription_Status::TRIALING,
 					$cursor,
+					$pay_table,
 					SadAnalytics_Payment_Status::SUCCEEDED,
 					$limit
 				),
@@ -363,17 +364,16 @@ class SadAnalytics_Trial_Payment_Linker {
 		}
 
 		$customer_ids = array_keys( $customer_ids );
-		$placeholders = SadAnalytics_DB_Helper::placeholders( count( $customer_ids ), '%d' );
-		$args         = array_merge( array( $provider_id, SadAnalytics_Payment_Status::SUCCEEDED ), $customer_ids );
+		$args         = array_values( array_merge( array( $pay_table, $provider_id, SadAnalytics_Payment_Status::SUCCEEDED ), $customer_ids ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$candidate_rows = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
+			$wpdb->prepare(
 				"SELECT id AS payment_id, customer_id, payment_date
-				 FROM {$pay_table}
+				 FROM %i
 				 WHERE provider_id = %d AND status = %s AND is_refunded = 0
 				   AND subscription_id IS NULL
-				   AND customer_id IN ({$placeholders})
+				   AND customer_id IN (" . implode( ', ', array_fill( 0, count( $customer_ids ), '%d' ) ) . ")
 				 ORDER BY payment_date ASC, id ASC",
 				$args
 			),
@@ -445,26 +445,23 @@ class SadAnalytics_Trial_Payment_Linker {
 		$linked = 0;
 
 		foreach ( array_chunk( $links, self::LINK_WRITE_BATCH, true ) as $chunk ) {
-			$cases = array();
-			$args  = array();
+			$args = array();
 			foreach ( $chunk as $payment_id => $sub_id ) {
-				$cases[] = 'WHEN %d THEN %d';
-				$args[]  = (int) $payment_id;
-				$args[]  = (int) $sub_id;
+				$args[] = (int) $payment_id;
+				$args[] = (int) $sub_id;
 			}
-			$ids  = array_map( 'intval', array_keys( $chunk ) );
-			$in   = SadAnalytics_DB_Helper::placeholders( count( $ids ), '%d' );
-			$args = array_merge( $args, $ids );
+			$ids = array_map( 'intval', array_keys( $chunk ) );
 
-			$sql = "UPDATE {$pay_table}
-				SET subscription_id = CASE id " . implode( ' ', $cases ) . ' END,
-				    is_subscription_payment = 1
-				WHERE id IN (' . $in . ')';
-
+			// One CASE arm per link: the arms bind the (payment id, subscription id) pairs above.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$result = $wpdb->query(
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$wpdb->prepare( $sql, $args )
+				$wpdb->prepare(
+					"UPDATE %i
+				SET subscription_id = CASE id " . implode( ' ', array_fill( 0, count( $chunk ), 'WHEN %d THEN %d' ) ) . ' END,
+				    is_subscription_payment = 1
+				WHERE id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+					array_values( array_merge( array( $pay_table ), $args, $ids ) )
+				)
 			);
 
 			if ( false !== $result ) {

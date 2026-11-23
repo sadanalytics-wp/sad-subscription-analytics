@@ -612,14 +612,13 @@ class SadAnalytics_Admin {
 		}
 
 		global $wpdb;
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name comes from SadAnalytics_DB_Helper::table(); every value is a $wpdb->prepare() placeholder.
 		$count = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM " . SadAnalytics_DB_Helper::table( 'sync_jobs' ) . " WHERE status = %s",
+				'SELECT COUNT(*) FROM %i WHERE status = %s',
+				SadAnalytics_DB_Helper::table( 'sync_jobs' ),
 				SadAnalytics_Sync_Job::STATUS_COMPLETED
 			)
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		if ( $count > 0 ) {
 			// Autoloaded: this is read on every SadAnalytics page load, so a non-autoloaded

@@ -26,7 +26,6 @@
  *               with zero slack by
  *               tests/integration/test-band-fragment-ajax-db.php.
  */
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -122,22 +121,28 @@ class SadAnalytics_Dashboard_Flow {
 		//               SUMs needed, so they are dropped too -- the surviving
 		//               columns (*_total_cancel, *_invol) only ever test
 		//               s.cancelled_at.
-		$sql1 = "SELECT
+		// Arguments in the placeholders' textual order, one group per line (see Q2's note).
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$invol} is SadAnalytics_Metrics_Calculator::involuntary_cancellation_sql(), the shared involuntary-cancellation rule, kept as one definition; the table and every value are placeholders.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$r1 = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT
 			SUM( CASE WHEN s.cancelled_at BETWEEN %s AND %s THEN 1 ELSE 0 END ) AS cur_total_cancel,
 			SUM( CASE WHEN s.cancelled_at BETWEEN %s AND %s AND {$invol} THEN 1 ELSE 0 END ) AS cur_invol,
 			SUM( CASE WHEN s.cancelled_at BETWEEN %s AND %s THEN 1 ELSE 0 END ) AS pr_total_cancel,
 			SUM( CASE WHEN s.cancelled_at BETWEEN %s AND %s AND {$invol} THEN 1 ELSE 0 END ) AS pr_invol
-			FROM {$subs} s
-			WHERE ( s.cancelled_at BETWEEN %s AND %s ) OR ( s.cancelled_at BETWEEN %s AND %s )";
-		$args1 = array(
-			$cur_lo, $cur_hi,                  // cur_total_cancel
-			$cur_lo, $cur_hi,                  // cur_invol
-			$pr_lo, $pr_hi,                    // pr_total_cancel
-			$pr_lo, $pr_hi,                    // pr_invol
-			$cur_lo, $cur_hi, $pr_lo, $pr_hi,  // WHERE cancelled_at prefilter
+			FROM %i s
+			WHERE ( s.cancelled_at BETWEEN %s AND %s ) OR ( s.cancelled_at BETWEEN %s AND %s )",
+				$cur_lo, $cur_hi,                  // cur_total_cancel
+				$cur_lo, $cur_hi,                  // cur_invol
+				$pr_lo, $pr_hi,                    // pr_total_cancel
+				$pr_lo, $pr_hi,                    // pr_invol
+				$subs,                             // FROM
+				$cur_lo, $cur_hi, $pr_lo, $pr_hi   // WHERE cancelled_at prefilter
+			),
+			ARRAY_A
 		);
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$r1 = $wpdb->get_row( $wpdb->prepare( $sql1, $args1 ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		// Q2 — cash (new vs returning by first *successful*-payment date) + new
 		// customers, current + prior in one scan. `p.status = %s` restricts the
@@ -151,36 +156,41 @@ class SadAnalytics_Dashboard_Flow {
 		// Revenue (SUM) expressions filter to majority currency; COUNT DISTINCT is all-currency.
 		$signed    = SadAnalytics_Payment_Status::signed_amount_sql( 'p.amount', 'p.refunded_amount' );
 		$succeeded = SadAnalytics_Payment_Status::SUCCEEDED;
-		$sql2      = "SELECT
+		// Positional, matched to the placeholders below IN TEXTUAL ORDER (not
+		// logical grouping) -- $wpdb->prepare() has no named-placeholder form, so
+		// a misordered argument silently binds to the wrong column. One
+		// trailing comment per SELECT-expression / clause group exists so a
+		// future edit can check its insertion point without re-deriving the
+		// whole mapping by hand.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$signed} is SadAnalytics_Payment_Status::signed_amount_sql(), the shared net-of-refund amount, kept as one definition; the tables and every value are placeholders.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$r2 = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT
 			SUM( CASE WHEN p.payment_date BETWEEN %s AND %s AND fp.first_dt BETWEEN %s AND %s AND p.currency = %s THEN {$signed} ELSE 0 END ) AS cur_cash_new,
 			SUM( CASE WHEN p.payment_date BETWEEN %s AND %s AND ( fp.first_dt < %s OR fp.first_dt IS NULL ) AND p.currency = %s THEN {$signed} ELSE 0 END ) AS cur_cash_ret,
 			COUNT( DISTINCT CASE WHEN p.payment_date BETWEEN %s AND %s AND fp.first_dt BETWEEN %s AND %s THEN p.customer_id END ) AS cur_new_cust,
 			SUM( CASE WHEN p.payment_date BETWEEN %s AND %s AND fp.first_dt BETWEEN %s AND %s AND p.currency = %s THEN {$signed} ELSE 0 END ) AS pr_cash_new,
 			SUM( CASE WHEN p.payment_date BETWEEN %s AND %s AND ( fp.first_dt < %s OR fp.first_dt IS NULL ) AND p.currency = %s THEN {$signed} ELSE 0 END ) AS pr_cash_ret,
 			COUNT( DISTINCT CASE WHEN p.payment_date BETWEEN %s AND %s AND fp.first_dt BETWEEN %s AND %s THEN p.customer_id END ) AS pr_new_cust
-			FROM {$pays} p
-			LEFT JOIN ( SELECT customer_id, MIN(payment_date) AS first_dt FROM {$pays} WHERE status = %s GROUP BY customer_id ) fp ON fp.customer_id = p.customer_id
+			FROM %i p
+			LEFT JOIN ( SELECT customer_id, MIN(payment_date) AS first_dt FROM %i WHERE status = %s GROUP BY customer_id ) fp ON fp.customer_id = p.customer_id
 			WHERE ( ( p.payment_date BETWEEN %s AND %s ) OR ( p.payment_date BETWEEN %s AND %s ) )
-			  AND p.status = %s";
-		// Positional, matched to $sql2's %s placeholders IN TEXTUAL ORDER (not
-		// logical grouping) -- $wpdb->prepare() has no named-placeholder form, so
-		// a misordered entry here silently binds to the wrong column. One
-		// trailing comment per SELECT-expression / clause group below exists so
-		// a future edit can check its insertion point without re-deriving the
-		// whole mapping by hand.
-		$args2 = array(
-			$cur_lo, $cur_hi, $cur_lo, $cur_hi, $majority,             // cur_cash_new
-			$cur_lo, $cur_hi, $cur_lo, $majority,                      // cur_cash_ret
-			$cur_lo, $cur_hi, $cur_lo, $cur_hi,                        // cur_new_cust
-			$pr_lo, $pr_hi, $pr_lo, $pr_hi, $majority,                 // pr_cash_new
-			$pr_lo, $pr_hi, $pr_lo, $majority,                         // pr_cash_ret
-			$pr_lo, $pr_hi, $pr_lo, $pr_hi,                            // pr_new_cust
-			$succeeded,                                                // fp subquery: first SUCCEEDED payment only
-			$cur_lo, $cur_hi, $pr_lo, $pr_hi,                          // WHERE date-range prefilter
-			$succeeded,                                                // WHERE p.status: whole scan restricted to succeeded
+			  AND p.status = %s",
+				$cur_lo, $cur_hi, $cur_lo, $cur_hi, $majority,             // cur_cash_new
+				$cur_lo, $cur_hi, $cur_lo, $majority,                      // cur_cash_ret
+				$cur_lo, $cur_hi, $cur_lo, $cur_hi,                        // cur_new_cust
+				$pr_lo, $pr_hi, $pr_lo, $pr_hi, $majority,                 // pr_cash_new
+				$pr_lo, $pr_hi, $pr_lo, $majority,                         // pr_cash_ret
+				$pr_lo, $pr_hi, $pr_lo, $pr_hi,                            // pr_new_cust
+				$pays,                                                     // FROM
+				$pays, $succeeded,                                         // fp subquery: first SUCCEEDED payment only
+				$cur_lo, $cur_hi, $pr_lo, $pr_hi,                          // WHERE date-range prefilter
+				$succeeded                                                 // WHERE p.status: whole scan restricted to succeeded
+			),
+			ARRAY_A
 		);
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$r2 = $wpdb->get_row( $wpdb->prepare( $sql2, $args2 ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$out = array(
 			'current' => $this->assemble_flow_period( $r1, $r2, 'cur' ),
@@ -260,14 +270,15 @@ class SadAnalytics_Dashboard_Flow {
 
 		// Q1 — denominator: subscriptions active at the range start.
 		// COUNT is all-currency; MRR sum filters to majority currency.
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$base = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT COUNT(*) AS denom,
 				        COALESCE(SUM( CASE WHEN s.currency = %s THEN monthly_amount ELSE 0 END ),0) AS mrr_start
-				 FROM {$subs} s
+				 FROM %i s
 				 WHERE s.started_at <= %s AND ( s.cancelled_at IS NULL OR s.cancelled_at >= %s )",
 				$majority,
+				$subs,
 				$lo,
 				$lo
 			),
@@ -282,22 +293,25 @@ class SadAnalytics_Dashboard_Flow {
 		// part of that cohort, so counting it here without also counting it
 		// in Q1 let the rate exceed 100% (@since 1.2.33).
 		// COUNT total/invol are all-currency; churned_mrr filters to majority currency.
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$invol} is SadAnalytics_Metrics_Calculator::involuntary_cancellation_sql(), the shared involuntary-cancellation rule, kept as one definition; the table and every value are placeholders.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$canc = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT COUNT(*) AS total,
 					SUM( CASE WHEN {$invol} THEN 1 ELSE 0 END ) AS invol,
 					COALESCE(SUM( CASE WHEN s.currency = %s THEN s.monthly_amount ELSE 0 END ),0) AS churned_mrr
-				 FROM {$subs} s
+				 FROM %i s
 				 WHERE s.cancelled_at BETWEEN %s AND %s
 				   AND s.started_at <= %s",
 				$majority,
+				$subs,
 				$lo,
 				$hi,
 				$lo
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$total       = is_array( $canc ) ? (int) $canc['total'] : 0;
 		$invol_count = is_array( $canc ) ? (int) $canc['invol'] : 0;
 		$vol_count   = max( 0, $total - $invol_count );
@@ -332,7 +346,6 @@ class SadAnalytics_Dashboard_Flow {
 
 		global $wpdb;
 		$subs            = SadAnalytics_DB_Helper::table( 'subscriptions' );
-		$active_in       = SadAnalytics_Metrics_Calculator::active_statuses_in_sql();
 		list( $lo, $hi ) = SadAnalytics_Report_Range::day_bounds( $fwd_start, $fwd_end );
 		$majority        = sadanalytics_get_majority_currency();
 
@@ -341,18 +354,16 @@ class SadAnalytics_Dashboard_Flow {
 		// figure, so "expected renewal cash" matches the Upcoming Payments report
 		// (which sums s.amount). Equal for monthly plans; for quarterly/annual plans
 		// s.amount is the real cash charged at the renewal.
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT COALESCE(SUM( CASE WHEN s.currency = %s THEN s.amount ELSE 0 END ),0) AS total_cents,
 				        COUNT(*) AS cnt
-				 FROM {$subs} s
-				 WHERE s.status IN ({$active_in})
+				 FROM %i s
+				 WHERE s.status IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Metrics_Calculator::ACTIVE_STATUSES ), '%s' ) ) . ")
 				   AND s.cancel_at_period_end = 0
 				   AND s.current_period_end BETWEEN %s AND %s",
-				$majority,
-				$lo,
-				$hi
+				array_merge( array( $majority, $subs ), SadAnalytics_Metrics_Calculator::ACTIVE_STATUSES, array( $lo, $hi ) )
 			),
 			ARRAY_A
 		);

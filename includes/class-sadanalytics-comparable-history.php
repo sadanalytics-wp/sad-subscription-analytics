@@ -10,7 +10,6 @@
  * @package Sad_Subscription_Analytics
  * @since   1.2.24
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -235,10 +234,10 @@ class SadAnalytics_Comparable_History {
 		return (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT id, status, monthly_amount, currency, interval_unit, interval_count, started_at, cancelled_at
-				 FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				 FROM %i
 				 WHERE provider_id = %d AND started_at <= %s
 				   AND ( cancelled_at IS NULL OR cancelled_at >= %s )",
-				$provider_id, $started_at_max, $cancelled_at_min
+				SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id, $started_at_max, $cancelled_at_min
 			),
 			ARRAY_A
 		);
@@ -475,16 +474,16 @@ class SadAnalytics_Comparable_History {
 	 */
 	public static function publish_combined_live_nrr( string $currency ): void {
 		global $wpdb;
-		$prov_ids_sql = SadAnalytics_Provider_Manager::ids_with_status_sql();
 		$currency = strtoupper( $currency );
 		$month    = gmdate( 'Y-m-01' );
+		// The active-provider subquery, written inline: SadAnalytics_Provider_Manager::ids_with_status_sql() says why.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the active-provider subquery from SadAnalytics_Provider_Manager::ids_with_status_sql() carries a %s placeholder, bound to STATUS_ACTIVE, so the sniff cannot count it.
-				"SELECT metadata FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
+			$wpdb->prepare(
+				"SELECT metadata FROM %i
 				 WHERE metric_key = %s AND currency = %s AND period_start = %s
-				   AND provider_id IN ( {$prov_ids_sql} )",
-				self::KEY_NRR_LIVE, $currency, $month, SadAnalytics_Provider_Base::STATUS_ACTIVE
+				   AND provider_id IN ( SELECT id FROM %i WHERE status = %s )",
+				SadAnalytics_DB_Helper::table( 'metrics' ), self::KEY_NRR_LIVE, $currency, $month, SadAnalytics_DB_Helper::table( 'providers' ), SadAnalytics_Provider_Base::STATUS_ACTIVE
 			),
 			ARRAY_A
 		);
@@ -525,10 +524,10 @@ class SadAnalytics_Comparable_History {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		return $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT value FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
+				"SELECT value FROM %i
 				 WHERE provider_id = %d AND metric_key = %s AND currency = %s AND value IS NOT NULL
 				 ORDER BY period_start DESC LIMIT 1",
-				$provider_id, $key, $currency
+				SadAnalytics_DB_Helper::table( 'metrics' ), $provider_id, $key, $currency
 			)
 		);
 	}
@@ -548,8 +547,9 @@ class SadAnalytics_Comparable_History {
 		$sub_min = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT customer_id, MIN(started_at) AS first_seen
-				 FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				 FROM %i
 				 WHERE provider_id = %d AND customer_id > 0 GROUP BY customer_id",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id
 			),
 			ARRAY_A
@@ -558,8 +558,9 @@ class SadAnalytics_Comparable_History {
 		$pay_min = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT customer_id, MIN(payment_date) AS first_seen
-				 FROM " . SadAnalytics_DB_Helper::table( 'payments' ) . "
+				 FROM %i
 				 WHERE provider_id = %d AND customer_id > 0 GROUP BY customer_id",
+				SadAnalytics_DB_Helper::table( 'payments' ),
 				$provider_id
 			),
 			ARRAY_A
@@ -642,17 +643,20 @@ class SadAnalytics_Comparable_History {
 		$now      = sadanalytics_now_utc();
 		$map      = self::forward_source_map();
 		$src_keys = array_values( $map );
-		$kph      = SadAnalytics_DB_Helper::placeholders( count( $src_keys ) );
-		$args     = array_merge( array( $provider_id, $currency ), $src_keys );
+		$args     = array_merge(
+			array( SadAnalytics_DB_Helper::table( 'metrics' ), $provider_id, $currency ),
+			$src_keys,
+			array( SadAnalytics_DB_Helper::table( 'metrics' ) ) // The MAX subquery's table.
+		);
 
 		// Latest non-null value per source key (value IS NOT NULL is INSIDE the MAX subquery).
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$src_rows = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
-				"SELECT m.metric_key, m.value FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . " m
-				 WHERE m.provider_id = %d AND m.currency = %s AND m.metric_key IN ({$kph})
+			$wpdb->prepare(
+				"SELECT m.metric_key, m.value FROM %i m
+				 WHERE m.provider_id = %d AND m.currency = %s AND m.metric_key IN (" . implode( ', ', array_fill( 0, count( $src_keys ), '%s' ) ) . ")
 				   AND m.period_start = (
-				       SELECT MAX(m2.period_start) FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . " m2
+				       SELECT MAX(m2.period_start) FROM %i m2
 				       WHERE m2.provider_id = m.provider_id AND m2.currency = m.currency
 				         AND m2.metric_key = m.metric_key AND m2.value IS NOT NULL
 				   )",
@@ -687,19 +691,18 @@ class SadAnalytics_Comparable_History {
 	 */
 	public static function publish_combined_history( string $currency ): void {
 		global $wpdb;
-		$prov_ids_sql = SadAnalytics_Provider_Manager::ids_with_status_sql();
 		$currency = strtoupper( $currency );
 		$keys     = array_merge( self::COMBINED_ADDITIVE_KEYS, self::COMBINED_WEIGHTED_KEYS, array( self::KEY_SUBSCRIBERS ) );
-		$kph      = SadAnalytics_DB_Helper::placeholders( count( $keys ) );
-		$args     = array_merge( $keys, array( $currency, SadAnalytics_Provider_Base::STATUS_ACTIVE ) );
+		$args     = array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ) ), $keys, array( $currency, SadAnalytics_DB_Helper::table( 'providers' ), SadAnalytics_Provider_Base::STATUS_ACTIVE ) );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// The active-provider subquery, written inline: SadAnalytics_Provider_Manager::ids_with_status_sql() says why.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT provider_id, metric_key, period_start, value
-				 FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
-				 WHERE metric_key IN ({$kph}) AND currency = %s AND value IS NOT NULL
-				   AND provider_id IN ( {$prov_ids_sql} )",
+				 FROM %i
+				 WHERE metric_key IN (" . implode( ', ', array_fill( 0, count( $keys ), '%s' ) ) . ") AND currency = %s AND value IS NOT NULL
+				   AND provider_id IN ( SELECT id FROM %i WHERE status = %s )",
 				$args
 			),
 			ARRAY_A
@@ -787,8 +790,8 @@ class SadAnalytics_Comparable_History {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$has = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT 1 FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . " WHERE provider_id = %d AND metric_key = %s LIMIT 1",
-				$provider_id, self::KEY_MRR
+				"SELECT 1 FROM %i WHERE provider_id = %d AND metric_key = %s LIMIT 1",
+				SadAnalytics_DB_Helper::table( 'metrics' ), $provider_id, self::KEY_MRR
 			)
 		);
 		return (bool) $has;

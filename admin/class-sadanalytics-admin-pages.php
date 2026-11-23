@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -16,10 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Registers the top-level SadAnalytics menu + its submenus, in registration
  * order: Dashboard, Revenue, Upcoming Payments, Reactivations, Payment
  * Recovery, Customers, Subscriptions, Transactions, Trial Conversions,
- * Cohorts, Settings -- all unconditional -- then a locked-placeholder submenu
+ * Cohorts, Settings -- all unconditional -- then a Pro-placeholder submenu
  * for every Pro feature no active add-on claims (register_pro_placeholders()).
  * Manual Payments is such a feature (Milestone 3.4b): its real page lives in
- * the SadAnalytics Pro add-on, so this class shows a locked placeholder at the Manual
+ * the SadAnalytics Pro add-on, so this class shows a Pro placeholder at the Manual
  * Payments slug when the add-on is absent and the manual provider is available.
  * Enqueues assets scoped by screen ID per the Phase 13 enqueue table. Does NOT
  * handle AJAX — that lives in SadAnalytics_Ajax_Handler.
@@ -75,7 +74,7 @@ class SadAnalytics_Admin_Pages {
 	 * Pro feature key for CSV export: the value an active add-on names on
 	 * sadanalytics_claimed_features when it supplies export. Not a pro_features() key,
 	 * because export has no page of its own: while it is unclaimed, the report
-	 * toolbar (admin/views/partials/report/toolbar.php) shows a locked Export
+	 * toolbar (admin/views/partials/report/toolbar.php) shows a Pro Export
 	 * button linking to the pricing page (decision D5).
 	 *
 	 * @since 1.3.0
@@ -86,7 +85,7 @@ class SadAnalytics_Admin_Pages {
 	 * Pro feature key for choosing who can see SadAnalytics: the value an active add-on
 	 * names on sadanalytics_claimed_features when it supplies the Access list. Not a
 	 * pro_features() key, because it lives on a Settings tab rather than a page
-	 * of its own. While it is unclaimed the Settings Access tab shows a locked
+	 * of its own. While it is unclaimed the Settings Access tab shows a Pro
 	 * card. The claim decides only that tab: the add-on applies its list with
 	 * its own user_has_cap filter, and the core grants SadAnalytics' capabilities to
 	 * every administrator (SadAnalytics_Access).
@@ -246,7 +245,7 @@ class SadAnalytics_Admin_Pages {
 	 * Order SadAnalytics' sidebar submenu like the header's tabs (nav_model()).
 	 *
 	 * Pages register in different places: the core's in register_menu(), the
-	 * locked Pro placeholders after Settings, and SadAnalytics Pro's real pages at
+	 * Pro placeholders after Settings, and SadAnalytics Pro's real pages at
 	 * admin_menu priority 11. Unsorted, Upcoming Payments and Manual Payments
 	 * sat after Settings while the header shows Upcoming Payments under Revenue
 	 * and Manual before Settings. Each entry is ranked by its slug's first place
@@ -510,7 +509,7 @@ class SadAnalytics_Admin_Pages {
 
 	/**
 	 * Register the top-level menu, its unconditional submenus, and a
-	 * locked-placeholder submenu for every unclaimed Pro feature. See the class
+	 * Pro-placeholder submenu for every unclaimed Pro feature. See the class
 	 * docblock for the registration order.
 	 *
 	 * @since 1.0.0
@@ -715,7 +714,7 @@ class SadAnalytics_Admin_Pages {
 	 * skips the descriptor so no placeholder shows. Ships two base entries today:
 	 * `manual` (Milestone 3.4b) and `upcoming` (Milestone 4a) -- both features
 	 * whose real surface moved to the SadAnalytics Pro add-on, so the free core shows a
-	 * locked placeholder for each. `manual` carries an available_cb (it has a
+	 * Pro placeholder for each. `manual` carries an available_cb (it has a
 	 * free-core "type" fallback); `upcoming` does not (pure Pro, always shown
 	 * when unclaimed). Filterable so an add-on, or a test, can add more. See
 	 * unclaimed_features(), which subtracts the sadanalytics_claimed_features keys from
@@ -732,7 +731,7 @@ class SadAnalytics_Admin_Pages {
 		 *
 		 * The free core ships the `manual` and `upcoming` descriptors as the base
 		 * list; an add-on (or a test) adds more here. Whether a listed feature
-		 * then shows a locked placeholder also depends on sadanalytics_claimed_features --
+		 * then shows a Pro placeholder also depends on sadanalytics_claimed_features --
 		 * a feature an active add-on claims is never unclaimed regardless of what
 		 * this filter lists. Value-first, 1 arg.
 		 *
@@ -749,7 +748,7 @@ class SadAnalytics_Admin_Pages {
 					'slug'              => self::SLUG_MANUAL,
 					'label'             => __( 'Manual Payments', 'sad-subscription-analytics' ),
 					'placeholder_title' => __( 'Manual Payments is a Pro feature', 'sad-subscription-analytics' ),
-					'placeholder_body'  => __( 'Record revenue collected outside your payment provider, such as bank transfers or invoiced payments, directly in SadAnalytics. Upgrade to SadAnalytics Pro to unlock manual payments.', 'sad-subscription-analytics' ),
+					'placeholder_body'  => __( 'Record revenue collected outside your payment provider, such as bank transfers or invoiced payments, directly in SadAnalytics. Manual Payments is part of SadAnalytics Pro, a separate add-on.', 'sad-subscription-analytics' ),
 					'cta_url'           => sadanalytics_pro_url(),
 					// Hide the placeholder exactly when the old real page was
 					// hidden: when an enabled connector already imports
@@ -762,7 +761,7 @@ class SadAnalytics_Admin_Pages {
 					'slug'              => self::SLUG_UPCOMING,
 					'label'             => __( 'Upcoming Payments', 'sad-subscription-analytics' ),
 					'placeholder_title' => __( 'Upcoming Payments is a Pro feature', 'sad-subscription-analytics' ),
-					'placeholder_body'  => __( 'See every renewal due in a forward window as a sortable, filterable chase list, with expected cash and auto vs manual collection. Upgrade to SadAnalytics Pro to unlock the Upcoming Payments report.', 'sad-subscription-analytics' ),
+					'placeholder_body'  => __( 'See every renewal due in a forward window as a sortable, filterable chase list, with expected cash and auto vs manual collection. Upcoming Payments is part of SadAnalytics Pro, a separate add-on.', 'sad-subscription-analytics' ),
 					'cta_url'           => sadanalytics_pro_url(),
 					// No available_cb: Upcoming Payments is a pure-Pro report with
 					// no free-core "type" fallback (unlike `manual`), so its
@@ -775,7 +774,7 @@ class SadAnalytics_Admin_Pages {
 
 	/**
 	 * pro_features() minus the feature keys an active add-on already
-	 * provides -- the descriptors that should show a locked placeholder
+	 * provides -- the descriptors that should show a Pro placeholder
 	 * because no add-on claims them. Absolute set subtraction on the KEY: a
 	 * feature present in both lists is claimed, never unclaimed, regardless
 	 * of order or duplicates in either list.
@@ -820,7 +819,7 @@ class SadAnalytics_Admin_Pages {
 		 * named-callback listener naming the feature keys it actively
 		 * provides (e.g. 'manual'), so an installed-but-inactive, or a
 		 * not-yet-updated, Pro copy claims nothing and the free core still
-		 * shows a locked placeholder rather than silently rendering no page
+		 * shows a Pro placeholder rather than silently rendering no page
 		 * at all.
 		 *
 		 * @since 1.3.0
@@ -841,7 +840,7 @@ class SadAnalytics_Admin_Pages {
 	 * get_page_hooknames() counts it -- see that property's docblock.
 	 *
 	 * The `manual` feature is the first base entry (Milestone 3.4b): with the
-	 * SadAnalytics Pro add-on absent it is unclaimed, so this registers a locked
+	 * SadAnalytics Pro add-on absent it is unclaimed, so this registers a Pro
 	 * placeholder at the Manual Payments slug; with the add-on active the
 	 * add-on claims `manual` (sadanalytics_claimed_features) and registers the real page
 	 * itself, so no placeholder registers here.
@@ -1541,7 +1540,7 @@ class SadAnalytics_Admin_Pages {
 	}
 
 	/**
-	 * Render the locked-feature placeholder for the current Pro-placeholder
+	 * Render the Pro-feature placeholder for the current Pro-placeholder
 	 * page. One callback serves every placeholder page
 	 * register_pro_placeholders() registers, so it dispatches on the
 	 * requested page slug ($_GET['page'], the same query var WordPress
@@ -1606,7 +1605,10 @@ class SadAnalytics_Admin_Pages {
 		$subs_tbl = SadAnalytics_DB_Helper::table( 'subscriptions' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_col(
-			"SELECT DISTINCT plan_name FROM {$subs_tbl} WHERE plan_name <> '' ORDER BY plan_name ASC LIMIT 200"
+			$wpdb->prepare(
+				"SELECT DISTINCT plan_name FROM %i WHERE plan_name <> '' ORDER BY plan_name ASC LIMIT 200",
+				$subs_tbl
+			)
 		);
 		$cached = array();
 		foreach ( (array) $rows as $name ) {
@@ -1632,7 +1634,10 @@ class SadAnalytics_Admin_Pages {
 		$payments_tbl = SadAnalytics_DB_Helper::table( 'payments' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_col(
-			"SELECT DISTINCT currency FROM {$payments_tbl} WHERE currency <> '' ORDER BY currency ASC LIMIT 50"
+			$wpdb->prepare(
+				"SELECT DISTINCT currency FROM %i WHERE currency <> '' ORDER BY currency ASC LIMIT 50",
+				$payments_tbl
+			)
 		);
 		$cached = array();
 		foreach ( (array) $rows as $code ) {
@@ -1661,7 +1666,10 @@ class SadAnalytics_Admin_Pages {
 		$payments_tbl = SadAnalytics_DB_Helper::table( 'payments' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_col(
-			"SELECT DISTINCT payment_method FROM {$payments_tbl} WHERE payment_method IS NOT NULL AND payment_method <> '' ORDER BY payment_method ASC LIMIT 50"
+			$wpdb->prepare(
+				"SELECT DISTINCT payment_method FROM %i WHERE payment_method IS NOT NULL AND payment_method <> '' ORDER BY payment_method ASC LIMIT 50",
+				$payments_tbl
+			)
 		);
 		$cached = array();
 		foreach ( (array) $rows as $method ) {
@@ -1720,12 +1728,17 @@ class SadAnalytics_Admin_Pages {
 		$payments      = SadAnalytics_DB_Helper::table( 'payments' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			"SELECT provider_type, label FROM {$providers}
+			$wpdb->prepare(
+				"SELECT provider_type, label FROM %i
 			WHERE label <> '' AND id IN (
-				SELECT provider_id FROM {$subscriptions}
+				SELECT provider_id FROM %i
 				UNION
-				SELECT provider_id FROM {$payments}
+				SELECT provider_id FROM %i
 			)",
+				$providers,
+				$subscriptions,
+				$payments
+			),
 			ARRAY_A
 		);
 		if ( is_array( $rows ) ) {

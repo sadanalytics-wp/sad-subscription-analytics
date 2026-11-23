@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -367,9 +366,16 @@ class SadAnalytics_Cohort_Calculator {
 
 		$earliest = $this->earliest_cohort_month();
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// The derived table `a` (the cohort anchor, the rule in the docblock) came from
+		// cohort_anchor_derived_sql() until 1.3.2, which had this statement as its only
+		// caller (the wordpress.org review flags SQL our own method returns). Its
+		// placeholders, in order: the payments table, the provider id, the succeeded
+		// status, the earliest month, the subscriptions table and the provider id; then
+		// the outer join's subscriptions table and provider id. Pinned by
+		// Test_SQL_Seams_Readers::test_the_cohort_matrix_binds_each_placeholder_to_its_value().
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- three of the placeholders sit in the cohort_anchor_derived_sql() fragment, so the sniff cannot count them.
+			$wpdb->prepare(
 				"SELECT a.anchor_month AS cohort_month,
 				        COUNT( DISTINCT a.customer_id ) AS cohort_size,
 				        COUNT( DISTINCT CASE
@@ -388,15 +394,30 @@ class SadAnalytics_Cohort_Calculator {
 				            WHEN s.started_at <= DATE_ADD( STR_TO_DATE( CONCAT( a.anchor_month, '-01' ), '%%Y-%%m-%%d' ), INTERVAL 12 MONTH )
 				             AND ( s.cancelled_at IS NULL OR s.cancelled_at > DATE_ADD( STR_TO_DATE( CONCAT( a.anchor_month, '-01' ), '%%Y-%%m-%%d' ), INTERVAL 12 MONTH ) )
 				            THEN s.customer_id END ) AS r_12
-				 FROM " . $this->cohort_anchor_derived_sql() . "
-				 INNER JOIN " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . " s
+				 FROM ( SELECT p.customer_id, DATE_FORMAT( MIN( p.payment_date ), '%%Y-%%m' ) AS anchor_month
+			     FROM %i p
+			     WHERE p.provider_id = %d AND p.customer_id IS NOT NULL
+			       AND p.is_refunded = 0 AND p.status = %s
+			     GROUP BY p.customer_id
+			     HAVING DATE_FORMAT( MIN( p.payment_date ), '%%Y-%%m' ) >= %s
+			        AND EXISTS (
+			            SELECT 1 FROM %i s
+			            WHERE s.customer_id = p.customer_id AND s.provider_id = %d
+			              AND s.started_at <= MIN( p.payment_date )
+			        )
+			 ) a
+				 INNER JOIN %i s
 				     ON s.customer_id = a.customer_id
 				    AND s.provider_id = %d
 				 GROUP BY a.anchor_month
 				 ORDER BY a.anchor_month",
+				SadAnalytics_DB_Helper::table( 'payments' ),
 				$provider_id,
+				SadAnalytics_Payment_Status::SUCCEEDED,
 				$earliest,
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id,
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id
 			),
 			ARRAY_A
@@ -405,36 +426,6 @@ class SadAnalytics_Cohort_Calculator {
 		// get_results() returns null on DB error; array_column() on null would
 		// TypeError under PHP 8, so coalesce to an empty array here.
 		return is_array( $rows ) ? $rows : array();
-	}
-
-	/**
-	 * The cohort-anchor derived table (aliased `a`): each customer's first-succeeded-
-	 * payment month, gated to customers whose first payment month is >= the earliest
-	 * cohort month AND who have a subscription started on or before that first payment.
-	 * Single source for the cohort membership rule; fetch_cohort_matrix() is its
-	 * only caller now that the revenue reconstruction ("Tier B") is removed.
-	 *
-	 * The returned fragment carries THREE placeholders, in order:
-	 *   %d provider_id, %s earliest ('Y-m'), %d provider_id.
-	 * Callers concatenate it into a prepared statement and bind those three first (a
-	 * caller may bind additional args AFTER, e.g. the outer JOIN's provider_id).
-	 *
-	 * @since 1.2.27
-	 * @return string
-	 */
-	private function cohort_anchor_derived_sql(): string {
-		return "( SELECT p.customer_id, DATE_FORMAT( MIN( p.payment_date ), '%%Y-%%m' ) AS anchor_month
-			     FROM " . SadAnalytics_DB_Helper::table( 'payments' ) . " p
-			     WHERE p.provider_id = %d AND p.customer_id IS NOT NULL
-			       AND p.is_refunded = 0 AND p.status = '" . SadAnalytics_Payment_Status::SUCCEEDED . "'
-			     GROUP BY p.customer_id
-			     HAVING DATE_FORMAT( MIN( p.payment_date ), '%%Y-%%m' ) >= %s
-			        AND EXISTS (
-			            SELECT 1 FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . " s
-			            WHERE s.customer_id = p.customer_id AND s.provider_id = %d
-			              AND s.started_at <= MIN( p.payment_date )
-			        )
-			 ) a";
 	}
 
 	/**
@@ -486,8 +477,9 @@ class SadAnalytics_Cohort_Calculator {
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT cohort_month, subscribers_start
-				 FROM " . SadAnalytics_DB_Helper::table( 'cohorts' ) . "
+				 FROM %i
 				 WHERE provider_id = %d AND period_offset = 0",
+				SadAnalytics_DB_Helper::table( 'cohorts' ),
 				$provider_id
 			),
 			ARRAY_A
@@ -631,20 +623,21 @@ class SadAnalytics_Cohort_Calculator {
 			$tuples[] = '(' . implode( ', ', $tuple ) . ')';
 		}
 
-		$col_list = '`' . implode( '`, `', $columns ) . '`';
 		$val_list = implode( ', ', $tuples );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- $col_list and $val_list are built from a fixed column allowlist and per-row %d/%s/NULL tokens; all user-derived data flows through $values.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$val_list} is the VALUES groups, built above per row from %d, %s and a literal NULL, which prepare() cannot bind; the table and the columns are %i placeholders and every value is a placeholder.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query(
-			$wpdb->prepare(
-				"INSERT INTO " . SadAnalytics_DB_Helper::table( 'cohorts' ) . " ({$col_list}) VALUES {$val_list}
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, and the column list's %i and each VALUES tuple's %d and %s are built one per column and one per non-null value, so the sniff cannot count them.
+				"INSERT INTO %i (" . implode( ', ', array_fill( 0, count( $columns ), '%i' ) ) . ") VALUES {$val_list}
 				 ON DUPLICATE KEY UPDATE
 				    subscribers_retained = VALUES(subscribers_retained),
 				    retention_rate       = VALUES(retention_rate),
-				    updated_at           = VALUES(updated_at)", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- each VALUES tuple is built from %d and %s placeholders, one per non-null value, so the sniff cannot see them.
-				$values
+				    updated_at           = VALUES(updated_at)",
+				array_merge( array( SadAnalytics_DB_Helper::table( 'cohorts' ) ), $columns, $values )
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	}
 
 	// -------------------------------------------------------------------------
@@ -742,12 +735,13 @@ class SadAnalytics_Cohort_Calculator {
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT cohort_month, subscribers_start AS ss, subscribers_retained AS sr
-				 FROM " . SadAnalytics_DB_Helper::table( 'cohorts' ) . "
+				 FROM %i
 				 WHERE provider_id          = %d
 				   AND period_offset        = %d
 				   AND subscribers_retained IS NOT NULL
 				   AND cohort_month         >= %s
 				 ORDER BY cohort_month DESC",
+				SadAnalytics_DB_Helper::table( 'cohorts' ),
 				$provider_id,
 				self::RETENTION_90DAY_PERIOD,
 				self::retention_window_start_month()

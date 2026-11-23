@@ -58,18 +58,17 @@ class SadAnalytics_Model_Pattern_Ignore {
 
 		global $wpdb;
 
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the table name comes from SadAnalytics_DB_Helper::table(); every value is a $wpdb->prepare() placeholder.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT customer_id, currency, amount_cents
-				   FROM ' . SadAnalytics_DB_Helper::table( 'pattern_ignores' ) . '
+				   FROM %i
 				  WHERE provider_id = %d',
+				SadAnalytics_DB_Helper::table( 'pattern_ignores' ),
 				$provider_id
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$map = array();
 		if ( is_array( $rows ) ) {

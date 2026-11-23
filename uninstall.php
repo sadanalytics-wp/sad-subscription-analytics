@@ -53,8 +53,8 @@ $sadanalytics_tables = array(
 
 foreach ( $sadanalytics_tables as $sadanalytics_short ) {
 	$sadanalytics_table = $wpdb->prefix . 'sadanalytics_' . $sadanalytics_short;
-	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange
-	$wpdb->query( "DROP TABLE IF EXISTS `{$sadanalytics_table}`" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange
+	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $sadanalytics_table ) );
 }
 
 /**

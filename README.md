@@ -4,7 +4,7 @@ Subscription analytics for WordPress. Connect your payment provider once and Sad
 
 SadAnalytics reads your data on a background schedule and stores pre calculated results, so your dashboards load instantly and your site's front end is never touched.
 
-- **Version:** 1.3.1
+- **Version:** 1.3.2
 - **Requires WordPress:** 6.9 or higher
 - **Requires PHP:** 7.4 or higher
 - **Database:** MySQL 5.7+ or MariaDB 10.2+
@@ -72,7 +72,7 @@ The bundled Stripe SDK is namespace isolated, so SadAnalytics can run alongside 
 
 1. Download the release ZIP from https://sadanalytics.com/download/ and upload it under Plugins, Add New Plugin, Upload Plugin, or unpack it into `wp-content/plugins/`, which creates the `sad-subscription-analytics` folder. Use that release ZIP rather than the ZIP from GitHub's "Download ZIP" button, which unpacks into a folder with a different name.
 2. Activate it. SadAnalytics creates its database tables on activation and keeps their **structure** up to date automatically on later updates. Provider data already synced (customers, subscriptions, payments, invoices) is not re-derived, so an accuracy fix in a later version applies to newly synced data. A few upgrades backfill internal bookkeeping columns.
-3. Open **SadAnalytics** in the admin menu. The onboarding wizard appears on first run.
+3. Open **SadAnalytics** in the admin menu. On first run, Freemius's opt-in screen appears first; opt in or skip it (SadAnalytics works the same either way), and the onboarding wizard opens.
 
 ## Getting started
 
@@ -95,9 +95,9 @@ SadAnalytics talks to these outside services:
 - **Sentry**, the plugin developer's error tracker, for diagnostic error reports (below).
 - **Freemius**, which powers an opt-in screen and SadAnalytics Pro's licensing. If you opt in, Freemius receives your site's basic details (web address and title, WordPress and PHP versions, language), SadAnalytics' version and whether it is active, your WordPress user's name and email, and, unless you switch it off, the list of your plugins and themes. It never receives the billing data SadAnalytics stores. You can skip the opt-in, and SadAnalytics works the same. Whether or not you opted in, opening the Add-Ons page under SadAnalytics asks Freemius for the list of add-ons; buying SadAnalytics Pro there sends Freemius's checkout your name and email, your site's address, title and language, and your WordPress, PHP and SadAnalytics versions, and connects the site to your Freemius account once you complete the purchase; and the optional feedback form shown when you deactivate SadAnalytics sends your answer if you submit it. If you opted in, you can pause sharing with the Opt Out link under Sad Subscription Analytics on the Plugins page, or disconnect the site from your account page, which Settings, Diagnostics links to.
 
-Requests to freecurrencyapi.com, Sentry and Freemius also carry your site's web address, which WordPress and the bundled Freemius code add by default.
+Requests to freecurrencyapi.com and Sentry also carry your site's web address and WordPress version, which WordPress adds by default; requests to Freemius carry your site's web address, which the bundled Freemius code adds.
 
-**Diagnostic error reporting is off by default on a new install.** You can turn it on in Settings, on the Diagnostics tab, under Error reporting. While it is on, when an error occurs inside the plugin, a report is sent to Sentry so it can be fixed. A report describes the error and can quote an ID from your payment provider. Before it is sent, email addresses, Stripe keys, your Stripe account ID and your server's WordPress and plugin folder paths are removed from its text, and fields named for personal data or secrets (such as first, last and customer names, emails, phone numbers, addresses, passwords and API keys) are blanked. You can turn it off again at any time.
+**Diagnostic error reporting is off by default on a new install.** You can turn it on in Settings, on the Diagnostics tab, under Error reporting. While it is on, when an error occurs inside the plugin, a report is sent to Sentry so it can be fixed. A report describes the error and can quote an ID from your payment provider. Before it is sent, email addresses, Stripe secret and restricted keys, your Stripe account ID and your server's WordPress and plugin folder paths are removed from its text, and fields named for personal data or secrets (such as first, last and customer names, emails, phone numbers, addresses, passwords and API keys) are blanked. You can turn it off again at any time.
 
 The Diagnostics tab and a personal data exporter / eraser (under Tools, Export Personal Data and Erase Personal Data) help you meet GDPR requests.
 

@@ -1010,7 +1010,7 @@ function sadanalytics_asset_version( $relative_path ) {
  * Single filterable source for the Pro upsell/acquisition target, so the link
  * lives in one place instead of being duplicated as a class constant in every
  * acquisition surface (the free gap detectors, and the SadAnalytics Pro add-on's
- * renew-to-unlock response). It is the pricing page on sadanalytics.com.
+ * licence-refusal response). It is the pricing page on sadanalytics.com.
  *
  * @since 1.3.0
  * @return string Absolute URL to the Pro acquisition page.

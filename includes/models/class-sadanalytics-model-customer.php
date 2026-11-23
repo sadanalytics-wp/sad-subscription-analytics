@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -59,7 +58,7 @@ class SadAnalytics_Model_Customer {
 
 		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id,
+				'SELECT id,
 				        provider_id,
 				        provider_customer_id,
 				        email,
@@ -71,9 +70,10 @@ class SadAnalytics_Model_Customer {
 				        metadata,
 				        created_at,
 				        updated_at
-				 FROM " . SadAnalytics_DB_Helper::table( 'customers' ) . "
+				 FROM %i
 				 WHERE id = %d
-				 LIMIT 1",
+				 LIMIT 1',
+				SadAnalytics_DB_Helper::table( 'customers' ),
 				(int) $id
 			),
 			ARRAY_A
@@ -157,15 +157,20 @@ class SadAnalytics_Model_Customer {
 		$inv      = SadAnalytics_DB_Helper::table( 'invoices' );
 		$ign      = SadAnalytics_DB_Helper::table( 'pattern_ignores' );
 		$activity = self::activity_exists_sql( 'c' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$activity} is activity_exists_sql(), the single definition of "has activity" that the Customers report and the dashboard count share. It holds no placeholder and no %, so the %i after it bind in order; tests/test-db-helper-placeholders.php pins that.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$deleted = $wpdb->query( $wpdb->prepare(
-			"DELETE c FROM {$cust} c
+			"DELETE c FROM %i c
 			 WHERE c.provider_id = %d
 			   AND NOT {$activity}
-			   AND NOT EXISTS ( SELECT 1 FROM {$inv} i  WHERE i.customer_id  = c.id )
-			   AND NOT EXISTS ( SELECT 1 FROM {$ign} pi WHERE pi.customer_id = c.id )",
-			(int) $provider_id
+			   AND NOT EXISTS ( SELECT 1 FROM %i i  WHERE i.customer_id  = c.id )
+			   AND NOT EXISTS ( SELECT 1 FROM %i pi WHERE pi.customer_id = c.id )",
+			$cust,
+			(int) $provider_id,
+			$inv,
+			$ign
 		) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		return is_numeric( $deleted ) ? (int) $deleted : 0;
 	}
 

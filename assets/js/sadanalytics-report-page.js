@@ -120,6 +120,12 @@
 			// the link are preserved; only the data-scoping params are refreshed.
 			function syncExportLink() {
 				if ( ! exportLink ) { return; }
+				// Only a link on this site gets the report's search text and filters.
+				// The free core's upsell link goes to sadanalytics.com, and a name or
+				// an email typed into the search box must never end up in that address.
+				// That link carries the upsell marker; a link that leaves the page's
+				// own origin is skipped as well, whoever rendered it.
+				if ( exportLink.hasAttribute( 'data-sadanalytics-upsell' ) ) { return; }
 				var href = exportLink.getAttribute( 'href' );
 				if ( ! href ) { return; }
 				var url;
@@ -128,6 +134,7 @@
 				} catch ( e ) {
 					return;
 				}
+				if ( url.origin !== window.location.origin ) { return; }
 				var p = url.searchParams;
 				setOrDelete( p, 'range', state.range );
 				setOrDelete( p, 'start', state.start );

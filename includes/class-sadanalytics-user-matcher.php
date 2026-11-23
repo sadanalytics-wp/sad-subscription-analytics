@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -78,7 +77,7 @@ class SadAnalytics_User_Matcher {
 		if ( null !== $provider_id ) {
 			$rows = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				$wpdb->prepare(
-					"UPDATE " . SadAnalytics_DB_Helper::table( 'customers' ) . " c
+					"UPDATE %i c
 					 INNER JOIN {$wpdb->users} u
 					     ON c.email = u.user_email COLLATE utf8mb4_unicode_ci
 					 SET c.wp_user_id          = u.ID,
@@ -89,6 +88,7 @@ class SadAnalytics_User_Matcher {
 					   AND c.email IS NOT NULL
 					   AND c.email != ''
 					   AND c.provider_id = %d",
+					SadAnalytics_DB_Helper::table( 'customers' ),
 					self::SOURCE_EMAIL,
 					$now,
 					self::SOURCE_MANUAL,
@@ -98,7 +98,7 @@ class SadAnalytics_User_Matcher {
 		} else {
 			$rows = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				$wpdb->prepare(
-					"UPDATE " . SadAnalytics_DB_Helper::table( 'customers' ) . " c
+					"UPDATE %i c
 					 INNER JOIN {$wpdb->users} u
 					     ON c.email = u.user_email COLLATE utf8mb4_unicode_ci
 					 SET c.wp_user_id          = u.ID,
@@ -108,6 +108,7 @@ class SadAnalytics_User_Matcher {
 					   AND ( c.user_match_source IS NULL OR c.user_match_source != %s )
 					   AND c.email IS NOT NULL
 					   AND c.email != ''",
+					SadAnalytics_DB_Helper::table( 'customers' ),
 					self::SOURCE_EMAIL,
 					$now,
 					self::SOURCE_MANUAL

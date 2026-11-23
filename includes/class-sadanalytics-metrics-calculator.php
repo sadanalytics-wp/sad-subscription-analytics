@@ -4,7 +4,6 @@
  *
  * @package Sad_Subscription_Analytics
  */
-// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL here interpolates only table names (SadAnalytics_DB_Helper::table() and core tables, from $wpdb->prefix) and fixed fragments built from class constants; every value is a $wpdb->prepare() placeholder, except mrr_contributing_sql()'s grace in days, an (int) cast of a filtered value.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -102,7 +101,14 @@ class SadAnalytics_Metrics_Calculator {
 	 * (active + trialing + past_due). For embedding in a CASE/WHERE that counts
 	 * subscribers / active customers. No user input.
 	 *
+	 * Kept as public API; no shipped query uses it. The wordpress.org review flags
+	 * any value our own method returns inside SQL text, so since 1.3.2 the
+	 * statements that used it write one %s per status and bind SUBSCRIBER_STATUSES;
+	 * the last, SadAnalytics_Report_Subscriptions::status_where_clause()'s CURRENT
+	 * branch, moved in 1.3.2's second review round.
+	 *
 	 * @since 1.1.0
+	 * @since 1.3.2 Its call sites bind SUBSCRIBER_STATUSES instead.
 	 * @return string e.g. "'active','trialing','past_due'"
 	 */
 	public static function subscriber_statuses_in_sql() {
@@ -189,17 +195,21 @@ class SadAnalytics_Metrics_Calculator {
 
 	/**
 	 * Quoted, esc_sql'd IN-list of the dunning statuses (past_due + unpaid). Used
-	 * by the At-risk MRR query and the Subscriptions "Past due" bucket.
+	 * by involuntary_cancellation_sql(), the shared involuntary-churn rule. The
+	 * At-risk MRR query, compute_failed_payment_revenue(), binds DUNNING_STATUSES
+	 * through prepare() since 1.3.2 and no longer calls it.
 	 *
 	 * Named for its first consumer, but the SET is DUNNING_STATUSES -- so this
-	 * is the single source for any query over that set, not only the at-risk
-	 * ones. Read it that way before adding a sibling: a phase-5 pass very nearly
-	 * shipped a byte-identical dunning_statuses_in_sql() next to it, in a task
-	 * whose whole purpose was removing duplication.
+	 * is the single source of the quoted IN-list text for that set, not only for
+	 * the at-risk queries; a query that binds the set through prepare() reads the
+	 * constant itself. Read it that way before adding a sibling: a phase-5 pass
+	 * very nearly shipped a byte-identical dunning_statuses_in_sql() next to it, in
+	 * a task whose whole purpose was removing duplication.
 	 *
-	 * Third consumer since 1.2.33: involuntary_cancellation_sql() matches the
-	 * same set against the status_changed events' to_value. Stated as prose, not
-	 * as an @since line -- this function has not changed since 1.2.1; a CALLER
+	 * History: involuntary_cancellation_sql() became its third consumer in 1.2.33
+	 * (it matches the set against the status_changed events' to_value); since
+	 * 1.3.2 it is the only caller in the plugin and the add-on. Stated as prose,
+	 * not as an @since line: this function has not changed since 1.2.1; a CALLER
 	 * did, and @since documents the element it sits on.
 	 *
 	 * @since 1.2.1
@@ -651,13 +661,16 @@ class SadAnalytics_Metrics_Calculator {
 	private static function active_provider_ids(): array {
 		global $wpdb;
 
-		// Derived from the same single source as the seven IN(...) sites, but used
-		// standalone rather than embedded, so it is deliberately NOT added to
+		// The active-provider subquery the seven IN(...) sites write, used standalone
+		// rather than embedded, so it is deliberately NOT added to
 		// tests/integration/test-active-provider-subquery-db.php — that test pins
 		// the "IN ( ... )" embedding shape. This site is pinned behaviourally
-		// instead, by the disconnected-provider test.
+		// instead, by the disconnected-provider test, and its shape by
+		// Test_DB_Helper_Placeholders::test_every_active_provider_subquery_is_written_inline().
+		// Why it is written inline: SadAnalytics_Provider_Manager::ids_with_status_sql().
 		$ids = $wpdb->get_col( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			SadAnalytics_Provider_Manager::ids_with_status_sql(),
+			'SELECT id FROM %i WHERE status = %s',
+			SadAnalytics_DB_Helper::table( 'providers' ),
 			SadAnalytics_Provider_Base::STATUS_ACTIVE
 		) );
 
@@ -1240,12 +1253,15 @@ class SadAnalytics_Metrics_Calculator {
 		// ever shows up in slow-query logs on a large dataset.
 		global $wpdb;
 		$unpriceable = (int) $wpdb->get_var( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			"SELECT COUNT(*) FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+			"SELECT COUNT(*) FROM %i
 			 WHERE provider_id = %d
-			   AND status IN ( " . self::mrr_statuses_in_sql() . " )
+			   AND status IN ( " . implode( ',', array_fill( 0, count( self::MRR_STATUSES ), '%s' ) ) . " )
 			   AND metadata LIKE %s",
-			$provider_id,
-			'%' . $wpdb->esc_like( '"unpriceable":true' ) . '%'
+			array_merge(
+				array( SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id ),
+				self::MRR_STATUSES,
+				array( '%' . $wpdb->esc_like( '"unpriceable":true' ) . '%' )
+			)
 		) );
 		// Stored per provider and summed on read, like the exclusion count above:
 		// the COUNT(*) is already scoped to $provider_id, so a single global
@@ -1261,9 +1277,10 @@ class SadAnalytics_Metrics_Calculator {
 	/**
 	 * Write or update a single metric row including optional metadata.
 	 *
-	 * Builds the value-column SQL inline (`NULL` literal vs `%d` placeholder)
-	 * so a single prepared statement handles both insufficient-data rate rows
-	 * and normal integer rows.
+	 * Two literal statements, one per value shape: an insufficient-data row
+	 * (`$value` null) writes a literal `NULL`, because prepare() cannot bind NULL,
+	 * and every other row binds a `%d`. Until 1.3.2 one statement interpolated the
+	 * chosen fragment; the wordpress.org review flags any interpolated fragment.
 	 *
 	 * ⚠ `$stamp` IS NOT THE SAME SHAPE AS SadAnalytics_Comparable_History::row()'s, DESPITE
 	 * THE SHARED NAME. That one carries a `now` because it is a pure row builder
@@ -1280,6 +1297,7 @@ class SadAnalytics_Metrics_Calculator {
 	 * @since 1.2.34 Provider id and currency are taken as one `$stamp` array
 	 *               rather than two positional parameters straddling the varying
 	 *               ones (phase-5 task 59).
+	 * @since 1.3.2  One literal statement per value shape (wordpress.org review).
 	 * @param array    $stamp        Per-run invariants: { provider_id: int,
 	 *                               currency: string (uppercased internally) }.
 	 * @param string   $metric_key   Metric key (e.g. 'mrr', 'voluntary_churn_bps').
@@ -1301,30 +1319,50 @@ class SadAnalytics_Metrics_Calculator {
 		$now         = sadanalytics_now_utc();
 		$meta_arg    = ( '' !== $metadata ) ? $metadata : null;
 		$currency    = strtoupper( (string) $stamp['currency'] );
-		$is_null     = null === $value;
-		$value_sql   = $is_null ? 'NULL' : '%d';
-		$value_upd   = $is_null ? 'NULL' : 'VALUES(value)';
+		$table       = SadAnalytics_DB_Helper::table( 'metrics' );
 
-		$args = array( $provider_id, $metric_key, $period_start, $currency );
-		if ( ! $is_null ) {
-			$args[] = $value;
+		if ( null === $value ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query(
+				$wpdb->prepare(
+					"INSERT INTO %i
+						(provider_id, metric_key, period_start, currency, value, metadata, calculated_at)
+					 VALUES (%d, %s, %s, %s, NULL, %s, %s)
+					 ON DUPLICATE KEY UPDATE
+					   value         = NULL,
+					   metadata      = VALUES(metadata),
+					   calculated_at = VALUES(calculated_at)",
+					$table,
+					$provider_id,
+					$metric_key,
+					$period_start,
+					$currency,
+					$meta_arg,
+					$now
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query(
+				$wpdb->prepare(
+					"INSERT INTO %i
+						(provider_id, metric_key, period_start, currency, value, metadata, calculated_at)
+					 VALUES (%d, %s, %s, %s, %d, %s, %s)
+					 ON DUPLICATE KEY UPDATE
+					   value         = VALUES(value),
+					   metadata      = VALUES(metadata),
+					   calculated_at = VALUES(calculated_at)",
+					$table,
+					$provider_id,
+					$metric_key,
+					$period_start,
+					$currency,
+					$value,
+					$meta_arg,
+					$now
+				)
+			);
 		}
-		$args[] = $meta_arg;
-		$args[] = $now;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->query(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array ($args), which the sniff counts as one, and {$value_sql} adds a %d for a non-null value.
-				"INSERT INTO " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
-					(provider_id, metric_key, period_start, currency, value, metadata, calculated_at)
-				 VALUES (%d, %s, %s, %s, {$value_sql}, %s, %s)
-				 ON DUPLICATE KEY UPDATE
-				   value         = {$value_upd},
-				   metadata      = VALUES(metadata),
-				   calculated_at = VALUES(calculated_at)",
-				$args
-			)
-		);
 	}
 
 	// -------------------------------------------------------------------------
@@ -1482,7 +1520,7 @@ class SadAnalytics_Metrics_Calculator {
 		foreach ( array( 'subscriptions', 'payments' ) as $short ) {
 			$table = SadAnalytics_DB_Helper::table( $short );
 			$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-				"SELECT currency, COUNT(*) AS cnt FROM {$table} WHERE currency != '' GROUP BY currency", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->prepare( "SELECT currency, COUNT(*) AS cnt FROM %i WHERE currency != '' GROUP BY currency", $table ),
 				ARRAY_A
 			);
 			if ( ! $rows ) {
@@ -1671,16 +1709,15 @@ class SadAnalytics_Metrics_Calculator {
 	 */
 	private function fetch_active_subscriptions( int $provider_id ): array {
 		global $wpdb;
-		$active_in = self::active_statuses_in_sql(); // all four — universe for the trial/paused split.
+		// ACTIVE_STATUSES, all four — universe for the trial/paused split.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				"SELECT id, customer_id, status, source, plan_id, plan_name, interval_unit, interval_count, monthly_amount, currency
-				 FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
-				   AND status IN ( {$active_in} )",
-				$provider_id
+				   AND status IN ( " . implode( ',', array_fill( 0, count( self::ACTIVE_STATUSES ), '%s' ) ) . " )",
+				array_merge( array( SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id ), self::ACTIVE_STATUSES )
 			),
 			ARRAY_A
 		);
@@ -1782,14 +1819,13 @@ class SadAnalytics_Metrics_Calculator {
 
 		$paid_ts = array(); // sub_id => [unix ts, ...]
 		if ( ! empty( $trialing_ids ) ) {
-			$ph = SadAnalytics_DB_Helper::placeholders( count( $trialing_ids ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$pay = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT subscription_id, payment_date FROM " . SadAnalytics_DB_Helper::table( 'payments' ) . "
-					 WHERE provider_id = %d AND status = '" . SadAnalytics_Payment_Status::SUCCEEDED . "' AND is_refunded = 0
-					   AND subscription_id IN ({$ph})",
-					array_merge( array( $provider_id ), $trialing_ids )
+					"SELECT subscription_id, payment_date FROM %i
+					 WHERE provider_id = %d AND status = %s AND is_refunded = 0
+					   AND subscription_id IN (" . implode( ', ', array_fill( 0, count( $trialing_ids ), '%s' ) ) . ')',
+					array_merge( array( SadAnalytics_DB_Helper::table( 'payments' ), $provider_id, SadAnalytics_Payment_Status::SUCCEEDED ), $trialing_ids )
 				),
 				ARRAY_A
 			);
@@ -2010,10 +2046,11 @@ class SadAnalytics_Metrics_Calculator {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$denominator = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				"SELECT COUNT(*) FROM %i
 				 WHERE provider_id = %d
 				   AND started_at <= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )
 				   AND ( cancelled_at IS NULL OR cancelled_at > DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY ) )",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id
 			)
 		);
@@ -2030,20 +2067,23 @@ class SadAnalytics_Metrics_Calculator {
 		// here either -- a prior `>=` let it into the numerator without ever
 		// being in the denominator.
 		$involuntary = self::involuntary_cancellation_sql( 's' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$involuntary} is involuntary_cancellation_sql(), the shared involuntary-churn rule (the events table from SadAnalytics_DB_Helper::table(), the payment-failure reasons and the dunning statuses from class constants), kept as one definition; it carries no placeholder.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT
 				   COUNT(*) AS total_cancellations,
 				   SUM( CASE WHEN {$involuntary} THEN 1 ELSE 0 END ) AS involuntary_count
-				 FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . " s
+				 FROM %i s
 				 WHERE s.provider_id = %d
 				   AND s.cancelled_at > DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )
 				   AND s.started_at <= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$total_cancellations = is_array( $row ) ? (int) $row['total_cancellations'] : 0;
 		$involuntary_count   = is_array( $row ) ? (int) $row['involuntary_count'] : 0;
@@ -2140,13 +2180,15 @@ class SadAnalytics_Metrics_Calculator {
 					is_subscription_payment,
 					SUM( amount )                            AS gross_native,
 					SUM( COALESCE( refunded_amount, 0 ) )    AS refunded_native
-				 FROM " . SadAnalytics_DB_Helper::table( 'payments' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
-				   AND status = '" . SadAnalytics_Payment_Status::SUCCEEDED . "'
+				   AND status = %s
 				   AND payment_date >= %s
 				   AND payment_date <  %s
 				 GROUP BY currency, is_subscription_payment",
+				SadAnalytics_DB_Helper::table( 'payments' ),
 				$provider_id,
+				SadAnalytics_Payment_Status::SUCCEEDED,
 				$month_start . ' 00:00:00',
 				$next_month  . ' 00:00:00'
 			),
@@ -2202,12 +2244,14 @@ class SadAnalytics_Metrics_Calculator {
 					is_subscription_payment,
 					SUM( amount )                         AS gross_native,
 					SUM( COALESCE( refunded_amount, 0 ) ) AS refunded_native
-				 FROM " . SadAnalytics_DB_Helper::table( 'payments' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
-				   AND status = '" . SadAnalytics_Payment_Status::SUCCEEDED . "'
+				   AND status = %s
 				   AND payment_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )
 				 GROUP BY currency, is_subscription_payment",
-				$provider_id
+				SadAnalytics_DB_Helper::table( 'payments' ),
+				$provider_id,
+				SadAnalytics_Payment_Status::SUCCEEDED
 			),
 			ARRAY_A
 		);
@@ -2258,14 +2302,13 @@ class SadAnalytics_Metrics_Calculator {
 	 */
 	private function compute_failed_payment_revenue( int $provider_id ): int {
 		global $wpdb;
-		$in = SadAnalytics_Metrics_Calculator::at_risk_statuses_in_sql();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT monthly_amount, currency FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				"SELECT monthly_amount, currency FROM %i
 				 WHERE provider_id = %d
-				   AND status IN ( {$in} )",
-				$provider_id
+				   AND status IN ( " . implode( ',', array_fill( 0, count( self::DUNNING_STATUSES ), '%s' ) ) . " )",
+				array_merge( array( SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id ), self::DUNNING_STATUSES )
 			),
 			ARRAY_A
 		);
@@ -2293,10 +2336,11 @@ class SadAnalytics_Metrics_Calculator {
 				"SELECT
 					COUNT(*) AS total_failed,
 					SUM(CASE WHEN payment_recovered = 1 THEN 1 ELSE 0 END) AS recovered_count
-				 FROM " . SadAnalytics_DB_Helper::table( 'invoices' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
 				   AND attempt_count > 1
 				   AND invoice_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 90 DAY )",
+				SadAnalytics_DB_Helper::table( 'invoices' ),
 				$provider_id
 			),
 			ARRAY_A
@@ -2309,12 +2353,13 @@ class SadAnalytics_Metrics_Calculator {
 		$rev_rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT currency, COALESCE(SUM(amount_paid),0) AS recovered_native
-				 FROM " . SadAnalytics_DB_Helper::table( 'invoices' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
 				   AND attempt_count > 1
 				   AND payment_recovered = 1
 				   AND invoice_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 90 DAY )
 				 GROUP BY currency",
+				SadAnalytics_DB_Helper::table( 'invoices' ),
 				$provider_id
 			),
 			ARRAY_A
@@ -2347,21 +2392,18 @@ class SadAnalytics_Metrics_Calculator {
 			$threshold_days = 30;
 		}
 
-		$subscriber_in = self::subscriber_statuses_in_sql();
-
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT amount, currency, current_period_end
-				 FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
-				   AND status IN ( {$subscriber_in} )
+				   AND status IN ( " . implode( ',', array_fill( 0, count( self::SUBSCRIBER_STATUSES ), '%s' ) ) . " )
 				   AND cancel_at_period_end = 0
 				   AND current_period_end IS NOT NULL
 				   AND current_period_end >= UTC_TIMESTAMP()
 				   AND current_period_end <= DATE_ADD( UTC_TIMESTAMP(), INTERVAL %d DAY )",
-				$provider_id,
-				$threshold_days
+				array_merge( array( SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id ), self::SUBSCRIBER_STATUSES, array( $threshold_days ) )
 			),
 			ARRAY_A
 		);
@@ -2403,23 +2445,39 @@ class SadAnalytics_Metrics_Calculator {
 
 		$threshold_days = (int) apply_filters( 'sadanalytics_pending_cancellation_threshold', 0 );
 
-		$subscriber_in = self::subscriber_statuses_in_sql();
+		$subs = SadAnalytics_DB_Helper::table( 'subscriptions' );
 
-		$sql = "SELECT monthly_amount, currency, cancel_at
-		        FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
-		        WHERE provider_id = %d
-		          AND source = 'native'
-		          AND cancel_at_period_end = 1
-		          AND status IN ( {$subscriber_in} )";
-		$args = array( $provider_id );
-
+		// One literal statement per shape; the optional cancel_at bound is the only
+		// difference between them.
 		if ( $threshold_days > 0 ) {
-			$sql   .= ' AND cancel_at IS NOT NULL AND cancel_at <= DATE_ADD( UTC_TIMESTAMP(), INTERVAL %d DAY )';
-			$args[] = $threshold_days;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT monthly_amount, currency, cancel_at
+					        FROM %i
+					        WHERE provider_id = %d
+					          AND source = 'native'
+					          AND cancel_at_period_end = 1
+					          AND status IN ( " . implode( ',', array_fill( 0, count( self::SUBSCRIBER_STATUSES ), '%s' ) ) . ' ) AND cancel_at IS NOT NULL AND cancel_at <= DATE_ADD( UTC_TIMESTAMP(), INTERVAL %d DAY )',
+					array_merge( array( $subs, $provider_id ), self::SUBSCRIBER_STATUSES, array( $threshold_days ) )
+				),
+				ARRAY_A
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT monthly_amount, currency, cancel_at
+					        FROM %i
+					        WHERE provider_id = %d
+					          AND source = 'native'
+					          AND cancel_at_period_end = 1
+					          AND status IN ( " . implode( ',', array_fill( 0, count( self::SUBSCRIBER_STATUSES ), '%s' ) ) . ' )',
+					array_merge( array( $subs, $provider_id ), self::SUBSCRIBER_STATUSES )
+				),
+				ARRAY_A
+			);
 		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
 
 		$count    = 0;
 		$mrr      = 0;
@@ -2471,8 +2529,9 @@ class SadAnalytics_Metrics_Calculator {
 					SUM( CASE WHEN cancelled_at >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 7  DAY ) THEN 1 ELSE 0 END ) AS cancelled_7d,
 					SUM( CASE WHEN started_at   >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY ) THEN 1 ELSE 0 END ) AS new_30d,
 					SUM( CASE WHEN cancelled_at >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY ) THEN 1 ELSE 0 END ) AS cancelled_30d
-				FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				FROM %i
 				WHERE provider_id = %d",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id
 			),
 			ARRAY_A
@@ -2543,7 +2602,6 @@ class SadAnalytics_Metrics_Calculator {
 		global $wpdb;
 		$start  = $start_date . ' 00:00:00';
 		$end    = $end_date   . ' 23:59:59';
-		$mrr_in = self::mrr_statuses_in_sql();
 
 		// New MRR counts only subs that currently contribute MRR (active + past_due):
 		// a trialing/paused sub started this window contributes $0, so it must not be
@@ -2552,26 +2610,25 @@ class SadAnalytics_Metrics_Calculator {
 		// must not be counted as churned with no offsetting "new" entry (Task 11);
 		// a never-activated trial that cancels inside the window (monthly_amount
 		// typically $0) is excluded by the same bound, which is immaterial to MRR.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$new_rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT monthly_amount, currency FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				"SELECT monthly_amount, currency FROM %i
 				 WHERE provider_id = %d
 				   AND started_at >= %s AND started_at <= %s
-				   AND status IN ({$mrr_in})",
-				$provider_id,
-				$start,
-				$end
+				   AND status IN (" . implode( ',', array_fill( 0, count( self::MRR_STATUSES ), '%s' ) ) . ')',
+				array_merge( array( SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id, $start, $end ), self::MRR_STATUSES )
 			),
 			ARRAY_A
 		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$churned_rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT monthly_amount, currency FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				"SELECT monthly_amount, currency FROM %i
 				 WHERE provider_id = %d
 				   AND cancelled_at >= %s AND cancelled_at <= %s
 				   AND started_at < %s",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id,
 				$start,
 				$end,
@@ -2601,33 +2658,45 @@ class SadAnalytics_Metrics_Calculator {
 	 * (selected range + optional plan), so the definition cannot drift.
 	 *
 	 * @since 1.1.0
+	 * @since 1.3.2 Always prepared, even with no `$args`: write a literal `%` in
+	 *              `$where_sql` as `%%`. `$args` is bound as a list, so its keys
+	 *              never decide which placeholder is an identifier. Plain
+	 *              placeholders only, never numbered: a `%1$d` in `$where_sql` now
+	 *              indexes the statement's own fixed values, not `$args`.
 	 * @param string $where_sql Window/scope predicate (placeholders only).
 	 * @param array  $args      Bound args for the placeholders in $where_sql.
 	 * @return array{total:int,converted:int}
 	 */
 	public static function trial_conversion_counts( string $where_sql, array $args ): array {
 		global $wpdb;
-		$subs      = SadAnalytics_DB_Helper::table( 'subscriptions' );
-		$pay       = SadAnalytics_DB_Helper::table( 'payments' );
-		$succeeded = esc_sql( SadAnalytics_Payment_Status::SUCCEEDED );
-		$native    = esc_sql( SadAnalytics_Subscription_Source::NATIVE );
+		$subs = SadAnalytics_DB_Helper::table( 'subscriptions' );
+		$pay  = SadAnalytics_DB_Helper::table( 'payments' );
 
-		$sql = "SELECT COUNT(DISTINCT s.id) AS total,
+		// Always prepared, even when the caller binds nothing (the cross-provider
+		// rate's placeholder-free window): the tables and the two fixed values are
+		// placeholders, so there are always arguments, and a raw query would send
+		// MySQL a literal %i. Until 1.3.2 a no-arguments call skipped prepare().
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- {$where_sql} is the caller's window predicate (literal SQL and placeholders only, bound by $args), so the trial-conversion definition stays in one place; the replacements are one array, the four fixed values followed by $args, which the sniff counts as one.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT s.id) AS total,
 			       COUNT(DISTINCT CASE WHEN p.id IS NOT NULL THEN s.id END) AS converted
-			FROM {$subs} s
-			LEFT JOIN {$pay} p
+			FROM %i s
+			LEFT JOIN %i p
 			  ON p.subscription_id = s.id
-			  AND p.status = '{$succeeded}'
+			  AND p.status = %s
 			  AND p.payment_date > s.trial_end
-			WHERE s.source = '{$native}'
+			WHERE s.source = %s
 			  AND s.trial_end IS NOT NULL
-			  AND ( {$where_sql} )";
-
-		// When the caller supplies no args the WHERE clause is a placeholder-free
-		// code literal (e.g. the cross-provider rate), so skip prepare() — calling
-		// it with an empty args list trips WP's "incorrect usage" notice.
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$row = $wpdb->get_row( empty( $args ) ? $sql : $wpdb->prepare( $sql, $args ), ARRAY_A );
+			  AND ( {$where_sql} )",
+				// A list, because prepare() picks the %i arguments by key: a keyed $args
+				// would hand a placeholder in $where_sql the wrong escaping.
+				array_values( array_merge( array( $subs, $pay, SadAnalytics_Payment_Status::SUCCEEDED, SadAnalytics_Subscription_Source::NATIVE ), $args ) )
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		return array(
 			'total'     => is_array( $row ) ? (int) $row['total'] : 0,
 			'converted' => is_array( $row ) ? (int) $row['converted'] : 0,
@@ -2659,7 +2728,17 @@ class SadAnalytics_Metrics_Calculator {
 		$succeeded = esc_sql( SadAnalytics_Payment_Status::SUCCEEDED );
 		$meta_key  = $wpdb->prefix . 'capabilities';
 
-		$sql = "SELECT COUNT(DISTINCT u.ID) AS total,
+		// The meta key comes before $role_condition, whose placeholder count is the
+		// caller's, so only it can be a placeholder; the customers and payments
+		// tables and the status follow it and stay interpolated, or a placeholder
+		// there would bind the caller's arguments. WordPress's two user tables stay
+		// interpolated too: a site may name them with a database in front
+		// (CUSTOM_USER_TABLE), which %i would quote as one identifier.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$role_condition}, {$cust_scope_sql} and {$where_sql} are the callers' predicates (literal SQL and placeholders only, bound by $args), so the WP-signup conversion definition stays in one place; {$customers} and {$pay} come from SadAnalytics_DB_Helper::table() and '{$succeeded}' from a class constant, after the first caller predicate ({$role_condition}), whose placeholder count is the caller's.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT u.ID) AS total,
 			       COUNT(DISTINCT CASE WHEN p.id IS NOT NULL THEN u.ID END) AS converted
 			FROM {$wpdb->users} u
 			INNER JOIN {$wpdb->usermeta} um
@@ -2672,11 +2751,12 @@ class SadAnalytics_Metrics_Calculator {
 			        ON p.customer_id = c.id
 			       AND p.status      = '{$succeeded}'
 			       AND p.payment_date >= u.user_registered
-			WHERE {$where_sql}";
-
-		$full_args = array_merge( array( $meta_key ), $args );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$row = $wpdb->get_row( $wpdb->prepare( $sql, $full_args ), ARRAY_A );
+			WHERE {$where_sql}",
+				array_merge( array( $meta_key ), $args )
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		return array(
 			'total'     => is_array( $row ) ? (int) $row['total'] : 0,
 			'converted' => is_array( $row ) ? (int) $row['converted'] : 0,
@@ -2769,27 +2849,30 @@ class SadAnalytics_Metrics_Calculator {
 	 */
 	public static function compute_billing_period_breakdown( string $currency ): array {
 		global $wpdb;
-		$prov_ids_sql = SadAnalytics_Provider_Manager::ids_with_status_sql();
 		$subs    = SadAnalytics_DB_Helper::table( 'subscriptions' );
 		$contrib = self::mrr_contributing_sql( 's', self::mrr_statuses_in_sql() ); // placeholder-free (default anchor)
 
 		// ONE grouped query: MRR over the contributing (paid-trialing-aware) set via
 		// conditional aggregation; COUNT over the subscriber-status superset. Scoped to
-		// active providers. Only bound param is STATUS_ACTIVE.
+		// active providers. Bound: the subscriptions table, the subscriber statuses,
+		// then the providers table and STATUS_ACTIVE for the active-provider subquery
+		// (written inline: SadAnalytics_Provider_Manager::ids_with_status_sql() says why).
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$contrib} is mrr_contributing_sql(), the shared MRR-contribution rule (placeholder-free with its default anchor), kept as one definition.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT s.interval_unit, s.interval_count, s.currency,
 				        SUM( CASE WHEN {$contrib} THEN s.monthly_amount ELSE 0 END ) AS mrr,
 				        COUNT(*) AS cnt
-				 FROM {$subs} s
-				 WHERE s.status IN ( " . self::subscriber_statuses_in_sql() . " )
-				   AND s.provider_id IN ( {$prov_ids_sql} )
-				 GROUP BY s.interval_unit, s.interval_count, s.currency", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the active-provider subquery from SadAnalytics_Provider_Manager::ids_with_status_sql() carries a %s placeholder, bound to STATUS_ACTIVE, so the sniff cannot count it.
-				SadAnalytics_Provider_Base::STATUS_ACTIVE
+				 FROM %i s
+				 WHERE s.status IN ( " . implode( ',', array_fill( 0, count( self::SUBSCRIBER_STATUSES ), '%s' ) ) . " )
+				   AND s.provider_id IN ( SELECT id FROM %i WHERE status = %s )
+				 GROUP BY s.interval_unit, s.interval_count, s.currency",
+				array_merge( array( $subs ), self::SUBSCRIBER_STATUSES, array( SadAnalytics_DB_Helper::table( 'providers' ), SadAnalytics_Provider_Base::STATUS_ACTIVE ) )
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$converter = new SadAnalytics_Currency_Converter( $currency );
 		$acc       = array(); // key "unit|count" => array( interval_unit, interval_count, mrr, count ).
@@ -2859,7 +2942,6 @@ class SadAnalytics_Metrics_Calculator {
 	 */
 	public static function compute_referral_source_breakdown( string $currency ): array {
 		global $wpdb;
-		$prov_ids_sql = SadAnalytics_Provider_Manager::ids_with_status_sql();
 		$subs    = SadAnalytics_DB_Helper::table( 'subscriptions' );
 		$cust    = SadAnalytics_DB_Helper::table( 'customers' );
 		$contrib = self::mrr_contributing_sql( 's', self::mrr_statuses_in_sql() ); // placeholder-free (default anchor)
@@ -2871,39 +2953,43 @@ class SadAnalytics_Metrics_Calculator {
 		// be double-counted by COUNT( DISTINCT s.customer_id ) on merge. Not a
 		// case this dataset produces; fixing it properly needs a second grouping
 		// pass keyed on customer only.
+		// Both queries write the active-provider subquery inline:
+		// SadAnalytics_Provider_Manager::ids_with_status_sql() says why.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$contrib} is mrr_contributing_sql(), the shared MRR-contribution rule (placeholder-free with its default anchor), kept as one definition.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT c.referral_source AS label, s.currency,
 				        SUM( CASE WHEN {$contrib} THEN s.monthly_amount ELSE 0 END ) AS mrr,
 				        COUNT( DISTINCT s.customer_id ) AS cnt
-				 FROM {$subs} s
-				 INNER JOIN {$cust} c ON c.id = s.customer_id
-				 WHERE s.status IN ( " . self::subscriber_statuses_in_sql() . " )
-				   AND s.provider_id IN ( {$prov_ids_sql} )
+				 FROM %i s
+				 INNER JOIN %i c ON c.id = s.customer_id
+				 WHERE s.status IN ( " . implode( ',', array_fill( 0, count( self::SUBSCRIBER_STATUSES ), '%s' ) ) . " )
+				   AND s.provider_id IN ( SELECT id FROM %i WHERE status = %s )
 				   AND c.referral_source IS NOT NULL
 				   AND c.referral_source <> ''
-				 GROUP BY c.referral_source, s.currency", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the active-provider subquery from SadAnalytics_Provider_Manager::ids_with_status_sql() carries a %s placeholder, bound to STATUS_ACTIVE, so the sniff cannot count it.
-				SadAnalytics_Provider_Base::STATUS_ACTIVE
+				 GROUP BY c.referral_source, s.currency",
+				array_merge( array( $subs, $cust ), self::SUBSCRIBER_STATUSES, array( SadAnalytics_DB_Helper::table( 'providers' ), SadAnalytics_Provider_Base::STATUS_ACTIVE ) )
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		// Query 2 - tagged customers with NO qualifying subscription. A
 		// subscriptions-driven join cannot produce this by construction.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$orphans = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$cust} c
+				"SELECT COUNT(*) FROM %i c
 				 WHERE c.referral_source IS NOT NULL
 				   AND c.referral_source <> ''
 				   AND NOT EXISTS (
-				       SELECT 1 FROM {$subs} s
+				       SELECT 1 FROM %i s
 				       WHERE s.customer_id = c.id
-				         AND s.status IN ( " . self::subscriber_statuses_in_sql() . " )
-				         AND s.provider_id IN ( {$prov_ids_sql} )
-				   )", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the active-provider subquery from SadAnalytics_Provider_Manager::ids_with_status_sql() carries a %s placeholder, bound to STATUS_ACTIVE, so the sniff cannot count it.
-				SadAnalytics_Provider_Base::STATUS_ACTIVE
+				         AND s.status IN ( " . implode( ',', array_fill( 0, count( self::SUBSCRIBER_STATUSES ), '%s' ) ) . " )
+				         AND s.provider_id IN ( SELECT id FROM %i WHERE status = %s )
+				   )",
+				array_merge( array( $cust, $subs ), self::SUBSCRIBER_STATUSES, array( SadAnalytics_DB_Helper::table( 'providers' ), SadAnalytics_Provider_Base::STATUS_ACTIVE ) )
 			)
 		);
 
@@ -3427,13 +3513,15 @@ class SadAnalytics_Metrics_Calculator {
 					SUM( amount )                                               AS gross_native,
 					SUM( CASE WHEN is_refunded = 1 THEN 1 ELSE 0 END )          AS refund_count,
 					SUM( COALESCE( refunded_amount, 0 ) )                       AS refunded_native
-				 FROM " . SadAnalytics_DB_Helper::table( 'payments' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
 				   AND is_subscription_payment = 0
-				   AND status = '" . SadAnalytics_Payment_Status::SUCCEEDED . "'
+				   AND status = %s
 				   AND payment_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )
 				 GROUP BY bucket, currency",
-				$provider_id
+				SadAnalytics_DB_Helper::table( 'payments' ),
+				$provider_id,
+				SadAnalytics_Payment_Status::SUCCEEDED
 			),
 			ARRAY_A
 		);
@@ -3770,10 +3858,11 @@ class SadAnalytics_Metrics_Calculator {
 		$active_universe = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT id, status, monthly_amount, currency, interval_unit, interval_count, plan_id, plan_name, started_at, cancelled_at
-				 FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				 FROM %i
 				 WHERE provider_id = %d
 				   AND started_at <= %s
 				   AND ( cancelled_at IS NULL OR cancelled_at >= %s )",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id,
 				$last_month_end . ' 23:59:59',
 				$first_month['start'] . ' 00:00:00'
@@ -3805,9 +3894,10 @@ class SadAnalytics_Metrics_Calculator {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$new_dated = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, monthly_amount, currency, started_at FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				"SELECT id, monthly_amount, currency, started_at FROM %i
 				 WHERE provider_id = %d
 				   AND started_at >= %s AND started_at <= %s",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id,
 				$first_month['start'] . ' 00:00:00',
 				$last_month_end       . ' 23:59:59'
@@ -3839,9 +3929,10 @@ class SadAnalytics_Metrics_Calculator {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$churn_dated = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, monthly_amount, currency, cancelled_at FROM " . SadAnalytics_DB_Helper::table( 'subscriptions' ) . "
+				"SELECT id, monthly_amount, currency, cancelled_at FROM %i
 				 WHERE provider_id = %d
 				   AND cancelled_at >= %s AND cancelled_at <= %s",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id,
 				$first_month['start'] . ' 00:00:00',
 				$last_month_end       . ' 23:59:59'
@@ -3925,21 +4016,20 @@ class SadAnalytics_Metrics_Calculator {
 		global $wpdb;
 
 		$events_table = SadAnalytics_DB_Helper::table( 'subscription_events' );
-		// Derived from SadAnalytics_Event_Type so the read set cannot drift from the writers.
-		$value_change_in = SadAnalytics_Event_Type::in_sql( SadAnalytics_Event_Type::VALUE_CHANGE_TYPES );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// The event types are bound from SadAnalytics_Event_Type so the read set cannot drift from the writers.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT se.subscription_id,
 				        se.occurred_at,
 				        CAST( JSON_UNQUOTE( JSON_EXTRACT( se.metadata, '$.from_amount' ) ) AS SIGNED ) AS from_amount,
 				        CAST( JSON_UNQUOTE( JSON_EXTRACT( se.metadata, '$.to_amount' ) )   AS SIGNED ) AS to_amount
-				 FROM {$events_table} se
+				 FROM %i se
 				 WHERE se.provider_id = %d
-				   AND se.event_type IN ( {$value_change_in} )
+				   AND se.event_type IN ( " . implode( ',', array_fill( 0, count( SadAnalytics_Event_Type::VALUE_CHANGE_TYPES ), '%s' ) ) . " )
 				 ORDER BY se.subscription_id, se.occurred_at ASC",
-				$provider_id
+				array_merge( array( $events_table, $provider_id ), SadAnalytics_Event_Type::VALUE_CHANGE_TYPES )
 			),
 			ARRAY_A
 		);
@@ -3978,18 +4068,17 @@ class SadAnalytics_Metrics_Calculator {
 	public static function load_status_events_for_history( int $provider_id ): array {
 		global $wpdb;
 		$events_table = SadAnalytics_DB_Helper::table( 'subscription_events' );
-		// Derived from SadAnalytics_Event_Type so the read set cannot drift from the writers.
-		$lifecycle_in = SadAnalytics_Event_Type::in_sql( SadAnalytics_Event_Type::LIFECYCLE_TYPES );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// The event types are bound from SadAnalytics_Event_Type so the read set cannot drift from the writers.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT se.subscription_id, se.occurred_at,
 				        JSON_UNQUOTE( JSON_EXTRACT( se.metadata, '$.to_value' ) ) AS to_status
-				 FROM {$events_table} se
+				 FROM %i se
 				 WHERE se.provider_id = %d
-				   AND se.event_type IN ( {$lifecycle_in} )
+				   AND se.event_type IN ( " . implode( ',', array_fill( 0, count( SadAnalytics_Event_Type::LIFECYCLE_TYPES ), '%s' ) ) . " )
 				 ORDER BY se.subscription_id, se.occurred_at ASC",
-				$provider_id
+				array_merge( array( $events_table, $provider_id ), SadAnalytics_Event_Type::LIFECYCLE_TYPES )
 			),
 			ARRAY_A
 		);
@@ -4017,13 +4106,15 @@ class SadAnalytics_Metrics_Calculator {
 	public static function load_succeeded_payments_for_history( int $provider_id ): array {
 		global $wpdb;
 		$payments_table = SadAnalytics_DB_Helper::table( 'payments' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT subscription_id, payment_date FROM {$payments_table}
-				 WHERE provider_id = %d AND status = '" . SadAnalytics_Payment_Status::SUCCEEDED . "' AND is_refunded = 0
+				"SELECT subscription_id, payment_date FROM %i
+				 WHERE provider_id = %d AND status = %s AND is_refunded = 0
 				   AND subscription_id IS NOT NULL AND subscription_id > 0",
-				$provider_id
+				$payments_table,
+				$provider_id,
+				SadAnalytics_Payment_Status::SUCCEEDED
 			),
 			ARRAY_A
 		);
@@ -4451,19 +4542,16 @@ class SadAnalytics_Metrics_Calculator {
 		if ( empty( $as_of_today_keys ) ) {
 			return;
 		}
-		$placeholders = SadAnalytics_DB_Helper::placeholders( count( $as_of_today_keys ) );
-		$cutoff       = gmdate( 'Y-m-d', strtotime( '-' . self::AS_OF_TODAY_RETENTION_DAYS . ' days' ) );
+		$cutoff = gmdate( 'Y-m-d', strtotime( '-' . self::AS_OF_TODAY_RETENTION_DAYS . ' days' ) );
 
-		$args = array_merge( array( $cutoff, $provider_id ), $as_of_today_keys );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the replacements are passed as one array, which the sniff counts as one, and the IN list's placeholders come from SadAnalytics_DB_Helper::placeholders(), one per value, which it cannot see.
-				"DELETE FROM " . SadAnalytics_DB_Helper::table( 'metrics' ) . "
+			$wpdb->prepare(
+				"DELETE FROM %i
 				 WHERE period_start < %s
 				   AND provider_id  = %d
-				   AND metric_key   IN ({$placeholders})",
-				$args
+				   AND metric_key   IN (" . implode( ', ', array_fill( 0, count( $as_of_today_keys ), '%s' ) ) . ')',
+				array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ), $cutoff, $provider_id ), $as_of_today_keys )
 			)
 		);
 	}

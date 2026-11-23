@@ -236,6 +236,10 @@ class SadAnalytics_Report_Subscriptions extends SadAnalytics_Report {
 	 * @since 1.2.1
 	 * @since 1.2.38 Accepts a string[] list in addition to a single string.
 	 * @since 1.2.38 PAST_DUE no longer expands; it is an ordinary single status.
+	 * @since 1.3.2 CURRENT writes one %s per subscriber status and returns the statuses
+	 *              as its args (it wrote subscriber_statuses_in_sql() with no args). The
+	 *              prepared SQL is unchanged; a statement that sent CURRENT alone without
+	 *              prepare() (no other bound value) is now prepared.
 	 * @param string|string[] $resolved A single status, the CURRENT composite,
 	 *                                  or a list from resolve_statuses().
 	 * @return array [ string $clause, array $args ]
@@ -249,7 +253,7 @@ class SadAnalytics_Report_Subscriptions extends SadAnalytics_Report {
 			return array( 'AND s.status IN ( ' . SadAnalytics_DB_Helper::placeholders( count( $args ), '%s' ) . ' )', $args );
 		}
 		if ( SadAnalytics_Subscription_Status::CURRENT === $resolved ) {
-			return array( 'AND s.status IN ( ' . SadAnalytics_Metrics_Calculator::subscriber_statuses_in_sql() . ' )', array() );
+			return array( 'AND s.status IN ( ' . implode( ',', array_fill( 0, count( SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES ), '%s' ) ) . ' )', SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES );
 		}
 		$status = SadAnalytics_Subscription_Status::resolve( $resolved, '' );
 		if ( '' !== $status ) {
@@ -355,26 +359,30 @@ class SadAnalytics_Report_Subscriptions extends SadAnalytics_Report {
 
 		list( $where, $args ) = $this->build_where( $filters, $start, $end );
 
-		$subscriber_in     = SadAnalytics_Metrics_Calculator::subscriber_statuses_in_sql();
 		$mrr_in            = SadAnalytics_Metrics_Calculator::report_mrr_statuses_in_sql();
 		$mrr_contributing  = SadAnalytics_Metrics_Calculator::mrr_contributing_sql( 's', $mrr_in );
 		$cancelled         = SadAnalytics_Subscription_Status::CANCELLED;
 
 		// GROUP BY s.currency so each group can be converted independently.
-		// The %s placeholder for $cancelled guarantees $qargs is never empty,
-		// so $wpdb->prepare() is always safe to call unconditionally.
-		$sql = "SELECT s.currency AS cur,
-			SUM(CASE WHEN s.status IN ({$subscriber_in}) THEN 1 ELSE 0 END) AS active_count,
+		// The subscriber statuses and $cancelled are placeholders, so $qargs is
+		// never empty and $wpdb->prepare() is always safe to call unconditionally.
+		$qargs = array_merge( SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES, array( $cancelled ), $args );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $from and $where are this report's from_sql() and build_where() (the report framework; the WHERE's values are placeholders), and $mrr_contributing is SadAnalytics_Metrics_Calculator::mrr_contributing_sql(), the shared MRR contribution rule, whose grace in days is an (int) cast.
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				'SELECT s.currency AS cur,
+			SUM(CASE WHEN s.status IN (' . implode( ',', array_fill( 0, count( SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES ), '%s' ) ) . ") THEN 1 ELSE 0 END) AS active_count,
 			COUNT(*) AS started_count,
 			SUM(CASE WHEN s.status = %s THEN 1 ELSE 0 END) AS cancelled_count,
 			SUM(CASE WHEN {$mrr_contributing} THEN s.monthly_amount ELSE 0 END) AS mrr
 			{$from}
 			WHERE 1=1 {$where}
-			GROUP BY s.currency";
-
-		$qargs = array_merge( array( $cancelled ), $args );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql interpolates this report's from_sql() and build_where() (values bound as placeholders) and fragments built from class constants, including mrr_contributing_sql()'s, whose grace in days is an (int) cast.
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $qargs ), ARRAY_A );
+			GROUP BY s.currency",
+				$qargs
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		// Accumulate currency-agnostic counts in PHP across all currency groups.
 		$active_count      = 0;
