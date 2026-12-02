@@ -93,12 +93,10 @@ class SadAnalytics_Model_Subscription {
 	 *     SadAnalytics_Sync_Subscriptions::process_batch() (two call sites, the budget-yield
 	 *     exit and the normal one). The dev seeder in scripts/ also calls it, but
 	 *     scripts/ is excluded from the release ZIP and emits `cancelled` directly.
-	 *   - Stripe translates at its own boundary; a non-Stripe connector's
-	 *     offline reader can only produce 'active' or 'cancelled' -- by
-	 *     construction it has no other return value; the manual provider
+	 *   - Stripe translates at its own boundary; the manual provider
 	 *     returns no subscription records at all.
-	 *   - SadAnalytics_Manual_Entry and SadAnalytics_Pattern_Detector write this table DIRECTLY,
-	 *     bypassing this method, and use SadAnalytics_Subscription_Status constants.
+	 *   - SadAnalytics_Pattern_Detector writes this table DIRECTLY,
+	 *     bypassing this method, and uses SadAnalytics_Subscription_Status constants.
 	 *
 	 * ⚠ TWO FILTER ROUTES CAN STILL DELIVER AN UNTRANSLATED STATUS, and the
 	 * deleted copy was incidentally catching both:

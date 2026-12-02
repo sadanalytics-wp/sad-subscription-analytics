@@ -82,7 +82,7 @@ class SadAnalytics_Privacy {
 	 */
 	public static function register_exporter( $exporters ) {
 		$exporters[ self::EXPORTER_ID ] = array(
-			'exporter_friendly_name' => __( 'Subscription Analytics Customer Data', 'sad-subscription-analytics' ),
+			'exporter_friendly_name' => __( 'Sad Subscription Analytics Customer Data', 'sad-subscription-analytics' ),
 			'callback'               => array( __CLASS__, 'export' ),
 		);
 		return $exporters;
@@ -97,7 +97,7 @@ class SadAnalytics_Privacy {
 	 */
 	public static function register_eraser( $erasers ) {
 		$erasers[ self::ERASER_ID ] = array(
-			'eraser_friendly_name' => __( 'Subscription Analytics Customer Data', 'sad-subscription-analytics' ),
+			'eraser_friendly_name' => __( 'Sad Subscription Analytics Customer Data', 'sad-subscription-analytics' ),
 			'callback'             => array( __CLASS__, 'erase' ),
 		);
 		return $erasers;
@@ -115,7 +115,7 @@ class SadAnalytics_Privacy {
 		foreach ( $rows as $row ) {
 			$items[] = array(
 				'group_id'    => self::GROUP_ID,
-				'group_label' => __( 'Subscription Analytics', 'sad-subscription-analytics' ),
+				'group_label' => __( 'Sad Subscription Analytics', 'sad-subscription-analytics' ),
 				'item_id'     => 'sadanalytics-customer-' . (int) $row['id'],
 				'data'        => array(
 					array( 'name' => __( 'Email', 'sad-subscription-analytics' ), 'value' => isset( $row['email'] ) ? (string) $row['email'] : '' ),
@@ -221,7 +221,7 @@ class SadAnalytics_Privacy {
 		$removed  = is_numeric( $affected ) && (int) $affected > 0;
 		$messages = array();
 		if ( $removed ) {
-			$messages[] = __( 'Subscription Analytics customer records were anonymized. Aggregate revenue and retention totals are retained in anonymized form.', 'sad-subscription-analytics' );
+			$messages[] = __( 'Sad Subscription Analytics customer records were anonymized. Aggregate revenue and retention totals are retained in anonymized form.', 'sad-subscription-analytics' );
 		}
 		return array(
 			'items_removed'  => $removed,

@@ -1101,8 +1101,7 @@
 	 * (data-sadanalytics-target-open, hero.php) opens dashboard/target-modal.php, whose
 	 * one text input is saved through Task 17's shared sadanalytics_save_target_mrr
 	 * endpoint (no onboarding flag -- that path is the wizard step, Task 18)
-	 * then the page reloads on success so the hero re-renders server-side --
-	 * same convention as the Manual page's postReload() (admin-manual.js),
+	 * then the page reloads on success so the hero re-renders server-side,
 	 * avoiding a client-side duplicate of sadanalytics_render_target_gap()'s formatting.
 	 */
 	var targetModalTrigger = null;
@@ -1204,9 +1203,8 @@
 			return r.json();
 		} ).then( function ( j ) {
 			if ( j && j.success ) {
-				// Reload so the hero re-renders server-side (matches the Manual
-				// page's postReload convention) -- no client-side gap-formatting
-				// duplicate of sadanalytics_render_target_gap().
+				// Reload so the hero re-renders server-side -- no client-side
+				// gap-formatting duplicate of sadanalytics_render_target_gap().
 				window.location.reload();
 				return;
 			}
@@ -1243,67 +1241,6 @@
 		}
 	}
 
-	/**
-	 * First-sync results panel (spec section 13 surface 1). When its shell
-	 * carries the [data-sadanalytics-first-sync-wrap] body -- only while a gap is open --
-	 * load the findings fragment over AJAX: the coarse detector counts run
-	 * server-side there, kept off the warm dashboard render. With no gap open the
-	 * shell already shows its "nothing else to import" note, so there is nothing
-	 * to fetch. Either way, wire the persistent dismiss button; dismissing also
-	 * hides the "What SadAnalytics Pro adds" hint ([data-sadanalytics-pro-hint]), see
-	 * SadAnalytics_First_Sync_Panel for why. Absent shell (not shown, or already
-	 * dismissed) is a no-op.
-	 */
-	function initFirstSyncPanel() {
-		var panel = document.querySelector( '[data-sadanalytics-first-sync-panel]' );
-		if ( ! panel || ! dash.actions || ! settings.ajaxUrl ) {
-			return;
-		}
-
-		var wrap = panel.querySelector( '[data-sadanalytics-first-sync-wrap]' );
-		if ( wrap && dash.actions.firstSyncGaps ) {
-			var gapsBody = new URLSearchParams();
-			gapsBody.set( 'action', dash.actions.firstSyncGaps );
-			gapsBody.set( 'nonce', settings.nonce || '' );
-			fetch( settings.ajaxUrl, {
-				method: 'POST',
-				credentials: 'same-origin',
-				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-				body: gapsBody.toString()
-			} ).then( function ( r ) {
-				return r.json();
-			} ).then( function ( j ) {
-				if ( j && j.success && j.data && 'string' === typeof j.data.html ) {
-					wrap.innerHTML = j.data.html;
-				}
-			} ).catch( function () {
-				/* leave the loading placeholder in place on error */
-			} );
-		}
-
-		var dismiss = panel.querySelector( '[data-sadanalytics-first-sync-dismiss]' );
-		if ( dismiss && dash.actions.dismissFirstSyncPanel ) {
-			dismiss.addEventListener( 'click', function () {
-				var dismissBody = new URLSearchParams();
-				dismissBody.set( 'action', dash.actions.dismissFirstSyncPanel );
-				dismissBody.set( 'nonce', settings.nonce || '' );
-				fetch( settings.ajaxUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: dismissBody.toString()
-				} ).catch( function () {
-					/* the panel is hidden regardless; the server write is best-effort */
-				} );
-				panel.hidden = true;
-				var hint = document.querySelector( '[data-sadanalytics-pro-hint]' );
-				if ( hint ) {
-					hint.hidden = true;
-				}
-			} );
-		}
-	}
-
 	function ready( fn ) {
 		if ( 'loading' !== document.readyState ) {
 			fn();
@@ -1321,7 +1258,6 @@
 		drawSparklines( dash.compareSeries );
 		initBreakdownPies();
 		initTargetModal();
-		initFirstSyncPanel();
 	} );
 
 } )( window, document );

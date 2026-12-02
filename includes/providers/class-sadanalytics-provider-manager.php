@@ -178,10 +178,11 @@ class SadAnalytics_Provider_Manager {
 	 * Get the first active provider whose type is onboarding-supported
 	 * (i.e. a credential-based provider the wizard knows how to connect).
 	 *
-	 * Credential-free connectors (PMPro, the manual source) are active providers
-	 * but are NOT onboarding-supported, so they are skipped here. This is what the
+	 * Credential-free providers (the manual source, for one) can be active but
+	 * are NOT onboarding-supported, so they are skipped here. This is what the
 	 * onboarding Connect step and the sync-step provider label key off, so that a
-	 * site running PMPro is still prompted to connect its card processor.
+	 * site whose only active provider is credential-free is still prompted to
+	 * connect its card processor.
 	 *
 	 * @since 1.1.0
 	 * @return SadAnalytics_Provider_Interface|null
@@ -197,7 +198,7 @@ class SadAnalytics_Provider_Manager {
 	/**
 	 * Whether a credential-based (onboarding-supported) provider is connected.
 	 *
-	 * Distinct from is_configured(): connectors alone do not satisfy this.
+	 * Distinct from is_configured(): credential-free providers alone do not satisfy this.
 	 *
 	 * @since 1.1.0
 	 * @return bool
@@ -277,50 +278,6 @@ class SadAnalytics_Provider_Manager {
 	}
 
 	/**
-	 * Provider type slugs whose renewals charge themselves.
-	 *
-	 * @since 1.2.33
-	 * @return string[] Provider type slugs.
-	 */
-	public static function auto_collection_types(): array {
-		/**
-		 * Filters the provider types whose renewals charge themselves.
-		 *
-		 * A provider NOT in this list is treated as manual collection: somebody
-		 * has to go and collect the money (bank transfer, cheque, offline). The
-		 * Upcoming Payments report renders the two differently.
-		 *
-		 * This exists so that generic REPORTING code does not have to name a
-		 * concrete provider. `SadAnalytics_Report_Upcoming_Payments` previously compiled
-		 * `SadAnalytics_Provider_Stripe::TYPE` straight into its SQL CASE; a report has no
-		 * business knowing which processors auto-collect.
-		 *
-		 * BE CLEAR ABOUT WHAT THIS DID AND DID NOT ACHIEVE. It did not make the
-		 * Stripe name disappear — it moved it from a report into the provider
-		 * REGISTRY, which is the layer whose job is knowing the built-in
-		 * providers, exactly as SadAnalytics_Core's bootstrap does when it registers them
-		 * by name. That is the stated exemption to "a provider name never appears
-		 * outside its own class and view files". The rule is not weakened for
-		 * reports, views, sync or metrics code.
-		 *
-		 * This class names Stripe in three places, and they are NOT interchangeable:
-		 * here and in get_supported_provider_types() the value is a provider-type
-		 * SLUG, so SadAnalytics_Provider_Stripe::TYPE is correct. provider_class_map()'s
-		 * key is a bare string for a reason stated on that method. Do not
-		 * "consolidate" the three.
-		 *
-		 * Deliberately a static default rather than a capability polled from the
-		 * live registry: polling would make a report's historical output depend
-		 * on which providers happen to be CONNECTED right now, so disconnecting
-		 * Stripe would silently reclassify every past row as manual collection.
-		 *
-		 * @since 1.2.33
-		 * @param string[] $types Provider type slugs that collect automatically.
-		 */
-		return (array) apply_filters( 'sadanalytics_auto_collection_provider_types', array( SadAnalytics_Provider_Stripe::TYPE ) );
-	}
-
-	/**
 	 * Resolve a provider's onboarding key-detection spec (test/live prefixes +
 	 * format pattern) used by the wizard's client-side mode badge and validation.
 	 *
@@ -341,8 +298,8 @@ class SadAnalytics_Provider_Manager {
 	 * `SELECT id FROM wp_sadanalytics_providers WHERE status = %s`, whose one %s
 	 * the caller binds.
 	 *
-	 * Kept as public API; no shipped query uses it. The wordpress.org review flags
-	 * any value our own method returns inside SQL text, so since 1.3.2 every site
+	 * Kept as public API; no shipped query uses it. A static SQL check cannot see
+	 * inside a value our own method returns in SQL text, so since 1.3.2 every site
 	 * that used it writes the subquery itself, `IN ( SELECT id FROM %i WHERE
 	 * status = %s )`, binding SadAnalytics_DB_Helper::table( 'providers' ) and
 	 * SadAnalytics_Provider_Base::STATUS_ACTIVE: seven sites across

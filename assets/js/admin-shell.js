@@ -558,8 +558,8 @@
 
 	/**
 	 * Publish the sticky shell-header height as the --sadanalytics-report-thead-top CSS
-	 * variable so any page with a sticky table thead (the reports AND the Manual
-	 * Payments list) freezes its column headers just below the header. The shell
+	 * variable so the report tables' sticky thead (admin-reports.css) freezes
+	 * its column headers just below the header. The shell
 	 * loads on every SadAnalytics page, so this runs everywhere; the header height varies
 	 * with the viewport, hence the resize listener.
 	 */

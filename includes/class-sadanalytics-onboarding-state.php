@@ -220,9 +220,10 @@ class SadAnalytics_Onboarding_State {
 	 * Provider-agnostic and stateless — read live from the database, never from
 	 * a stored flag:
 	 *  - CONNECT / PROVIDER_SELECT : a credential-based provider is connected
-	 *                                (has_active_onboarding_provider()). Credential-free
-	 *                                connectors (PMPro, manual) do NOT satisfy this, so a
-	 *                                connector auto-enabling cannot skip the key-entry step.
+	 *                                (has_active_onboarding_provider()). A credential-free
+	 *                                provider (the manual source) does NOT satisfy this, so a
+	 *                                provider that registers without credentials cannot skip
+	 *                                the key-entry step.
 	 *  - SYNC                      : a sync has completed IN THIS INSTALL EPOCH
 	 *                                (sync_has_run_this_install()) -- a leftover
 	 *                                completed job from a prior install (surviving

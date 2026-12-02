@@ -78,7 +78,7 @@ $sadanalytics_cmp_month_label = SadAnalytics_Ajax_Handler::compare_month_label( 
 // links to Customers(all-time, no other filter), whose summary()'s last card
 // ("Total, all dates") counts the same population by the same rule: both sides
 // require SadAnalytics_Model_Customer::activity_exists_sql(), the report through
-// SadAnalytics_CSV_Export::build_customers_where() and the figure through
+// SadAnalytics_List_Sql::build_customers_where() and the figure through
 // SadAnalytics_Metrics_Reader::count_customers_total(), which is what the published
 // customer_count metric this partial reads was computed from.
 // ⚠ THE TWO RECONCILE ONLY WHILE EVERY PROVIDER IS CONNECTED. The dashboard
@@ -240,7 +240,7 @@ $sadanalytics_rate_delta = static function ( $sadanalytics_provider_type, $sadan
 					<?php endif; ?>
 				</div>
 				<?php
-				// Per-provider MRR breakdown (Stripe / PMPro / Manual ...). Shown only
+				// Per-provider MRR breakdown. Shown only
 				// when 2+ providers contribute MRR, since a single provider would just
 				// repeat the headline. Each row drills into that provider's
 				// Subscriptions report (over all time), where the MRR card reconciles.

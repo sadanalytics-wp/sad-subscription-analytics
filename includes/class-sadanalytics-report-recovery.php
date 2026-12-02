@@ -23,8 +23,8 @@ class SadAnalytics_Report_Recovery extends SadAnalytics_Report {
 	/**
 	 * Recovery rate in basis points: recovered / failed * 10000.
 	 *
-	 * Single source of the formula, reused by the report summary and the
-	 * metrics-calculator recovery pass. Returns null when there are no failed
+	 * Single source of the formula, used by the report summary. Returns null
+	 * when there are no failed
 	 * invoices (total <= 0), so callers can render an em-dash placeholder.
 	 *
 	 * @since 1.1.0

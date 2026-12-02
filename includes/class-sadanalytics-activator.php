@@ -37,11 +37,9 @@ class SadAnalytics_Activator {
 	 * @since 1.2.33 The fallback OPTION_DB_VERSION stamp below now writes only
 	 *               when the option is absent, instead of unconditionally --
 	 *               see the inline comment at that line for why.
-	 * @since 1.3.0  Saves no Access list, and so no longer probes for a first
-	 *               install, which only that seeding used.
-	 * @since 1.3.0  Probes for a first install again, for a different purpose:
+	 * @since 1.3.0  Probes for a first install for a new purpose:
 	 *               is_first_install() lets a first install skip the upgrade
-	 *               migrations (the 2026-11-09 wordpress.org review).
+	 *               migrations, which patch old schemas and old rows.
 	 * @since 1.3.0  Stamps the install epoch before ensure_schema(), whose
 	 *               migrate_1_5 writes sadanalytics_settings, so a reinstall over
 	 *               leftover tables gets its epoch.
@@ -79,8 +77,7 @@ class SadAnalytics_Activator {
 		// so it has nothing to migrate: stamping the version makes ensure_schema()
 		// below a no-op. The migrations patch OLD schemas and OLD rows. Run on a
 		// first install they stopped at the v1.3 step on SQLite (WordPress
-		// Playground has no JSON_UNQUOTE(), so activation died in the 2026-11-09
-		// wordpress.org review).
+		// Playground has no JSON_UNQUOTE(), so activation died there).
 		if ( $first_install ) {
 			update_option( SadAnalytics_Core::OPTION_DB_VERSION, SADANALYTICS_DB_VERSION );
 		}
@@ -128,9 +125,6 @@ class SadAnalytics_Activator {
 		if ( ! get_option( SadAnalytics_Core::OPTION_ACTIVATED_AT ) ) {
 			update_option( SadAnalytics_Core::OPTION_ACTIVATED_AT, sadanalytics_now_utc() );
 		}
-
-		// No Access list is saved here (it was, until 1.3.0): choosing who can
-		// see SadAnalytics is SadAnalytics Pro's, and until the owner picks, every admin can.
 
 		$settings  = get_option( SadAnalytics_Core::OPTION_SETTINGS, array() );
 		$frequency = isset( $settings['sync_frequency'] ) ? $settings['sync_frequency'] : 'daily';
@@ -212,7 +206,7 @@ class SadAnalytics_Activator {
 		deactivate_plugins( SADANALYTICS_PLUGIN_BASENAME );
 
 		wp_die(
-			esc_html__( 'Subscription Analytics is a single-site plugin and does not support WordPress Multisite. Please activate it on an individual site rather than network-wide.', 'sad-subscription-analytics' ),
+			esc_html__( 'Sad Subscription Analytics is a single-site plugin and does not support WordPress Multisite, so it cannot be activated on a Multisite network.', 'sad-subscription-analytics' ),
 			esc_html__( 'Multisite Not Supported', 'sad-subscription-analytics' ),
 			array( 'back_link' => true )
 		);
@@ -862,7 +856,7 @@ class SadAnalytics_Activator {
 	 * Flip the two hot-path options to autoload = yes.
 	 *
 	 * sadanalytics_report_cache_version is read via SadAnalytics_Report_Cache::version() on
-	 * every report/CSV/dashboard-flow request; sadanalytics_exchange_rates is read via
+	 * every report/dashboard-flow request; sadanalytics_exchange_rates is read via
 	 * get_option() on every multi-currency report summary. Both already exist
 	 * on every pre-upgrade install with autoload='no', and a plain add_option()
 	 * seed is a no-op once the row already exists, so an EXISTING row must be
@@ -907,7 +901,7 @@ class SadAnalytics_Activator {
 	 * Acquire the upgrade lock atomically, stealing an abandoned one.
 	 *
 	 * add_option() returns false if the row already exists (atomic insert), so
-	 * only one request wins a fresh lock. If acquisition fails, a crashed holder
+	 * only one request wins a fresh lock. If that insert fails, a crashed holder
 	 * may have left a stale lock — steal it (delete + re-acquire) when older than
 	 * UPGRADE_LOCK_TTL, otherwise yield to the live holder.
 	 *
@@ -959,7 +953,7 @@ class SadAnalytics_Activator {
 	 * run and an earlier draft used them interchangeably without saying which set
 	 * each counted -- 329 is every line, 317 excludes the 12 blanks. A count is
 	 * not a population; say which. This paragraph and the two below record the
-	 * 1.2.34 extraction: the 1.3.2 wordpress.org review conversion later rewrote
+	 * 1.2.34 extraction: the 1.3.2 SQL conversion later rewrote
 	 * these bodies' SQL (table names through `%i`), so they are no longer verbatim.
 	 *
 	 * Each step gains exactly two statements it did not have -- a `global $wpdb;`

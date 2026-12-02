@@ -2,18 +2,18 @@
 /**
  * Persistent SadAnalytics admin header — included by every SadAnalytics admin page.
  *
- * Admin UI Redesign: a grouped 6-tab top nav with an always-present
+ * Admin UI Redesign: a grouped top nav with an always-present
  * contextual sub-nav, mirrored 1:1 in the WP sidebar (see admin-shell.js for
  * the submenu group labels). Renders:
  *   - Top row: brand mark + serif title + version + sync pill (+ setup link)
- *   - Tab row: Dashboard / Revenue / Customers / Retention / Manual / Settings
+ *   - Tab row: one tab per SadAnalytics_Admin_Pages::nav_model() group
  *   - Sub-nav row: the active group's leaves (always rendered, even for
  *     single-leaf groups, so content never shifts vertically between tabs)
  *
  * Expects the including page to provide:
  *   $sadanalytics_active_tab : string  The active LEAF id (e.g. 'dashboard', 'revenue',
- *                         'upcoming', 'customers', 'subscriptions',
- *                         'transactions', 'cohorts', 'manual', 'settings').
+ *                         'customers', 'subscriptions', 'transactions',
+ *                         'cohorts', 'settings').
  *                         For Settings, the active sub-leaf is refined from
  *                         the ?tab query param.
  *
@@ -53,21 +53,30 @@ foreach ( $sadanalytics_nav as $sadanalytics_nav_loop_group_id => $sadanalytics_
 		break;
 	}
 }
+// For Settings, the tab-to-leaf map is SadAnalytics_Admin_Pages::settings_tabs(), built
+// from this same nav model; settings-page.php, which includes this file, opens its
+// panel from the $sadanalytics_settings_tabs set here. A ?tab= it does not hold
+// highlights General.
+$sadanalytics_settings_tabs = array();
 if ( 'settings' === $sadanalytics_active_group ) {
-	$sadanalytics_tab_param = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-	$sadanalytics_tab_to_leaf = array(
-		'providers'   => 'settings-providers',
-		'sync'        => 'settings-sync',
-		'digest'      => 'settings-digest',
-		'diagnostics' => 'settings-diagnostics',
-		'connectors'  => 'settings-connectors',
-		'access'      => 'settings-access',
+	$sadanalytics_settings_tabs = SadAnalytics_Admin_Pages::settings_tabs( $sadanalytics_nav );
+	$sadanalytics_tab_param     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$sadanalytics_active_leaf   = isset( $sadanalytics_settings_tabs[ $sadanalytics_tab_param ] ) ? $sadanalytics_settings_tabs[ $sadanalytics_tab_param ]['leaf'] : 'settings';
+}
+// Leaf id => the tab and panel settings_tabs() gave it. In the Settings sub-nav a
+// leaf this map holds links to its tab and toggles its panel, General's leaf
+// toggles General, a leaf whose tab was refused is dropped, and any other leaf is a
+// plain link to the Settings page. That holds for leaves another plugin adds to the
+// settings group, for changes to an existing leaf's tab, panel or slug, and for a
+// reordering of the settings leaves; a listener that removes this plugin's own
+// leaves, reuses one of its leaf ids in another group or reshapes the groups is not
+// supported (see the sadanalytics_report_nav_items docblock).
+$sadanalytics_leaf_targets = array();
+foreach ( $sadanalytics_settings_tabs as $sadanalytics_target_tab => $sadanalytics_target ) {
+	$sadanalytics_leaf_targets[ $sadanalytics_target['leaf'] ] = array(
+		'tab'   => (string) $sadanalytics_target_tab,
+		'panel' => $sadanalytics_target['panel'],
 	);
-	if ( isset( $sadanalytics_tab_to_leaf[ $sadanalytics_tab_param ] ) ) {
-		$sadanalytics_active_leaf = $sadanalytics_tab_to_leaf[ $sadanalytics_tab_param ];
-	} else {
-		$sadanalytics_active_leaf = 'settings';
-	}
 }
 ?>
 <div class="sadanalytics-shell">
@@ -112,8 +121,9 @@ if ( 'settings' === $sadanalytics_active_group ) {
 			<?php
 			foreach ( $sadanalytics_nav as $sadanalytics_nav_loop_group_id => $sadanalytics_nav_loop_group ) :
 				$sadanalytics_first_leaf = reset( $sadanalytics_nav_loop_group['leaves'] );
-				$sadanalytics_tab_url    = admin_url( 'admin.php?page=' . $sadanalytics_first_leaf['slug'] );
-				$sadanalytics_tab_class  = 'sadanalytics-tab';
+				// The Settings tab opens the Settings page, whatever slug its first leaf has.
+				$sadanalytics_tab_url   = admin_url( 'admin.php?page=' . ( 'settings' === $sadanalytics_nav_loop_group_id ? SadAnalytics_Admin::SETTINGS_SLUG : $sadanalytics_first_leaf['slug'] ) );
+				$sadanalytics_tab_class = 'sadanalytics-tab';
 				if ( $sadanalytics_nav_loop_group_id === $sadanalytics_active_group ) {
 					$sadanalytics_tab_class .= ' sadanalytics-is-active';
 				}
@@ -145,12 +155,26 @@ if ( 'settings' === $sadanalytics_active_group ) {
 		<div class="sadanalytics-subnav">
 			<?php
 			foreach ( $sadanalytics_nav_group['leaves'] as $sadanalytics_leaf_id => $sadanalytics_leaf ) :
-				$sadanalytics_leaf_url = admin_url( 'admin.php?page=' . $sadanalytics_leaf['slug'] );
-				if ( ! empty( $sadanalytics_leaf['tab'] ) ) {
-					$sadanalytics_leaf_url = add_query_arg( 'tab', $sadanalytics_leaf['tab'], $sadanalytics_leaf_url );
+				$sadanalytics_leaf_panel = '';
+				// On Settings every leaf opens the Settings page, whatever slug the nav model gives it.
+				$sadanalytics_leaf_url = admin_url( 'admin.php?page=' . ( $sadanalytics_is_settings ? SadAnalytics_Admin::SETTINGS_SLUG : $sadanalytics_leaf['slug'] ) );
+				if ( $sadanalytics_is_settings ) {
+					// Resolved by leaf id first, so a tab or panel a listener adds to or
+					// removes from General's or a core leaf cannot hide it or point it
+					// elsewhere.
+					if ( isset( $sadanalytics_leaf_targets[ $sadanalytics_leaf_id ] ) ) {
+						$sadanalytics_leaf_panel = $sadanalytics_leaf_targets[ $sadanalytics_leaf_id ]['panel'];
+						$sadanalytics_leaf_url   = add_query_arg( 'tab', $sadanalytics_leaf_targets[ $sadanalytics_leaf_id ]['tab'], $sadanalytics_leaf_url );
+					} elseif ( 'settings' === $sadanalytics_leaf_id ) {
+						$sadanalytics_leaf_panel = SadAnalytics_Admin_Pages::SETTINGS_PANEL_GENERAL;
+					} elseif ( isset( $sadanalytics_leaf['tab'] ) ) {
+						// A leaf whose tab settings_tabs() refused has no panel to open.
+						continue;
+					}
 				}
-				$sadanalytics_leaf_class = 'sadanalytics-subnav-item';
-				if ( $sadanalytics_leaf_id === $sadanalytics_active_leaf ) {
+				$sadanalytics_leaf_is_active = ( (string) $sadanalytics_leaf_id === (string) $sadanalytics_active_leaf );
+				$sadanalytics_leaf_class     = 'sadanalytics-subnav-item';
+				if ( $sadanalytics_leaf_is_active ) {
 					$sadanalytics_leaf_class .= ' sadanalytics-is-active';
 				}
 				?>
@@ -158,8 +182,8 @@ if ( 'settings' === $sadanalytics_active_group ) {
 					class="<?php echo esc_attr( $sadanalytics_leaf_class ); ?>"
 					href="<?php echo esc_url( $sadanalytics_leaf_url ); ?>"
 					data-leaf="<?php echo esc_attr( $sadanalytics_leaf_id ); ?>"
-					<?php if ( $sadanalytics_is_settings && ! empty( $sadanalytics_leaf['panel'] ) ) : ?>data-panel="<?php echo esc_attr( $sadanalytics_leaf['panel'] ); ?>"<?php endif; ?>
-					<?php echo ( $sadanalytics_leaf_id === $sadanalytics_active_leaf ) ? 'aria-current="page"' : ''; ?>
+					<?php if ( '' !== $sadanalytics_leaf_panel ) : ?>data-panel="<?php echo esc_attr( $sadanalytics_leaf_panel ); ?>"<?php endif; ?>
+					<?php echo $sadanalytics_leaf_is_active ? 'aria-current="page"' : ''; ?>
 				><?php echo esc_html( $sadanalytics_leaf['label'] ); ?></a>
 			<?php endforeach; ?>
 		</div>

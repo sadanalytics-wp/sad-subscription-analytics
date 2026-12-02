@@ -130,7 +130,8 @@ class SadAnalytics_Report_Range {
 	}
 
 	/**
-	 * Resolve a forward window for Upcoming payments.
+	 * Resolve a forward window (the Dashboard's "Renewals coming up" band, or a
+	 * report that looks forward).
 	 *
 	 * The window spans [today .. today + N days] so "Next 30 days" reaches the
 	 * 30-day boundary, mirroring the backward "Last 30 days" (now - 30 .. now).
@@ -497,8 +498,8 @@ class SadAnalytics_Report_Range {
 	}
 
 	/**
-	 * Strict Y-m-d validation. Public so manual entry + other callers share one
-	 * validator instead of copying the regex + checkdate.
+	 * Strict Y-m-d validation. Public, so code outside this class can use the
+	 * same validator instead of copying the regex + checkdate.
 	 *
 	 * @since 1.1.0
 	 * @since 1.3.0 Refuses a trailing newline: the pattern ends in \z, where

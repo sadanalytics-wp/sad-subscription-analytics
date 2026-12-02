@@ -3,11 +3,11 @@
  * Settings page template.
  *
  * ⚠ THE TAB ROSTER IS NOT LISTED HERE, DELIBERATELY. This docblock used to
- * enumerate it and had rotted to FIVE while the page rendered SEVEN -- Connectors
- * and Access were added and the prose was not. `$sadanalytics_settings_panel` below is the
- * roster: every panel this page can activate is a key in it, plus General, which
- * is the default the map falls through to rather than a key of its own. Read it
- * there; a second copy here can only drift again.
+ * enumerate it and had rotted to FIVE while the page rendered SEVEN -- two tabs
+ * were added and the prose was not. SadAnalytics_Admin_Pages::settings_tabs()
+ * is the roster: every panel this page can activate is a key in it, plus General,
+ * which is the default the lookup falls through to rather than a key of its own.
+ * Read it there; a second copy here can only drift again.
  *
  * @package Sad_Subscription_Analytics
  * @var array $sadanalytics_settings Plugin settings.
@@ -99,20 +99,18 @@ $sadanalytics_digest_hour      = (int) ( $sadanalytics_settings['digest_hour'] ?
 	// deep link lands on the right panel without JS.
 	// ⚠ No count here, on purpose: this comment carried one and it had rotted,
 	// which is the exact failure this file's docblock warns about. The roster
-	// is $sadanalytics_settings_panel above and the header's own leaf list; read it there.
+	// is SadAnalytics_Admin_Pages::settings_tabs(), which the header reads too.
 	$sadanalytics_active_tab = 'settings';
 	include SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/sadanalytics-header.php';
 
-	$sadanalytics_settings_tab   = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-	$sadanalytics_settings_panel = array(
-		'providers'   => 'sadanalytics-panel-providers',
-		'sync'        => 'sadanalytics-panel-sync',
-		'digest'      => 'sadanalytics-panel-digest',
-		'diagnostics' => 'sadanalytics-panel-diagnostics',
-		'connectors'  => 'sadanalytics-panel-connectors',
-		'access'      => 'sadanalytics-panel-access',
-	);
-	$sadanalytics_active_panel = isset( $sadanalytics_settings_panel[ $sadanalytics_settings_tab ] ) ? $sadanalytics_settings_panel[ $sadanalytics_settings_tab ] : 'sadanalytics-panel-general';
+	// The header just set $sadanalytics_settings_tabs from the nav model it rendered,
+	// so the panel opened here is the leaf it highlighted. Built here only if it
+	// did not (it always does on this page, whose leaf is in the settings group).
+	if ( empty( $sadanalytics_settings_tabs ) ) {
+		$sadanalytics_settings_tabs = SadAnalytics_Admin_Pages::settings_tabs();
+	}
+	$sadanalytics_settings_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$sadanalytics_active_panel = isset( $sadanalytics_settings_tabs[ $sadanalytics_settings_tab ] ) ? $sadanalytics_settings_tabs[ $sadanalytics_settings_tab ]['panel'] : SadAnalytics_Admin_Pages::SETTINGS_PANEL_GENERAL;
 	?>
 
 	<div class="sadanalytics-settings-page">
@@ -156,17 +154,41 @@ $sadanalytics_digest_hour      = (int) ( $sadanalytics_settings['digest_hour'] ?
 				<?php include SADANALYTICS_PLUGIN_DIR . 'admin/views/tabs/tab-diagnostics.php'; ?>
 			</div>
 
-			<!-- Connectors -->
-			<div id="sadanalytics-panel-connectors" class="sadanalytics-panel<?php echo ( 'sadanalytics-panel-connectors' === $sadanalytics_active_panel ) ? ' sadanalytics-is-active' : ''; ?>"
-				role="tabpanel" aria-labelledby="tab-connectors">
-				<?php include SADANALYTICS_PLUGIN_DIR . 'admin/views/tabs/tab-connectors.php'; ?>
-			</div>
-
-			<!-- Access -->
-			<div id="sadanalytics-panel-access" class="sadanalytics-panel<?php echo ( 'sadanalytics-panel-access' === $sadanalytics_active_panel ) ? ' sadanalytics-is-active' : ''; ?>"
-				role="tabpanel" aria-labelledby="tab-access">
-				<?php include SADANALYTICS_PLUGIN_DIR . 'admin/views/tabs/tab-access.php'; ?>
-			</div>
+			<?php
+			// Panels another plugin adds through a settings leaf of the
+			// sadanalytics_report_nav_items filter (see settings_tabs()).
+			foreach ( $sadanalytics_settings_tabs as $sadanalytics_extra_tab => $sadanalytics_extra_entry ) :
+				if ( ! empty( $sadanalytics_extra_entry['core'] ) ) {
+					continue;
+				}
+				$sadanalytics_extra_tab   = (string) $sadanalytics_extra_tab; // A tab PHP reads as an integer, such as '7', is an integer key.
+				$sadanalytics_extra_panel = $sadanalytics_extra_entry['panel'];
+				?>
+				<div id="<?php echo esc_attr( $sadanalytics_extra_panel ); ?>" class="sadanalytics-panel<?php echo ( $sadanalytics_extra_panel === $sadanalytics_active_panel ) ? ' sadanalytics-is-active' : ''; ?>"
+					role="tabpanel" aria-labelledby="tab-<?php echo esc_attr( $sadanalytics_extra_tab ); ?>">
+					<?php
+					/**
+					 * Fires inside a Settings panel that another plugin added
+					 * through a settings leaf of the sadanalytics_report_nav_items
+					 * filter, so that plugin prints the panel's content. Fires
+					 * once per added panel; a listener checks the tab.
+					 *
+					 * @since 1.3.3
+					 * @param array $context {
+					 *     @type string $tab      The panel's ?tab= value.
+					 *     @type string $panel_id The panel's element id.
+					 * }
+					 */
+					do_action(
+						'sadanalytics_render_settings_panel',
+						array(
+							'tab'      => $sadanalytics_extra_tab,
+							'panel_id' => $sadanalytics_extra_panel,
+						)
+					);
+					?>
+				</div>
+			<?php endforeach; ?>
 
 		</div><!-- .sadanalytics-panels -->
 

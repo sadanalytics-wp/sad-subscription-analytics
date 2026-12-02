@@ -264,7 +264,7 @@ class SadAnalytics_Comparable_History {
 	 *                                                                run_stage / test / external callers).
 	 * @return void
 	 */
-	public static function reconstruct_range( int $provider_id, array $months, string $currency, array $inputs = null ): void {
+	public static function reconstruct_range( int $provider_id, array $months, string $currency, ?array $inputs = null ): void {
 		if ( empty( $months ) ) {
 			return;
 		}
@@ -379,7 +379,7 @@ class SadAnalytics_Comparable_History {
 	 *                                 standalone when null (test / external callers).
 	 * @return void
 	 */
-	public static function compute_live_nrr( int $provider_id, string $currency, array $inputs = null ): void {
+	public static function compute_live_nrr( int $provider_id, string $currency, ?array $inputs = null ): void {
 		$currency  = strtoupper( $currency );
 		$converter = new SadAnalytics_Currency_Converter( $currency );
 		$months    = self::history_months( 2 ); // [prior, current]

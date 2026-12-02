@@ -2,15 +2,12 @@
 /**
  * SadAnalytics' presentation of the bundled Freemius SDK.
  *
- * The SDK itself is initialised at the top of the plugin file (sadanalytics_fs()). This
- * class only changes how it looks and reads: SadAnalytics' icon and copy on the opt-in
- * screen, a stylesheet scoped to that screen, the money-back badge in the purchase
- * checkout opened from the Add-Ons details window (checkout_parameters()), and the
- * account-page link the Settings page shows now that the SDK's Account entry is out of
- * the SadAnalytics menu.
- * (Earlier 1.3.0 builds, including the one first sent to WordPress.org for
- * review, also hid the account page's Account/Add-Ons tab bar, because the
- * Add-Ons menu entry was off in them.) It also tells SadAnalytics' notice stripper which of
+ * The SDK itself is initialised at the top of the plugin file (sadanalytics_fs()), with
+ * the settings and filters that decide what it may contact
+ * (SadAnalytics_Freemius_Privacy). This class only changes how it looks and reads:
+ * SadAnalytics' copy on the opt-in screen, a stylesheet scoped to that screen, and the
+ * account-page link the Settings page shows, since the SDK's Account entry is out of
+ * the SadAnalytics menu. It also tells SadAnalytics' notice stripper which of
  * Freemius's notices are SadAnalytics' own (is_own_notice_callback()), keeps this
  * plugin's own Freemius notices to the screens where SadAnalytics shows its own
  * (show_admin_notice()), and turns off the SDK's affiliate-programme notice.
@@ -38,16 +35,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class SadAnalytics_Freemius {
 
 	/**
-	 * The SadAnalytics brand mark shown on the opt-in screen, relative to the plugin
-	 * directory. Same glyph as admin/views/partials/brand-mark.php; change both.
-	 * It is a file of its own because the SDK's icon filter takes a file path.
-	 *
-	 * @since 1.3.0
-	 * @var string
-	 */
-	const ICON_PATH = 'assets/img/sadanalytics-icon.svg';
-
-	/**
 	 * The opt-in screen's stylesheet, relative to the plugin directory.
 	 *
 	 * @since 1.3.0
@@ -64,15 +51,6 @@ class SadAnalytics_Freemius {
 	const OPTIN_STYLE_HANDLE = 'sadanalytics-freemius-optin';
 
 	/**
-	 * The checkout parameter that shows the money-back guarantee badge
-	 * (checkout_parameters()).
-	 *
-	 * @since 1.3.0
-	 * @var string
-	 */
-	const CHECKOUT_REFUND_BADGE_PARAM = 'show_refund_badge';
-
-	/**
 	 * A regex matching the screen id of a page slugged PAGE_SLUG or PAGE_SLUG-<page>
 	 * (is_sdk_page()). PAGE_SLUG holds no regex metacharacter.
 	 *
@@ -82,29 +60,31 @@ class SadAnalytics_Freemius {
 	const SDK_PAGE_SCREEN_PATTERN = '/_page_' . SadAnalytics_Admin::PAGE_SLUG . '(?:-[a-z0-9-]+)?$/';
 
 	/**
-	 * The Freemius module slugs whose notices are SadAnalytics' own: the free
-	 * plugin (Freemius id 39878) and SadAnalytics Pro (id 39879). Freemius gives each
-	 * module its own notice manager, whose id is the module slug: the 'slug' given to
-	 * fs_dynamic_init() in sad-subscription-analytics.php and in
-	 * addons/sadanalytics-pro/sadanalytics-pro.php. Change all three together.
+	 * The Freemius module slugs whose notices are always SadAnalytics' own: this
+	 * plugin's. Freemius gives each module its own notice manager, whose id is the
+	 * module slug, the 'slug' in SadAnalytics_Freemius_Privacy::config(). A companion
+	 * plugin with its own Freemius module adds its slug through
+	 * own_notice_manager_ids().
 	 *
 	 * Not SadAnalytics': other plugins' managers, and the SDK's three shared ones,
-	 * 'global', 'global_clone_resolution_notices' and 'all_admins'. The shared ones
-	 * can carry a message about SadAnalytics Pro's licence, but they also carry other
+	 * 'global', 'global_clone_resolution_notices' and 'all_admins'. They carry other
 	 * Freemius-powered plugins' messages, so they stay off SadAnalytics' pages and
 	 * show on every other admin screen (owner's decision, 2026-11-11).
 	 *
 	 * @since 1.3.0
+	 * @since 1.3.3 Holds this plugin's module only; other modules come from the filter.
 	 * @var string[]
 	 */
-	const OWN_NOTICE_MANAGER_IDS = array( 'sad-subscription-analytics', 'sadanalytics-pro' );
+	const OWN_NOTICE_MANAGER_IDS = array( SadAnalytics_Freemius_Privacy::SLUG );
 
 	/**
-	 * Register the SDK filters and the opt-in stylesheet hook. Called from
-	 * SadAnalytics_Core::init_hooks() outside its is_admin() block, so the filters are in
-	 * place on any request where the SDK reads them, not only admin screens.
+	 * Register the SDK presentation filters and the opt-in stylesheet hook. Called
+	 * from SadAnalytics_Core::init_hooks() outside its is_admin() block, so the filters
+	 * are in place on any request where the SDK reads them, not only admin screens.
 	 *
 	 * @since 1.3.0
+	 * @since 1.3.3 No checkout/parameters filter; plugin_icon is registered by
+	 *              SadAnalytics_Freemius_Privacy::register().
 	 * @return void
 	 */
 	public static function init(): void {
@@ -113,27 +93,14 @@ class SadAnalytics_Freemius {
 		}
 
 		$fs = sadanalytics_fs();
-		$fs->add_filter( 'plugin_icon', array( __CLASS__, 'plugin_icon' ) );
 		$fs->add_filter( 'connect-header', array( __CLASS__, 'connect_header' ) );
 		$fs->add_filter( 'connect_message', array( __CLASS__, 'connect_message' ) );
-		$fs->add_filter( 'checkout/parameters', array( __CLASS__, 'checkout_parameters' ) );
 		$fs->add_filter( 'show_admin_notice', array( __CLASS__, 'show_admin_notice' ) );
 		// The SDK's one-time affiliate-programme promotion: the menu's
 		// 'affiliation' => false hides only the menu entry, not this notice.
 		$fs->add_filter( 'show_affiliate_program_notice', '__return_false' );
 
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_optin_styles' ) );
-	}
-
-	/**
-	 * Point the SDK at SadAnalytics' own icon, so it neither shows its generic one nor
-	 * downloads one into the SDK folder on a local site.
-	 *
-	 * @since 1.3.0
-	 * @return string Absolute path to the icon file.
-	 */
-	public static function plugin_icon(): string {
-		return SADANALYTICS_PLUGIN_DIR . self::ICON_PATH;
 	}
 
 	/**
@@ -173,36 +140,6 @@ class SadAnalytics_Freemius {
 	}
 
 	/**
-	 * Show the money-back guarantee badge in the purchase checkout opened from
-	 * the Add-Ons details window (its Purchase / Purchase More button).
-	 *
-	 * The SDK builds that checkout's parameters in
-	 * FS_Checkout_Manager::get_query_params(), from the checkout templates,
-	 * on the instance whose hidden Pricing page the link points to. The
-	 * details window builds that link with this plugin's addon_checkout_url(),
-	 * also when the purchase is SadAnalytics Pro, so the filter is registered
-	 * here. The SDK keeps only the keys it allow-lists from this filter's
-	 * return, show_refund_badge among them.
-	 *
-	 * Renewal checkouts that SadAnalytics Pro's own SDK links open are built
-	 * on Pro's instance and do not get the badge: the 30-day refund covers
-	 * the first purchase, not renewals.
-	 *
-	 * @since 1.3.0
-	 * @param mixed $params The checkout's parameters (an array from the SDK).
-	 * @return mixed The parameters with the badge on; anything other than an
-	 *               array, unchanged.
-	 */
-	public static function checkout_parameters( $params ) {
-		if ( ! is_array( $params ) ) {
-			return $params;
-		}
-
-		$params[ self::CHECKOUT_REFUND_BADGE_PARAM ] = true;
-		return $params;
-	}
-
-	/**
 	 * Show this plugin's own Freemius notices only where SadAnalytics shows its own:
 	 * the screens in SadAnalytics_Admin::SITE_NOTICE_SCREENS (the Plugins screen),
 	 * SadAnalytics' pages, and the SDK's own pages for this plugin (is_sdk_page()).
@@ -213,7 +150,7 @@ class SadAnalytics_Freemius {
 	 * plugins to keep notices to their own pages or to the context they are about.
 	 *
 	 * The filter is the free plugin's instance's own, so other Freemius-powered
-	 * plugins' notices, the SDK's shared notice managers and SadAnalytics Pro's
+	 * plugins' notices, the SDK's shared notice managers and any other module's
 	 * instance are not affected.
 	 *
 	 * @since 1.3.1
@@ -239,12 +176,12 @@ class SadAnalytics_Freemius {
 	}
 
 	/**
-	 * Whether a screen is one of the SDK's own pages for this plugin (Account,
-	 * Add-Ons and the like), which SadAnalytics_Admin::is_sadanalytics_page() does not
-	 * count: the SDK slugs them <menu slug>-<page> (FS_Admin_Menu_Manager::get_slug()),
-	 * and WordPress ids a page <parent>_page_<slug>, listed in a menu or not. The menu
-	 * slug given to fs_dynamic_init() in sad-subscription-analytics.php is PAGE_SLUG;
-	 * change the two together. The pattern also matches SadAnalytics' dashboard and
+	 * Whether a screen is one of the SDK's own pages for this plugin (Account and the
+	 * like), which SadAnalytics_Admin::is_sadanalytics_page() does not count: the SDK
+	 * slugs them <menu slug>-<page> (FS_Admin_Menu_Manager::get_slug()), and WordPress
+	 * ids a page <parent>_page_<slug>, listed in a menu or not. The menu slug given to
+	 * fs_dynamic_init() is SadAnalytics_Freemius_Privacy::SLUG, which PAGE_SLUG is
+	 * defined from. The pattern also matches SadAnalytics' dashboard and
 	 * Settings, whose slugs are PAGE_SLUG and PAGE_SLUG-settings. Anchored on "_page_"
 	 * and the end, so a page whose slug only contains PAGE_SLUG is not one.
 	 *
@@ -309,12 +246,14 @@ class SadAnalytics_Freemius {
 	}
 
 	/**
-	 * The Freemius account page's URL for a site that has opted in, else ''.
+	 * The Freemius account page's URL for a site connected to Freemius, else ''.
 	 *
-	 * Freemius only builds an account for a site that opted in. It keeps it (so
-	 * this keeps returning the URL) after the site pauses sharing with the Opt Out
-	 * link on the Plugins page; a Disconnect on the account page deletes it, and
-	 * this then returns ''. A site that skipped has no account page to link to.
+	 * A site is connected by the opt-in, and also when a plugin that extends this
+	 * one activates its own Freemius account (the SDK then registers this plugin
+	 * too). Freemius keeps the account (so this keeps returning the URL) after the
+	 * site pauses sharing with the Opt Out link on the Plugins page; a Disconnect
+	 * on the account page deletes it, and this then returns ''. A site that
+	 * skipped and was not connected that way has no account page to link to.
 	 *
 	 * @since 1.3.0
 	 * @return string
@@ -327,10 +266,40 @@ class SadAnalytics_Freemius {
 	}
 
 	/**
+	 * The Freemius module slugs whose notices are SadAnalytics' own: this plugin's
+	 * (OWN_NOTICE_MANAGER_IDS), always, plus any slug a companion plugin names on the
+	 * sadanalytics_own_notice_manager_ids filter. Anything but a non-empty string, and
+	 * repeats, are dropped: notice_manager_id() answers '' for a manager it cannot
+	 * read, which must stay foreign.
+	 *
+	 * @since 1.3.3
+	 * @return string[]
+	 */
+	public static function own_notice_manager_ids(): array {
+		/**
+		 * Filters the Freemius module slugs whose notices SadAnalytics keeps on its own
+		 * pages when it strips other notices there. A companion plugin with its own
+		 * Freemius module adds its slug. This plugin's own slug is kept whatever a
+		 * listener returns.
+		 *
+		 * @since 1.3.3
+		 * @param string[] $ids The module slugs, this plugin's first.
+		 */
+		$ids = apply_filters( 'sadanalytics_own_notice_manager_ids', self::OWN_NOTICE_MANAGER_IDS );
+		$ids = is_array( $ids ) ? array_filter(
+			$ids,
+			static function ( $id ) {
+				return is_string( $id ) && '' !== $id;
+			}
+		) : array();
+		return array_values( array_unique( array_merge( self::OWN_NOTICE_MANAGER_IDS, $ids ) ) );
+	}
+
+	/**
 	 * Whether an admin-notice callback is Freemius printing SadAnalytics' notices:
-	 * a method of the notice manager that belongs to the free plugin or to
-	 * SadAnalytics Pro (OWN_NOTICE_MANAGER_IDS). Freemius hooks each module's manager
-	 * as array( $manager, '_admin_notices_hook' ). SadAnalytics_Admin keeps these
+	 * a method of a notice manager whose module is SadAnalytics' own
+	 * (own_notice_manager_ids()). Freemius hooks each module's manager as
+	 * array( $manager, '_admin_notices_hook' ). SadAnalytics_Admin keeps these
 	 * callbacks when it strips other notices from SadAnalytics' pages.
 	 *
 	 * Reachable without the SDK: where FS_Admin_Notice_Manager is not declared (the
@@ -346,7 +315,7 @@ class SadAnalytics_Freemius {
 		if ( ! is_array( $callback ) || ! isset( $callback[0] ) || ! ( $callback[0] instanceof FS_Admin_Notice_Manager ) ) {
 			return false;
 		}
-		return in_array( self::notice_manager_id( $callback[0] ), self::OWN_NOTICE_MANAGER_IDS, true );
+		return in_array( self::notice_manager_id( $callback[0] ), self::own_notice_manager_ids(), true );
 	}
 
 	/**

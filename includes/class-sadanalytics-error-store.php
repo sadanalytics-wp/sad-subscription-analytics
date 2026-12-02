@@ -78,7 +78,7 @@ class SadAnalytics_Error_Store {
 
 		$level = isset( $record['level'] ) ? substr( (string) $record['level'], 0, 20 ) : 'error';
 		// Scrub PII (emails, provider keys, sensitive-named context keys) BEFORE the
-		// local INSERT, the same way the Sentry beacon does — the grouped error store
+		// local INSERT, the same way the Sentry report does — the grouped error store
 		// must not persist raw customer data.
 		$message = SadAnalytics_Sentry_Reporter::scrub( isset( $record['message'] ) ? (string) $record['message'] : '' );
 		$file    = isset( $record['file'] ) ? substr( (string) $record['file'], 0, 255 ) : '';

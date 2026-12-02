@@ -108,9 +108,9 @@ class SadAnalytics_Sync_Payments extends SadAnalytics_Batch_Processor {
 			// Drop transient fields after extraction — they're not persisted by the model.
 			// Explicit cleanup avoids carrying large provider metadata blobs through $batch.
 			// (`customer` was already stripped by backfill_customers() above.)
-			// `level_name` is the offline reader's equivalent of `description`;
-			// written literally, like its two neighbours, so this generic layer
-			// names no provider.
+			// `level_name` is a transient field a provider's reader can set in
+			// place of `description`; written literally, like its two neighbours,
+			// so this generic layer names no provider.
 			unset( $payment['description'], $payment['provider_metadata'], $payment['level_name'] );
 
 			// Append + advance cursor BEFORE the guard so re-entry resumes at the next item,

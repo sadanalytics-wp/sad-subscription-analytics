@@ -5,13 +5,9 @@
  * Two capabilities are granted dynamically via the user_has_cap filter and are
  * never persisted onto roles or users:
  *   - sadanalytics_view_analytics   : reports + read endpoints.
- *   - sadanalytics_manage_analytics : settings, providers, sync, manual payments.
+ *   - sadanalytics_manage_analytics : settings, providers, sync and every other endpoint.
  *
  * The core grants both to every user with manage_options and to nobody else.
- * Choosing who can see SadAnalytics is SadAnalytics Pro's (1.3.0): its own user_has_cap filter
- * runs after this one and applies the Access list it keeps. The core keeps no
- * list and holds no code that waits for the add-on; until 1.3.0 the list, its
- * store and its enforcement lived here.
  *
  * @package Sad_Subscription_Analytics
  * @since   1.2.23
@@ -25,8 +21,6 @@ if ( ! defined( 'ABSPATH' ) ) {
  * SadAnalytics access-control capability resolver.
  *
  * @since 1.2.23
- * @since 1.3.0 The Access list (store, resolver, escape-hatch filter) moved to
- *              SadAnalytics Pro; this class grants the capabilities by manage_options.
  */
 class SadAnalytics_Access {
 
@@ -55,10 +49,6 @@ class SadAnalytics_Access {
 	 *              capabilities. user_has_cap runs for every capability check,
 	 *              front end included, and the map it returns serves only the
 	 *              check in hand, so nothing else needs SadAnalytics' capabilities added.
-	 *              This keeps is_enforced()'s filter, and the admin class it
-	 *              loads, off every other check.
-	 * @since 1.3.0 Grants by manage_options alone; SadAnalytics Pro's own filter applies
-	 *              its Access list after this one (is_enforced() went with it).
 	 * @param array   $allcaps The user's capability map.
 	 * @param array   $caps    Required primitive caps.
 	 * @param array   $args    [ requested_cap, user_id, ... ] (unused).

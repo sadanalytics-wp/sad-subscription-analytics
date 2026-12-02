@@ -1,8 +1,8 @@
 <?php
 /**
  * Shared report toolbar: range picker + filter chips + group-by + search, plus
- * the sadanalytics_report_toolbar seam where the SadAnalytics Pro add-on renders its Export CSV
- * button (the export moved out of the free core at Milestone 4b).
+ * an actions slot where the sadanalytics_report_toolbar action lets another
+ * plugin print its own buttons.
  *
  * Expects in scope: $sadanalytics_report, $sadanalytics_report_filters, $sadanalytics_range_preset,
  * $sadanalytics_range_start, $sadanalytics_range_end, $sadanalytics_range_forward, $sadanalytics_group_current,
@@ -22,14 +22,15 @@ $sadanalytics_group_labels = array(
 	SadAnalytics_Report_Group::GROUP_INTERVAL       => __( 'Billing interval', 'sad-subscription-analytics' ),
 	SadAnalytics_Report_Group::GROUP_TENURE_BAND    => __( 'Tenure', 'sad-subscription-analytics' ),
 	SadAnalytics_Report_Group::GROUP_MONTH          => __( 'Month', 'sad-subscription-analytics' ),
-	SadAnalytics_Report_Group::GROUP_DUE_MONTH      => __( 'Due month', 'sad-subscription-analytics' ),
-	SadAnalytics_Report_Group::GROUP_DUE_WEEK       => __( 'Due week', 'sad-subscription-analytics' ),
 	SadAnalytics_Report_Group::GROUP_TYPE           => __( 'Type', 'sad-subscription-analytics' ),
 	SadAnalytics_Report_Group::GROUP_TENURE         => __( 'New vs returning', 'sad-subscription-analytics' ),
 	SadAnalytics_Report_Group::GROUP_PAYMENT_METHOD => __( 'Payment method', 'sad-subscription-analytics' ),
 	SadAnalytics_Report_Group::GROUP_REFERRAL       => __( 'Referral source', 'sad-subscription-analytics' ),
 	SadAnalytics_Report_Group::GROUP_TRIAL_SOURCE   => __( 'Trial source', 'sad-subscription-analytics' ),
 );
+// A report labels the dimensions of its own (SadAnalytics_Report::group_options());
+// `+` keeps the core label of every core dimension.
+$sadanalytics_group_labels += (array) $sadanalytics_report->group_options();
 $sadanalytics_group_id = 'sadanalytics-group-' . sanitize_html_class( $sadanalytics_report->id() );
 ?>
 <div class="sadanalytics-report-toolbar" data-sadanalytics-report-toolbar data-report="<?php echo esc_attr( $sadanalytics_report->id() ); ?>">
@@ -58,29 +59,15 @@ $sadanalytics_group_id = 'sadanalytics-group-' . sanitize_html_class( $sadanalyt
 		<input type="search" class="sadanalytics-report-q" value="<?php echo esc_attr( isset( $sadanalytics_report_q ) ? $sadanalytics_report_q : '' ); ?>" placeholder="<?php esc_attr_e( 'Search', 'sad-subscription-analytics' ); ?>" data-sadanalytics-search>
 	</div>
 
-	<div class="sadanalytics-report-export">
-		<?php
+	<div class="sadanalytics-report-actions"><?php
 		/**
-		 * Fires in the report toolbar, where add-ons render extra buttons. The
-		 * SadAnalytics Pro add-on's SadAnalytics_Report_Export listener renders the "Export CSV"
-		 * button here (Milestone 4b). Without it, the free core renders the
-		 * Pro button below instead.
+		 * Fires in the report toolbar's actions slot, where another plugin prints
+		 * extra buttons. Nothing listens in this plugin, so the slot is empty.
 		 *
 		 * @since 1.3.0
+		 * @since 1.3.3 Its slot's class is .sadanalytics-report-actions.
 		 * @param array $context { report: string, filters: array }.
 		 */
 		do_action( 'sadanalytics_report_toolbar', array( 'report' => $sadanalytics_report->id(), 'filters' => $sadanalytics_report_filters ) );
-
-		// Export is Pro (decision D3). While no add-on claims it, show a Pro
-		// button linking to the pricing page, as Manual Payments and Upcoming
-		// Payments show Pro pages (decision D5). It looks like Pro's working
-		// button plus a Pro tag, and explains itself in the
-		// Dashboard's explainer bubble (.sadanalytics-tip) on hover and keyboard focus. The link leaves the site, so it carries data-sadanalytics-upsell: the report script must never add the search text or the filters to it.
-		if ( ! SadAnalytics_Admin_Pages::is_feature_claimed( SadAnalytics_Admin_Pages::FEATURE_EXPORT ) ) :
-			?>
-			<span class="sadanalytics-tip sadanalytics-pro-tip"><a class="sadanalytics-btn sadanalytics-btn-ghost sadanalytics-btn-pro" href="<?php echo esc_url( sadanalytics_pro_url() ); ?>" target="_blank" rel="noopener noreferrer" data-sadanalytics-upsell aria-describedby="sadanalytics-export-pro-tip"><?php esc_html_e( 'Export CSV', 'sad-subscription-analytics' ); ?> <span class="sadanalytics-pro-tag"><?php esc_html_e( 'Pro', 'sad-subscription-analytics' ); ?></span></a><span class="sadanalytics-tip-bubble" role="tooltip" id="sadanalytics-export-pro-tip"><?php esc_html_e( 'Exporting to CSV is a Pro feature', 'sad-subscription-analytics' ); ?></span></span>
-			<?php
-		endif;
-		?>
-	</div>
+		?></div>
 </div>

@@ -18,7 +18,7 @@ $sadanalytics_historical_sync_months = SadAnalytics_Sync_Settings::get_historica
 
 // Connected provider display name — resolved provider-agnostically. Use the
 // onboarding-supported (credential-based) provider, NOT just any active one, so a
-// credential-free connector (PMPro/manual) does not get named as the sync source.
+// credential-free provider (the manual source) does not get named as the sync source.
 // Before the provider is connected, fall back to the first supported type, then a
 // generic label. The provider name string itself lives only in the provider class.
 $sadanalytics_provider = sadanalytics()->provider_manager->get_active_onboarding_provider();

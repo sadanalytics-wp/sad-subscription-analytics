@@ -41,7 +41,7 @@ $sadanalytics_chip = static function ( $name, array $options, $current, $all_lab
 };
 
 // Customer tab — All / Subscribers / One-time / Unmatched. The placeholder
-// option ('') resolves to "all" in SadAnalytics_CSV_Export::build_customers_where().
+// option ('') resolves to "all" in SadAnalytics_List_Sql::build_customers_where().
 if ( in_array( SadAnalytics_Customer_Tab::URL_PARAM, $sadanalytics_fk, true ) ) {
 	$sadanalytics_opts = array(
 		SadAnalytics_Customer_Tab::TAB_SUBSCRIBERS => SadAnalytics_Customer_Tab::label_for( SadAnalytics_Customer_Tab::TAB_SUBSCRIBERS ),
@@ -119,7 +119,7 @@ if ( in_array( SadAnalytics_Admin_Pages::URL_PARAM_CURRENCY, $sadanalytics_fk, t
 	}
 }
 
-// Payment method — only when the column has data (helper lands in M9).
+// Payment method — only when the column has data.
 if ( in_array( SadAnalytics_Admin_Pages::URL_PARAM_METHOD, $sadanalytics_fk, true ) && method_exists( 'SadAnalytics_Admin_Pages', 'payment_method_options' ) ) {
 	$sadanalytics_chip( SadAnalytics_Admin_Pages::URL_PARAM_METHOD, SadAnalytics_Admin_Pages::payment_method_options(), isset( $sadanalytics_cur[ SadAnalytics_Admin_Pages::URL_PARAM_METHOD ] ) ? $sadanalytics_cur[ SadAnalytics_Admin_Pages::URL_PARAM_METHOD ] : '', __( 'All methods', 'sad-subscription-analytics' ) );
 }

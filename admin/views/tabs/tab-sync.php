@@ -36,13 +36,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</div>
 
 				<div class="sadanalytics-set-field">
-					<label class="sadanalytics-set-field-label" for="sadanalytics-historical-limit"><?php esc_html_e( 'Historical data limit', 'sad-subscription-analytics' ); ?></label>
+					<label class="sadanalytics-set-field-label" for="sadanalytics-historical-limit"><?php esc_html_e( 'How far back to sync', 'sad-subscription-analytics' ); ?></label>
 					<select id="sadanalytics-historical-limit" name="historical_sync_months" class="sadanalytics-select">
 						<?php foreach ( SadAnalytics_Sync_Settings::historical_months_options() as $sadanalytics_months => $sadanalytics_label ) : ?>
 							<option value="<?php echo esc_attr( $sadanalytics_months ); ?>" <?php selected( $sadanalytics_historical_sync_months, $sadanalytics_months ); ?>><?php echo esc_html( $sadanalytics_label ); ?></option>
 						<?php endforeach; ?>
 					</select>
-					<span class="sadanalytics-set-field-hint"><?php esc_html_e( 'How far back to import data on the first full sync.', 'sad-subscription-analytics' ); ?></span>
+					<span class="sadanalytics-set-field-hint"><?php esc_html_e( 'Applies to every full sync: the first one, Sync now and the monthly re-sync.', 'sad-subscription-analytics' ); ?></span>
 				</div>
 			</div>
 

@@ -372,7 +372,7 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 	 */
 	private function probe_scopes() {
 		/**
-		 * Filters the list of Stripe resources SadAnalytics probes for read access at
+		 * Filters the list of Stripe resources probed for read access at
 		 * connect time. Keys are Stripe SDK class FQNs; values are scope-label
 		 * slugs that map to translated human labels via {@see scope_labels()}.
 		 * Filter additions whose slug is not in the core label map will be
@@ -659,7 +659,7 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 	}
 
 	/**
-	 * Map a Stripe SDK exception to a SadAnalytics provider WP_Error code.
+	 * Map a Stripe SDK exception to a provider WP_Error code.
 	 *
 	 * @since 1.0.0
 	 * @param \Exception $e Stripe SDK exception caught during a paginated fetch.
@@ -1191,7 +1191,7 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 
 	/**
 	 * Per-period gross cents for a single subscription item (NOT monthly-normalized):
-	 * tiered-licensed priced from the tier table, flat = unit_amount * qty, metered = 0
+	 * tiered (not metered) priced from the tier table, flat = unit_amount * qty, metered = 0
 	 * (usage-based, no committed amount). Sets $unpriceable (by ref) true only when a
 	 * tiered item's tier table could not be fetched.
 	 *
@@ -1354,7 +1354,7 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 			'is_subscription_payment'  => ( null !== $provider_sub_id ) ? 1 : 0,
 			'payment_date'             => gmdate( 'Y-m-d H:i:s', $charge->created ),
 			// Payment instrument type (e.g. card, sepa_debit). Inline on the Charge,
-			// no expand needed. Manual sources (1.5.2) write their own value.
+			// no expand needed.
 			'payment_method'           => ( is_object( $charge->payment_method_details ) && isset( $charge->payment_method_details->type ) )
 				? substr( (string) $charge->payment_method_details->type, 0, 30 )
 				: null,
@@ -1418,8 +1418,8 @@ class SadAnalytics_Provider_Stripe extends SadAnalytics_Provider_Base {
 	 * Absolute path to the Stripe-specific onboarding connect partial.
 	 *
 	 * @since 1.0.0
-	 * @since 1.3.1 Renamed from connect/stripe.php: WordPress.org's automated review
-	 *              flagged that template as a bundled library, most likely because of
+	 * @since 1.3.1 Renamed from connect/stripe.php: an automated library check
+	 *              took that template for a bundled library, most likely because of
 	 *              its name (tests/test-library-lookalike-filenames.php).
 	 * @return string
 	 */

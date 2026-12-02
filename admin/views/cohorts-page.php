@@ -28,8 +28,8 @@ if ( $sadanalytics_is_configured ) {
 }
 // User-meta object cache already warmed by SadAnalytics_Admin_Pages::page_context() above.
 
-// get_combined_snapshot() returns a FLAT [ key => int|null ] map (unlike the nested
-// get_snapshot() shape), so read keys directly via this local closure.
+// get_combined_snapshot() returns a FLAT [ key => int|null ] map, so read keys
+// directly via this local closure.
 $sadanalytics_dash_v = static function ( $key, $default = null ) use ( $sadanalytics_snapshot ) {
 	return ( isset( $sadanalytics_snapshot[ $key ] ) && null !== $sadanalytics_snapshot[ $key ] ) ? $sadanalytics_snapshot[ $key ] : $default;
 };

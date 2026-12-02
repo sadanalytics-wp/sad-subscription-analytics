@@ -4,18 +4,15 @@
  *
  * Opened by the hero's "Set a target" link or its gap-to-target caption
  * (data-sadanalytics-target-open, hero.php), wired in admin-dashboard.js. Rendered as a
- * page-level sibling AFTER `.sadanalytics-shell` closes -- the same placement precedent
- * as the Manual Payments modals (admin/views/manual-page.php includes its
- * modal partials after `.sadanalytics-shell` closes too, still inside `.wrap`) -- which
- * is why `.sadanalytics-target-modal` must ALSO be added to admin-components.css's
- * form-control `:is(...)` scope lists alongside `.sadanalytics-onboarding-modal` /
- * `.sadanalytics-manual-modal`, or its input renders unstyled.
+ * page-level sibling AFTER `.sadanalytics-shell` closes, still inside `.wrap` --
+ * which is why `.sadanalytics-target-modal` must ALSO be added to admin-components.css's
+ * form-control `:is(...)` scope lists alongside `.sadanalytics-onboarding-modal`, or its
+ * input renders unstyled.
  *
  * Posts the shared SadAnalytics_Ajax_Handler::ACTION_SAVE_TARGET_MRR endpoint (Task 17)
  * WITHOUT the `onboarding` flag (that flag is the wizard step's path, Task 18),
- * then reloads the page on success so the hero re-renders server-side --
- * matches the Manual page's postReload convention and avoids a client-side
- * duplicate of sadanalytics_render_target_gap()'s formatting.
+ * then reloads the page on success so the hero re-renders server-side, which
+ * avoids a client-side duplicate of sadanalytics_render_target_gap()'s formatting.
  *
  * Expects in scope (set earlier in dashboard-page.php's top-level script,
  * before this include -- an `include` shares the caller's variable scope, so

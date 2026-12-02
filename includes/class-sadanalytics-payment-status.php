@@ -15,12 +15,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class SadAnalytics_Payment_Status
  *
  * Constants matching the values written to `wp_sadanalytics_payments.status` by the
- * Stripe normaliser (Phase 7+) and the PMPro reader. Plus a SQL/PHP helper
- * pair for the "signed amount" convention used by Transactions display + CSV
- * export — refunds appear as negative cents.
+ * Stripe normaliser (Phase 7+). Plus a SQL/PHP helper
+ * pair for the "signed amount" convention used by the Transactions report —
+ * refunds appear as negative cents.
  *
  * As of 1.2.33, `REFUNDED` is a DISPLAY token only, never a stored status.
- * Both providers write `succeeded` for a refunded charge and record the
+ * A provider writes `succeeded` for a refunded charge and records the
  * refund in `wp_sadanalytics_payments.refunded_amount`; `refunded_amount` is the
  * single source of truth for "was this refunded, and how much". The signed-
  * amount helpers below key off `refunded_amount`, not `status`.
@@ -117,8 +117,9 @@ class SadAnalytics_Payment_Status {
 	 * SQL expression for the "signed amount in cents" convention: amount net
 	 * of any refund. A row with amount=7000 and refunded_amount=700 reads as
 	 * 6300; a never-refunded row (refunded_amount NULL) reads as its full
-	 * amount. Used by Transactions display + CSV export so both render the
-	 * same net-of-refund amounts inline.
+	 * amount. Shared by the Transactions report's amount column, the dashboard's
+	 * cash figures and the Revenue report, so each shows the same
+	 * net-of-refund amount.
 	 *
 	 * @since 1.0.0
 	 * @since 1.2.33 Re-keyed on refunded_amount instead of status.

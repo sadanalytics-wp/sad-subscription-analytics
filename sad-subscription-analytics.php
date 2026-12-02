@@ -3,7 +3,7 @@
  * Plugin Name:       Sad Subscription Analytics
  * Plugin URI:        https://sadanalytics.com
  * Description:       MRR, churn, LTV and cohorts for your subscription business, right inside WordPress.
- * Version:           1.3.2
+ * Version:           1.3.3
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Sadik Bhimani
@@ -22,43 +22,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Freemius SDK bootstrap (task 1A.21). sadanalytics_fs() is the accessor used across the
- * SadAnalytics Pro seam; the SDK powers the opt-in (install analytics + email channel)
- * and, through its Add-Ons page, the in-admin route to buying SadAnalytics Pro
- * (decision D5). Runs early, right after the direct-access guard, so Freemius
- * hooks register before the rest of boot. The add-on waits on the sadanalytics_fs_loaded
- * action below before initialising its own SDK (see addons/sadanalytics-pro/sadanalytics-pro.php).
+ * The Freemius SDK settings that decide what the SDK may contact. Loaded before the
+ * SDK starts, and before the requirement checks further down, so they hold even on a
+ * request where the rest of the plugin does not boot.
+ */
+require_once __DIR__ . '/includes/class-sadanalytics-freemius-privacy.php';
+
+/**
+ * Freemius SDK bootstrap. sadanalytics_fs() is the accessor for this plugin's SDK
+ * instance, which runs the optional opt-in (install details and an email channel).
+ * It runs early, before the rest of boot, so the SDK's hooks register first. Its
+ * settings, and the filters registered the moment it starts, are
+ * SadAnalytics_Freemius_Privacy's; how the opt-in screen and the SDK's notices look,
+ * and where those notices show, is SadAnalytics_Freemius's. A companion plugin with
+ * its own Freemius module can wait on the sadanalytics_fs_loaded action below before
+ * starting its SDK.
  *
- * has_addons is TRUE (Freemius generated false): SadAnalytics Pro is a registered add-on
- * of this plugin (id 39879), and that flag, with the Add-Ons entry on, is what surfaces
- * the in-admin purchase of SadAnalytics Pro. After a purchase the page offers a download,
- * not an install: as a WordPress.org plugin (is_org_compliant) this plugin may not install
- * code from elsewhere (the SDK's is_allowed_to_install()). Confirm on the live sandbox
- * test (tracker 2.6a).
- *
- * The SDK's menu entries are set off except Add-Ons, so the SadAnalytics menu holds
- * SadAnalytics' pages plus Add-Ons (owner's decision 2026-09-29; Add-Ons turned on
- * 2026-11-11 for the release that puts SadAnalytics Pro on sale). With it on, the SDK
- * also adds an Add-Ons link to this plugin's row on the Plugins screen; neither shows
- * while the opt-in is still unanswered. Pricing and affiliation are set off too, so an
- * affiliate programme or a paid plan added in the Freemius dashboard cannot add a menu
- * entry (the SDK's affiliate-programme notice is turned off separately, in
- * SadAnalytics_Freemius::init()).
- * Account stays reachable, unlisted, from the Settings Diagnostics tab
- * (SadAnalytics_Freemius::account_url()), and its tab bar links to Add-Ons. Contact is
- * off because free users are supported on the WordPress.org forum. The Add-Ons page
- * lists SadAnalytics Pro once, in the Freemius dashboard, its plans are released and
- * "Show add-on in the WP Admin Add-Ons marketplace" is on, and up to a day later on a
- * live site, which caches the list for 24 hours; until then it can only say it failed
- * to load the list. So release this plugin only after SadAnalytics Pro is listed. After
- * the opt-in or a skip the SDK lands on this top-level menu's page, the SadAnalytics
- * dashboard, by default.
- *
- * Skipped under the WordPress PHPUnit suite (WP_TESTS_DOMAIN defined), so the suites,
- * the add-on's included (its test bootstrap requires this file), run SadAnalytics without
- * the Freemius SDK. The add-on skips its own SDK the same way, which is what keeps
- * SadAnalytics_Pro_Licence at its no-Freemius default there. The real SDK behaviour is
- * checked live on the licensed dev site, not in unit tests.
+ * Skipped under the WordPress PHPUnit suite (WP_TESTS_DOMAIN defined), so the suites
+ * run SadAnalytics without the Freemius SDK; tests/test-freemius-privacy.php pins, from
+ * this file's tokens, what sadanalytics_fs() hands the SDK. The SDK's own behaviour is
+ * checked on a test site.
  */
 if ( ! defined( 'WP_TESTS_DOMAIN' ) && ! function_exists( 'sadanalytics_fs' ) ) {
 	/**
@@ -73,28 +56,8 @@ if ( ! defined( 'WP_TESTS_DOMAIN' ) && ! function_exists( 'sadanalytics_fs' ) ) 
 		if ( ! isset( $sadanalytics_fs ) ) {
 			require_once dirname( __FILE__ ) . '/vendor/freemius/start.php';
 
-			$sadanalytics_fs = fs_dynamic_init(
-				array(
-					'id'               => '39878',
-					'slug'             => 'sad-subscription-analytics',
-					'premium_slug'     => 'sad-subscription-analytics-premium',
-					'type'             => 'plugin',
-					'public_key'       => 'pk_459e369bdadd9eb1d5a1cb321bc5b',
-					'is_premium'       => false,
-					'has_addons'       => true,
-					'has_paid_plans'   => false,
-					'is_org_compliant' => true,
-					'menu'             => array(
-						'slug'        => 'sad-subscription-analytics',
-						'account'     => false,
-						'contact'     => false,
-						'support'     => false,
-						'addons'      => true,
-						'pricing'     => false,
-						'affiliation' => false,
-					),
-				)
-			);
+			$sadanalytics_fs = fs_dynamic_init( SadAnalytics_Freemius_Privacy::config() );
+			SadAnalytics_Freemius_Privacy::register( $sadanalytics_fs );
 		}
 
 		return $sadanalytics_fs;
@@ -102,7 +65,12 @@ if ( ! defined( 'WP_TESTS_DOMAIN' ) && ! function_exists( 'sadanalytics_fs' ) ) 
 
 	// Init Freemius.
 	sadanalytics_fs();
-	// Signal to the SadAnalytics Pro add-on that the parent SDK is initiated.
+	/**
+	 * Fires once this plugin's Freemius instance has started, so a companion plugin
+	 * with its own Freemius module can start its SDK after this one.
+	 *
+	 * @since 1.3.0
+	 */
 	do_action( 'sadanalytics_fs_loaded' );
 }
 
@@ -401,11 +369,11 @@ if ( file_exists( SADANALYTICS_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
  * Plugin version.
  *
  * Defined only once every guard above has passed (PHP version, PHP extensions,
- * Composer, Action Scheduler): SadAnalytics Pro takes this constant as the sign that
- * the core has loaded, so defining it before a guard returned would let Pro run
- * against a core whose classes never loaded (a fatal error on every request).
+ * Composer, Action Scheduler), so its presence means none of them stopped the
+ * plugin from loading. A plugin that extends this one can check it before using
+ * this plugin's classes.
  */
-define( 'SADANALYTICS_VERSION', '1.3.2' );
+define( 'SADANALYTICS_VERSION', '1.3.3' );
 
 /**
  * Load the autoloader.

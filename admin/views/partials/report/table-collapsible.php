@@ -39,7 +39,7 @@ $sadanalytics_ranges         = array();
 $sadanalytics_any_expandable = false;
 foreach ( (array) $sadanalytics_rows as $sadanalytics_probe ) {
 	$sadanalytics_gk                = (string) $sadanalytics_probe['grp_key'];
-	$sadanalytics_ranges[ $sadanalytics_gk ] = SadAnalytics_Report_Group::key_to_range( $sadanalytics_group, $sadanalytics_gk );
+	$sadanalytics_ranges[ $sadanalytics_gk ] = SadAnalytics_Report_Group::key_to_range( $sadanalytics_group, $sadanalytics_gk, $sadanalytics_report );
 	if ( '' !== $sadanalytics_ranges[ $sadanalytics_gk ]['start'] ) {
 		$sadanalytics_any_expandable = true;
 	}

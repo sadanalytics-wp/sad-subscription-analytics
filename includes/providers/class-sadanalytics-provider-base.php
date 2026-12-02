@@ -430,12 +430,12 @@ abstract class SadAnalytics_Provider_Base implements SadAnalytics_Provider_Inter
 	 * lookup thereafter. The row is what get_active_providers() reads, so a
 	 * provider without one is registered in memory but invisible to sync.
 	 *
-	 * CONTRACT FOR EAGER-ROW CONNECTORS: connect() is called here with an
+	 * CONTRACT FOR EAGER-ROW PROVIDERS: connect() is called here with an
 	 * EXPLICIT empty array. SadAnalytics_Provider_Stripe, this class's own abstract
 	 * declaration and SadAnalytics_Provider_Interface all declare
 	 * connect( array $credentials ) with NO default, so a provider that copies
-	 * that signature and declares `eager_row => true` must still succeed with no
-	 * credentials. A credential-requiring provider must not use an eager row.
+	 * that signature and boots with an eager row (boot()'s $eager_row) must still
+	 * succeed with no credentials. A credential-requiring provider must not use an eager row.
 	 *
 	 * @since 1.2.33 Moved up from the providers that held byte-identical copies.
 	 * @return int Provider row id, or 0 on failure.
@@ -465,18 +465,18 @@ abstract class SadAnalytics_Provider_Base implements SadAnalytics_Provider_Inter
 	/**
 	 * The single switch-on sequence for every provider.
 	 *
-	 * NO PROVIDER OVERRIDES THIS, not even PMPro. All variation lives in the
-	 * connector descriptor ($eager_row) and in register_listeners(), so there is
-	 * no per-provider sequence left to get wrong. That is the mechanism behind
-	 * the recorded production failure where PMPro registered without its row and
-	 * silently never synced.
+	 * NO PROVIDER OVERRIDES THIS. All variation lives in boot()'s $eager_row
+	 * argument and in register_listeners(), so there is no per-provider sequence
+	 * left to get wrong. That is the mechanism behind the recorded production
+	 * failure where a provider registered without its row and silently never
+	 * synced.
 	 *
 	 * Order is load-bearing: the row is created BEFORE register(), matching the
 	 * sequence the two hand-rolled switch-on copies used before this existed.
 	 *
 	 * A failed eager row (e.g. connect() hits a DB write error) is logged but
 	 * does NOT stop registration: the provider still registers in memory, which
-	 * is correct because boot_enabled_connectors() runs on every request, so
+	 * is correct because providers boot on every request, so
 	 * the next request's ensure_provider_row() retries, and
 	 * get_active_providers() already skips a provider with no row in the
 	 * meantime. Without the log, that failure is invisible — the recorded

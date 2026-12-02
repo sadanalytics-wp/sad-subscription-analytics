@@ -17,7 +17,8 @@ global $wpdb;
 
 /**
  * Opt-in data removal. Default OFF so "delete + reinstall" troubleshooting never
- * destroys irreplaceable manual-payment data. Read directly (autoloading is not
+ * destroys data a fresh sync cannot bring back, such as the referral sources an
+ * admin tagged. Read directly (autoloading is not
  * guaranteed during uninstall).
  */
 $sadanalytics_settings = get_option( 'sadanalytics_settings', array() );

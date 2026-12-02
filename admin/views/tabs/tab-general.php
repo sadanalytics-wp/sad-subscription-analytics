@@ -4,7 +4,8 @@
  *
  * Primary currency (read-only, detected), optional exchange-rate API key (shown
  * only when multiple currencies are detected), Trial Roles multi-select chips
- * (power the Dashboard's Trial -> paid conversion metric), and Debug mode.
+ * (power the Dashboard's Trial -> paid conversion metric), and Debug mode;
+ * at its foot, the plain line naming the separate plugin, with a link to its page.
  *
  * Variables inherited from settings-page.php:
  *   @var bool     $sadanalytics_multi_currency_detected
@@ -129,4 +130,9 @@ $sadanalytics_referral_sources = isset( $sadanalytics_referral_source_list ) && 
 			</div>
 		</div>
 	</div>
+
+	<p class="sadanalytics-set-desc">
+		<?php esc_html_e( 'SadAnalytics Pro is a separate paid plugin that adds CSV export, an upcoming payments report, manual payments, access control and membership-plugin connectors.', 'sad-subscription-analytics' ); ?>
+		<a href="<?php echo esc_url( sadanalytics_pro_url() ); ?>"><?php esc_html_e( 'About SadAnalytics Pro', 'sad-subscription-analytics' ); ?></a>
+	</p>
 </div>

@@ -1,13 +1,14 @@
 <?php
 /**
- * Dashboard "Trial -> paid conversion" panel (Admin UI Redesign). Surfaces the
- * WP-signup conversion metric (wp_signup_conversion_bps) computed every metrics
- * run: of the WordPress users who registered 30-90 days ago holding a selected
- * Trial Role, how many became paying customers. Driven by the Trial Roles
- * multi-select in Settings -> General.
+ * Dashboard "Trial -> paid conversion" panel (Admin UI Redesign). Shows the
+ * WP-signup conversion rate (of the WordPress users who registered 30-90 days
+ * ago holding a selected Trial Role, how many became paying customers; driven
+ * by the Trial Roles multi-select in Settings -> General) and, beside it, the
+ * provider trial rate (native provider trials that became paying).
  *
  * Expects in scope: $sadanalytics_conv_bps (int|null rate in basis points),
- * $sadanalytics_conv_meta (array: numerator, denominator, trial_roles, insufficient_data).
+ * $sadanalytics_conv_meta (array: numerator, denominator, trial_roles, insufficient_data),
+ * $sadanalytics_prov_conv_bps (int|null provider trial rate in basis points).
  *
  * @package Sad_Subscription_Analytics
  */

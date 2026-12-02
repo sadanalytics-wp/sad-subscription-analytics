@@ -106,7 +106,6 @@ class SadAnalytics_Metric_Tips {
 			'conversions-range'   => __( 'Trial accounts that converted to paying customers inside the selected range.', 'sad-subscription-analytics' ),
 			'conv-provider-rate'  => __( 'Of the native provider trials that ended in the selected range, the share that became paying customers.', 'sad-subscription-analytics' ),
 			'conv-wp-rate'        => __( 'Of the trial-role WordPress signups in the selected range, the share that have converted so far. Recent ranges read low because new signups have not had time to convert.', 'sad-subscription-analytics' ),
-			'expected-total'      => __( 'Total money expected from renewals in the forward window.', 'sad-subscription-analytics' ),
 
 			// Report column headers.
 			'revenue-adjustments' => __( 'The difference between your measured MRR and the movements we can explain. Usually plan changes made before SadAnalytics started recording upgrade and downgrade amounts. This shrinks over time.', 'sad-subscription-analytics' ),

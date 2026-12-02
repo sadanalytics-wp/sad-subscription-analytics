@@ -1,6 +1,6 @@
 <?php
 /**
- * Pure tiered-price math for Stripe `billing_scheme=tiered` licensed prices.
+ * Pure tiered-price math for Stripe `billing_scheme=tiered` prices (not metered).
  *
  * @package Sad_Subscription_Analytics
  */

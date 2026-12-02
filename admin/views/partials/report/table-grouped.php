@@ -69,12 +69,11 @@ $sadanalytics_emit_subtotal = static function ( $grp_label, $subs, $cols, $sum_k
 				<th class="<?php echo ( isset( $sadanalytics_def['align'] ) && 'right' === $sadanalytics_def['align'] ) ? 'sadanalytics-num' : ''; ?>"<?php echo $sadanalytics_th_aria ? ' aria-sort="' . esc_attr( $sadanalytics_th_aria ) . '"' : ''; ?>>
 				<?php if ( $sadanalytics_sortable ) : ?>
 					<?php
-					// First-click direction: dates descend first (newest/soonest is
-					// usually what a user wants to see first), everything else
-					// ascends. Decided here, server-side, from the column's own
-					// declared cell type -- never a per-column map in JS.
-					$sadanalytics_col_type    = isset( $sadanalytics_def['type'] ) ? (string) $sadanalytics_def['type'] : '';
-					$sadanalytics_initial_dir = in_array( $sadanalytics_col_type, array( 'date', 'due_date' ), true ) ? 'desc' : 'asc';
+					// First-click direction, decided server-side from the column's
+					// declared cell type (SadAnalytics_Report_Cell::first_sort_direction())
+					// -- never a per-column map in JS.
+					$sadanalytics_col_type    = isset( $sadanalytics_def['type'] ) ? (string) $sadanalytics_def['type'] : 'text';
+					$sadanalytics_initial_dir = SadAnalytics_Report_Cell::first_sort_direction( $sadanalytics_col_type, $sadanalytics_report );
 					?>
 					<button type="button" class="sadanalytics-sort"
 						data-sadanalytics-sort="<?php echo esc_attr( $sadanalytics_col_key ); ?>"
@@ -99,12 +98,12 @@ $sadanalytics_emit_subtotal = static function ( $grp_label, $subs, $cols, $sum_k
 		foreach ( $sadanalytics_rows as $sadanalytics_row ) :
 			$sadanalytics_grp_key = isset( $sadanalytics_row['grp_key'] ) ? (string) $sadanalytics_row['grp_key'] : '';
 			if ( '' !== $sadanalytics_group && null !== $sadanalytics_prev_grp && $sadanalytics_grp_key !== $sadanalytics_prev_grp ) {
-				$sadanalytics_emit_subtotal( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_prev_grp ), $sadanalytics_sub, $sadanalytics_cols, $sadanalytics_sum_keys, $sadanalytics_currency );
+				$sadanalytics_emit_subtotal( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_prev_grp, $sadanalytics_report ), $sadanalytics_sub, $sadanalytics_cols, $sadanalytics_sum_keys, $sadanalytics_currency );
 				$sadanalytics_sub = array_fill_keys( $sadanalytics_sum_keys, 0 );
 			}
 			if ( '' !== $sadanalytics_group && $sadanalytics_grp_key !== $sadanalytics_prev_grp ) :
 				?>
-				<tr class="sadanalytics-group-header"><td colspan="<?php echo (int) count( $sadanalytics_cols ); ?>"><?php echo esc_html( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_grp_key ) ); ?></td></tr>
+				<tr class="sadanalytics-group-header"><td colspan="<?php echo (int) count( $sadanalytics_cols ); ?>"><?php echo esc_html( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_grp_key, $sadanalytics_report ) ); ?></td></tr>
 				<?php
 			endif;
 			if ( '' !== $sadanalytics_group ) {
@@ -142,7 +141,7 @@ $sadanalytics_emit_subtotal = static function ( $grp_label, $subs, $cols, $sum_k
 		<?php endforeach; ?>
 		<?php
 		if ( '' !== $sadanalytics_group && null !== $sadanalytics_prev_grp ) {
-			$sadanalytics_emit_subtotal( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_prev_grp ), $sadanalytics_sub, $sadanalytics_cols, $sadanalytics_sum_keys, $sadanalytics_currency );
+			$sadanalytics_emit_subtotal( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_prev_grp, $sadanalytics_report ), $sadanalytics_sub, $sadanalytics_cols, $sadanalytics_sum_keys, $sadanalytics_currency );
 		}
 		?>
 	<?php endif; ?>

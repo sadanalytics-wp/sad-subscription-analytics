@@ -60,7 +60,7 @@ class SadAnalytics_Report_Cache {
 	 * Bump the cache version. Hooked to sadanalytics_sync_completed; invalidates every
 	 * report transient at once (the version is folded into every key).
 	 *
-	 * Read on every report/CSV/dashboard-flow request via version(), so it is
+	 * Read on every report/dashboard-flow request via version(), so it is
 	 * autoloaded (perf, audit B1.4): the very first creation seeds it directly
 	 * with autoload=yes; every later bump uses a 2-arg update_option(), which
 	 * preserves whatever autoload the row already has (rather than forcing it

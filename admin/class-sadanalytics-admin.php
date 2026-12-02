@@ -22,10 +22,13 @@ class SadAnalytics_Admin {
 	/**
 	 * Top-level admin page slug. Phase 13 spec requires this to remain stable —
 	 * renaming would break every `strpos( $screen->id, ... )` guard in admin code.
+	 * It is the plugin's Freemius slug too, so the SDK's pages are slugged from it;
+	 * defined from SadAnalytics_Freemius_Privacy::SLUG, which loads before the SDK.
 	 *
 	 * @since 1.0.0
+	 * @since 1.3.3 Defined from SadAnalytics_Freemius_Privacy::SLUG (same value).
 	 */
-	const PAGE_SLUG = 'sad-subscription-analytics';
+	const PAGE_SLUG = SadAnalytics_Freemius_Privacy::SLUG;
 
 	/**
 	 * Settings sub-page slug.
@@ -64,8 +67,8 @@ class SadAnalytics_Admin {
 	 * The admin screens, outside SadAnalytics' own pages, that show its two
 	 * site-wide notices ("needs to be configured" and "could not authenticate"):
 	 * the Plugins screen only. Both clear themselves once fixed. Not the
-	 * Dashboard: the wordpress.org pre-review (2026-11-09) flagged guideline 11,
-	 * "plugins should not hijack the admin dashboard".
+	 * Dashboard: WordPress.org's guideline 11 says "plugins should not hijack the
+	 * admin dashboard".
 	 *
 	 * @since 1.3.0
 	 */
@@ -119,13 +122,13 @@ class SadAnalytics_Admin {
 	 * data view and can confuse users (e.g. a WooCommerce Apple Pay warning on the
 	 * Dashboard). On SadAnalytics pages only, this removes every callback registered on the
 	 * admin-notice hooks whose owner is not SadAnalytics, leaving SadAnalytics' own notices intact,
-	 * including the ones Freemius prints through the free plugin's and SadAnalytics Pro's own
-	 * notice managers (SadAnalytics_Freemius::OWN_NOTICE_MANAGER_IDS).
+	 * including the ones Freemius prints through SadAnalytics' own notice managers
+	 * (SadAnalytics_Freemius::own_notice_manager_ids()).
 	 * SadAnalytics' "not configured" banner renders inline from the page template (not via
 	 * these hooks), so it is unaffected.
 	 *
 	 * @since 1.0.0
-	 * @since 1.3.0 Keeps the notices Freemius prints through the free plugin's and SadAnalytics Pro's own notice managers.
+	 * @since 1.3.0 Keeps the notices Freemius prints through SadAnalytics' own notice managers.
 	 * @return void
 	 */
 	public function suppress_foreign_notices() {
@@ -172,7 +175,7 @@ class SadAnalytics_Admin {
 	 * Anything else (other plugins, core nags, anonymous functions) is foreign.
 	 *
 	 * @since 1.0.0
-	 * @since 1.3.0 Recognises the free plugin's and SadAnalytics Pro's own Freemius notice managers.
+	 * @since 1.3.0 Recognises SadAnalytics' own Freemius notice managers.
 	 * @param string|array $callback The registered callback.
 	 * @return bool
 	 */
@@ -514,8 +517,6 @@ class SadAnalytics_Admin {
 			'connectedTest'       => __( 'Connected (Test)', 'sad-subscription-analytics' ),
 			'connectedLive'       => __( 'Connected (Live)', 'sad-subscription-analytics' ),
 			'notConnected'        => __( 'Not connected', 'sad-subscription-analytics' ),
-			/* translators: shown in the connector preview's Gateway column when a PMPro order has no gateway recorded. */
-			'noGateway'           => __( '(none)', 'sad-subscription-analytics' ),
 			'saveFailed'          => __( 'Failed to save settings.', 'sad-subscription-analytics' ),
 			'syncStarting'        => __( 'Starting sync...', 'sad-subscription-analytics' ),
 			'syncNow'             => __( 'Sync Now', 'sad-subscription-analytics' ),
@@ -534,7 +535,7 @@ class SadAnalytics_Admin {
 			'dismiss'             => __( 'Dismiss', 'sad-subscription-analytics' ),
 			'genericError'        => __( 'Something went wrong. Please try again.', 'sad-subscription-analytics' ),
 			// ONE shared money-format error for every interactive amount field
-			// (target MRR, manual add/edit) -- window.sadanalyticsShell.parseAmount()
+			// (the target MRR inputs) -- window.sadanalyticsShell.parseAmount()
 			// returns null for anything malformed and every caller shows this.
 			'invalidAmount'       => __( 'Enter an amount as digits with an optional decimal point, for example 1500 or 1,500.00.', 'sad-subscription-analytics' ),
 		);

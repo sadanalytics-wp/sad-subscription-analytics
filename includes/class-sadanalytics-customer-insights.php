@@ -249,11 +249,11 @@ class SadAnalytics_Customer_Insights {
 			// A row that already finished cancelling keeps both fields at the
 			// provider, so an unguarded read shows a churned customer a
 			// permanent past-dated "risk". The PENDING status filter in
-			// SadAnalytics_CSV_Export::build_customers_where() guards the same future-date
+			// SadAnalytics_List_Sql::build_customers_where() guards the same future-date
 			// condition (cancel_at >= UTC_TIMESTAMP()) AND carries the identical
 			// status exclusion (since 1.2.31), so an early-cancelled row with a
 			// stale future cancel_at is excluded from both this signal and the
-			// Pending filter that backs the Customers list, CSV and summary cards.
+			// Pending filter that backs the Customers list and summary cards.
 			if ( SadAnalytics_Subscription_Status::CANCELLED === $status ) {
 				continue;
 			}

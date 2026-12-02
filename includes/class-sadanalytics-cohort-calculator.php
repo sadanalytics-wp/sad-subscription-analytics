@@ -368,7 +368,7 @@ class SadAnalytics_Cohort_Calculator {
 
 		// The derived table `a` (the cohort anchor, the rule in the docblock) came from
 		// cohort_anchor_derived_sql() until 1.3.2, which had this statement as its only
-		// caller (the wordpress.org review flags SQL our own method returns). Its
+		// caller (a static SQL check cannot see inside SQL a method returns). Its
 		// placeholders, in order: the payments table, the provider id, the succeeded
 		// status, the earliest month, the subscriptions table and the provider id; then
 		// the outer join's subscriptions table and provider id. Pinned by

@@ -99,8 +99,6 @@
 .sadanalytics-status-badge.sadanalytics-st-failed   { background: #FEE2E2; color: #B42318; }
 .sadanalytics-status-pill.sadanalytics-st-pending,
 .sadanalytics-status-badge.sadanalytics-st-pending  { background: var(--sadanalytics-primary-light); color: var(--sadanalytics-primary-darker); }
-.sadanalytics-status-pill.sadanalytics-st-auto      { background: #DCFCE7; color: #15803D; }
-.sadanalytics-status-pill.sadanalytics-st-manual    { background: #FEF3C7; color: #B45309; }
 
 /* --- Provider mark --- */
 .sadanalytics-provider-mark {
@@ -112,6 +110,10 @@
 	border-radius: 4px;
 	font: 700 10px var(--sadanalytics-font-sans);
 	color: var(--sadanalytics-white);
+	/* The ground of a provider type with no rule of its own below, so no badge
+	   renders white-on-transparent. The same literal as .sadanalytics-pv-unknown,
+	   which tests/test-provider-mark-contrast.php measures and holds this to. */
+	background: #6E7788;
 	margin-right: 6px;
 	vertical-align: middle;
 }
@@ -124,15 +126,13 @@
    badges against whatever comes back, so changing that property re-measures the
    set rather than quietly invalidating the figures below.
    Measured against #FFFFFF: stripe 4.70, wc 5.50, manual 4.51, paypal 4.52
-   (light end; the dark end is 11.85), pmpro 4.52, unknown 4.51. Re-measure
-   before changing any of them; four of the six were below the bar until this
-   was fixed. */
+   (light end; the dark end is 11.85), unknown 4.51. Re-measure before
+   changing any of them; most were below the bar until this was fixed. */
 .sadanalytics-provider-mark.sadanalytics-pv-stripe { background: #635BFF; }
 .sadanalytics-provider-mark.sadanalytics-pv-manual { background: #0C857A; } /* manual / bank — distinct from card processors. 4.51:1 on white (was #0D9488, 3.74:1) */
 .sadanalytics-provider-mark.sadanalytics-pv-paypal { background: linear-gradient(135deg, #003087, #007EB4); } /* only the light end moved: 4.52:1 (was #009CDE, 3.08:1). The dark end is 11.85:1 already */
 .sadanalytics-provider-mark.sadanalytics-pv-woocommerce,
 .sadanalytics-provider-mark.sadanalytics-pv-wc { background: #7F54B3; }
-.sadanalytics-provider-mark.sadanalytics-pv-pmpro { background: #BC5B1B; } /* PMPro Connector — orange, distinct from every card-processor/manual hue above (fix round 1, task 35: was unstyled, rendering white-on-transparent). 4.52:1 on white (was #DD6B20, 3.39:1) */
 .sadanalytics-provider-mark.sadanalytics-pv-unknown { background: #6E7788; } /* ⚠ ITS OWN LITERAL, not var(--sadanalytics-text-4) -- that token still colours .sadanalytics-pagination-links .dots, .sadanalytics-drawer-wp-unmatched em, .sadanalytics-input:disabled and .sadanalytics-pw-toggle, so darkening it for this badge would restyle all four. 4.51:1 on white; this badge used to take the token's own value, and that token has since been darkened for its own AA failure -- SEPARATELY, and the two must stay separate. This is a badge GROUND measured under white lettering; that is a text COLOUR measured on light grounds. They move for different reasons and would only look aliasable by coincidence. */
 
 /* --- Detected badge --- */
@@ -539,43 +539,6 @@
 /* Small modifier */
 .sadanalytics-btn-sm { padding: 4px 10px; height: auto; font-size: 12px; }
 
-/* Pro upsell CTA — a navigable <a> that must out-specify the .sadanalytics-shell a
-   { color: inherit; text-decoration: none } reset (admin-common.css) to read as a
-   button-link. Shared by the dashboard "What SadAnalytics Pro adds" hint and the
-   Connectors-tab detected-host upsell (1A.2); it lives here, not in the
-   dashboard-only admin-dashboard.css, so it also loads on the Settings page.
-   Reuses the already-contrast-checked --sadanalytics-primary-dark on --sadanalytics-surface. */
-.sadanalytics-pro-hint-cta {
-	font-size: 13px; font-weight: 600; color: var(--sadanalytics-primary-dark);
-	border: 1px solid var(--sadanalytics-line-strong); border-radius: var(--sadanalytics-r-md);
-	padding: 6px 13px; background: var(--sadanalytics-surface); white-space: nowrap;
-	text-decoration: none; display: inline-block;
-}
-.sadanalytics-pro-hint-cta:hover { border-color: var(--sadanalytics-primary-mid); background: var(--sadanalytics-primary-tint); }
-/* A Pro button that links to the pricing page (1.3.0). The free plugin's Pro
-   Export link (.sadanalytics-btn-pro) keeps Pro's working-button look plus a Pro
-   tag, inside a .sadanalytics-tip wrapper whose bubble explains it; the
-   wrapper drops the "?" mark's spacing. SadAnalytics Pro's own export span
-   for a licence that is not current (.sadanalytics-btn-disabled) is greyed. */
-.sadanalytics-tip.sadanalytics-pro-tip { margin-left: 0; line-height: normal; }
-.sadanalytics-btn.sadanalytics-btn-disabled { color: var(--sadanalytics-ink-400); cursor: not-allowed; }
-.sadanalytics-pro-tag { font-family: var(--sadanalytics-font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 7px; border-radius: var(--sadanalytics-r-full); background: var(--sadanalytics-primary-soft); color: var(--sadanalytics-primary-darker); }
-/* Pro-feature placeholder page (admin/views/shared/pro-placeholder.php, 1.3.0):
-   the message sits in a card in the page content, below the SadAnalytics header. The
-   canvas matches .sadanalytics-report's (admin-reports.css, not loaded on these pages),
-   so the card lines up with a report's table. */
-.sadanalytics-pro-placeholder-canvas { max-width: 1320px; width: 100%; margin: 0 auto; padding: var(--sadanalytics-block-gap) 40px 64px; }
-/* Text on the left, the button on the right and centred on it, like the
-   Dashboard's "See what Pro adds" rows; on a narrow screen the button wraps
-   below the text. Two classes, so the padding outranks .sadanalytics-card's, which is
-   declared later in this file. */
-.sadanalytics-card.sadanalytics-pro-placeholder-card { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; padding: 28px 32px; }
-.sadanalytics-pro-placeholder-text { flex: 1 1 320px; min-width: 0; }
-.sadanalytics-pro-placeholder-title { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--sadanalytics-ink-900); }
-.sadanalytics-pro-placeholder-body { max-width: 640px; margin: 0; font-size: 14px; line-height: 1.55; color: var(--sadanalytics-ink-500); }
-.sadanalytics-shell a.sadanalytics-pro-hint-cta { color: var(--sadanalytics-primary-dark); }
-.sadanalytics-shell a.sadanalytics-pro-hint-cta:hover { color: var(--sadanalytics-primary-darker); }
-
 /* ============================================================
    Reporting redesign (Stage 1.5.1) — cards
    Reuses existing tokens (--sadanalytics-text / --sadanalytics-text-light / --sadanalytics-bg /
@@ -655,22 +618,6 @@
    this task's own .pill.st-* / .search removals: dead CSS renamed to a name
    nobody would ever reach is still dead CSS. */
 
-/* ---------- Status pills ----------
-   The 7 .pill.st-* subscription-status modifiers that used to live here were
-   DELETED (Task 28): re-derivation found zero markup usage anywhere in the
-   plugin -- the only `class="pill"` site (access/user-row.php, in SadAnalytics Pro
-   since 1.3.0) pairs it with is-manage/is-view, never with st-*. The st- prefix was a coincidental
-   collision with the real generated st-* family (status-pill.php), not a
-   second live consumer of it. Same call as Task 27's .seg/.toggle deletions:
-   dead CSS renamed to a name nobody would ever reach is still dead CSS. */
-.sadanalytics-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 22px; padding: 0 9px;
-  border-radius: var(--sadanalytics-r-full);
-  font-size: 12px; font-weight: 600;
-  border: 1px solid transparent;
-}
-
 /* ---------- Buttons ----------
    sadanalytics-plain-btn: namespaced from the bare .btn utility (Task 27). Kept
    DISTINCT from .sadanalytics-btn (a separate, visually different component family --
@@ -729,24 +676,26 @@
    --sadanalytics-line-strong border, --sadanalytics-r-md radius, shared focus ring. Selects
    reset native chrome and use a custom chevron so they read like
    the button, not the OS control. Scoped to the SadAnalytics roots so WP
-   core admin controls outside our UI are untouched. Checkboxes,
+   core admin controls outside our UI are untouched; markup rendered outside
+   .sadanalytics-shell, such as another plugin's modal, opts in by carrying
+   .sadanalytics-form-root on its root element (1.3.3). Checkboxes,
    radios, toggles, chips and segmented controls are intentionally
    excluded (they keep their own custom styling). One exception below:
    the compact mono date inputs inside the range-picker popover. (A second
    exception for the borderless input inside a .search pill was removed
    with .search itself, Task 28 -- that pill was dead markup.) */
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) .input,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) .sadanalytics-select,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) select,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input:not([type]),
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="text"],
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="email"],
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="search"],
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="number"],
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="url"],
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="tel"],
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="password"],
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="date"] {
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) .input,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) .sadanalytics-select,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) select,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input:not([type]),
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="text"],
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="email"],
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="search"],
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="number"],
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="url"],
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="tel"],
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="password"],
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="date"] {
   height: 38px; min-height: 38px; padding: 0 12px;
   box-sizing: border-box;
   border: 1px solid var(--sadanalytics-line-strong);
@@ -784,13 +733,13 @@
    `rows="1"` or `rows="2"` field at 38px for no stated reason. Vertical padding
    is restored because the shared rule sets `0 12px`, which on a multi-line
    control puts the first row against the border. */
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) textarea.input {
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) textarea.input {
   height: auto;
   min-height: 0;
   padding: 8px 12px;
 }
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) .sadanalytics-select,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) select {
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) .sadanalytics-select,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) select {
   appearance: none; -webkit-appearance: none;
   padding-right: 34px;
   /* ⚠ THE CHEVRON'S STROKE IS A HAND-KEPT COPY OF --sadanalytics-ink-400, because a data
@@ -806,30 +755,30 @@
   background-size: 14px;
   cursor: pointer;
 }
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) .input:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) .sadanalytics-select:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) select:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input:not([type]):hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="text"]:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="email"]:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="search"]:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="number"]:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="url"]:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="tel"]:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="password"]:hover,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="date"]:hover { border-color: var(--sadanalytics-ink-300); }
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) .input:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) .sadanalytics-select:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) select:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input:not([type]):focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="text"]:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="email"]:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="search"]:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="number"]:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="url"]:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="tel"]:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="password"]:focus,
-:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-manual-modal, .sadanalytics-target-modal) input[type="date"]:focus {
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) .input:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) .sadanalytics-select:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) select:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input:not([type]):hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="text"]:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="email"]:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="search"]:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="number"]:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="url"]:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="tel"]:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="password"]:hover,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="date"]:hover { border-color: var(--sadanalytics-ink-300); }
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) .input:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) .sadanalytics-select:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) select:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input:not([type]):focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="text"]:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="email"]:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="search"]:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="number"]:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="url"]:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="tel"]:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="password"]:focus,
+:is(.sadanalytics-shell, .sadanalytics-onboarding-modal, .sadanalytics-target-modal, .sadanalytics-form-root) input[type="date"]:focus {
   outline: none;
   border-color: var(--sadanalytics-primary-mid);
   box-shadow: 0 0 0 3px var(--sadanalytics-primary-tint);
@@ -911,10 +860,10 @@
    admin-components.css (like the .sadanalytics-btn and .role-chip moves) -- placed here
    rather than admin-dashboard.css even though it currently only renders on the
    Dashboard. Own class family because it needs an explicit [hidden] display
-   override, same shape as .sadanalytics-manual-modal / .sadanalytics-onboarding-modal. Rendered
-   as a page-level sibling AFTER .sadanalytics-shell closes (dashboard-page.php, same
-   placement as the Manual Payments modals) -- so it must ALSO be in the
-   form-control :is(...) scope lists below, or its input renders unstyled. */
+   override, same shape as .sadanalytics-onboarding-modal. Rendered
+   as a page-level sibling AFTER .sadanalytics-shell closes (dashboard-page.php) --
+   so it must ALSO be in the form-control :is(...) scope lists below, or its
+   input renders unstyled. */
 .sadanalytics-target-modal[hidden] { display: none; }
 .sadanalytics-target-modal {
   position: fixed; inset: 0; z-index: 100000;
@@ -1076,133 +1025,6 @@
 	opacity: 1;
 	visibility: visible;
 	transform: translateX(-50%) translateY(0);
-}
-
-/* ── Connectors tab ──────────────────────────────────────────────── */
-.sadanalytics-conn-list {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	margin-top: 18px;
-}
-.sadanalytics-conn-item {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
-	padding: 16px 18px;
-	border: 1px solid var(--sadanalytics-border-light, #e6e6ea);
-	border-radius: 10px;
-	background: var(--sadanalytics-bg-card, #fff);
-	transition: border-color var(--sadanalytics-ease, 0.15s), box-shadow var(--sadanalytics-ease, 0.15s);
-}
-.sadanalytics-conn-item:hover {
-	border-color: var(--sadanalytics-border, #d4d4da);
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-}
-.sadanalytics-conn-item-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.sadanalytics-conn-item-name {
-	font-size: 14px;
-	font-weight: 600;
-	color: var(--sadanalytics-text-strong, #1f2430);
-}
-.sadanalytics-conn-item-status {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	font-size: 12.5px;
-	color: var(--sadanalytics-text-3, #8a8a93);
-}
-.sadanalytics-conn-dot {
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: #22c55e;
-	box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
-}
-.sadanalytics-conn-item-control {
-	display: inline-flex;
-	align-items: center;
-	gap: 11px;
-	flex-shrink: 0;
-}
-.sadanalytics-conn-state {
-	font-size: 11.5px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
-	color: var(--sadanalytics-text-3, #8a8a93);
-	min-width: 24px;
-	text-align: right;
-	transition: color var(--sadanalytics-ease, 0.15s);
-}
-/* 11.5px/700 on the white .sadanalytics-conn-item: 4.5:1 applies and --sadanalytics-primary gives
-   4.35:1. See --sadanalytics-primary-aa in admin-tokens.css. */
-.sadanalytics-conn-state.sadanalytics-is-on { color: var(--sadanalytics-primary-aa); }
-
-/* Preview: what SadAnalytics found, grouped by handling. */
-.sadanalytics-conn-preview {
-	margin-top: 26px;
-	padding-top: 22px;
-	border-top: 1px solid var(--sadanalytics-border-light, #e6e6ea);
-}
-.sadanalytics-conn-preview[hidden] { display: none; }
-.sadanalytics-conn-preview-title {
-	font-size: 14px;
-	font-weight: 600;
-	color: var(--sadanalytics-text-strong, #1f2430);
-	margin: 0 0 4px;
-}
-.sadanalytics-conn-group { margin-top: 20px; }
-.sadanalytics-conn-group[hidden] { display: none; }
-.sadanalytics-conn-group-h {
-	display: flex;
-	align-items: center;
-	font-size: 12px;
-	font-weight: 700;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
-	color: var(--sadanalytics-text-2, #54545c);
-	margin-bottom: 8px;
-}
-.sadanalytics-conn-table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: 13px;
-}
-.sadanalytics-conn-table thead th {
-	text-align: left;
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
-	color: var(--sadanalytics-text-3, #8a8a93);
-	padding: 6px 14px 6px 0;
-	border-bottom: 1px solid var(--sadanalytics-border-light, #e6e6ea);
-}
-.sadanalytics-conn-table tbody td {
-	padding: 9px 14px 9px 0;
-	border-bottom: 1px solid var(--sadanalytics-border-light, #e6e6ea);
-	color: var(--sadanalytics-text, #2c2c34);
-}
-.sadanalytics-conn-table tbody tr:last-child td { border-bottom: none; }
-.sadanalytics-conn-table .sadanalytics-conn-num {
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-}
-.sadanalytics-conn-gw { font-weight: 600; color: var(--sadanalytics-text-strong, #1f2430); }
-.sadanalytics-conn-empty { margin-top: 16px; }
-.sadanalytics-conn-note {
-	margin-top: 10px;
-	font-size: 12.5px;
-	line-height: 1.55;
-	max-width: 680px;
-}
-.sadanalytics-conn-note code {
-	font-size: 11.5px;
-	padding: 1px 5px;
-	border-radius: 4px;
-	background: var(--sadanalytics-bg-section, #f1f1f4);
 }
 
 /*

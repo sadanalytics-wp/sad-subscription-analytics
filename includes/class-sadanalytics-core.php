@@ -34,9 +34,7 @@ final class SadAnalytics_Core {
 
     /**
      * Option key for the plugin activation timestamp (set on first activation;
-     * drives the 7-day review-notice gate). From 1.2.34 until 1.3.0 it also fed
-     * the first-install probe that decided whether SadAnalytics_Access seeded an
-     * installer-only allowlist; activation saves no list now.
+     * drives the 7-day review-notice gate).
      *
      * ⚠ It no longer drives a Date Picker "Since install" default -- that option
      * was removed at 1.2.30, when SadAnalytics_Report_Range dropped its $install_age_days
@@ -124,16 +122,17 @@ final class SadAnalytics_Core {
     /**
      * Providers that ship in the box and are ALWAYS REGISTERED.
      *
-     * NOT "always on". SadAnalytics_Provider_Manual::is_available() separately hides
-     * manual entry's UI and AJAX endpoints when a connector already imports
-     * off-processor payments. Registration must stay unconditional regardless,
-     * because manual rows already on record keep counting in MRR, reports and
-     * metrics — gating registration on availability would silently stop
-     * previously-entered payments counting.
+     * Registration must stay unconditional: the headline figures, Cohorts, the
+     * digest and the sync read only registered provider types
+     * (SadAnalytics_Provider_Manager::get_active_providers() skips any other), so
+     * rows of the manual provider type count only while
+     * SadAnalytics_Provider_Manual is registered.
      *
-     * Connector-backed providers are NOT here; SadAnalytics_Connector_Registry owns them.
+     * Any other provider registers through the sadanalytics_register_providers
+     * action below.
      *
      * @since 1.2.33
+     * @since 1.3.3 The manual provider is registered for its rows' sake only.
      * @var string[]
      */
     const ALWAYS_REGISTERED_PROVIDERS = array( 'SadAnalytics_Provider_Stripe', 'SadAnalytics_Provider_Manual' );
@@ -236,9 +235,8 @@ final class SadAnalytics_Core {
         // before any other SadAnalytics component can throw during boot.
         SadAnalytics_Error_Handler::init();
 
-        // Access control: SadAnalytics' two capabilities, granted by manage_options
-        // (SadAnalytics Pro replaces this grant with its Access list once one is saved). Registered
-        // FIRST (right after the error net) and unconditionally, so the two SadAnalytics
+        // Access control: SadAnalytics' two capabilities, granted by manage_options.
+        // Registered FIRST (right after the error net) and unconditionally, so the two SadAnalytics
         // capabilities resolve everywhere — admin pages, AJAX, and any
         // current_user_can() call — not only inside is_admin().
         SadAnalytics_Access::init();
@@ -256,24 +254,18 @@ final class SadAnalytics_Core {
 
         // Boot provider registry and register all built-in providers.
         //
-        // ORDER IS A CONTRACT: always-registered providers first, then every
-        // enabled connector, then the sadanalytics_register_providers action LAST, so a
-        // third-party listener always sees a fully populated manager.
+        // ORDER IS A CONTRACT: always-registered providers first, then the
+        // sadanalytics_register_providers action LAST, so every listener sees the
+        // built-in providers already registered.
         //
         // Each provider's own boot() owns the switch-on sequence (construct,
         // optional eager provider row, register, register its listeners), so
         // this bootstrap no longer knows any provider's internals — Stripe's
-        // run-scoped cache-cleanup listener included. A DETECTED connector is
-        // enabled by default (SadAnalytics_Connector_Registry::is_enabled is default-on
-        // unless explicitly turned off), so it registers + syncs without relying
-        // on a one-time auto-enable option being written and persisted — the PDW
-        // failure mode where the enabled-list option was empty and the connector
-        // silently never synced.
+        // run-scoped cache-cleanup listener included.
         $this->provider_manager = new SadAnalytics_Provider_Manager();
         foreach ( self::ALWAYS_REGISTERED_PROVIDERS as $sadanalytics_provider_class ) {
             call_user_func( array( $sadanalytics_provider_class, 'boot' ), $this->provider_manager );
         }
-        SadAnalytics_Connector_Registry::boot_enabled_connectors( $this->provider_manager );
 
         /**
          * Fires after all built-in providers are registered with the provider manager.
@@ -378,23 +370,13 @@ final class SadAnalytics_Core {
         // so caches rebuild against fresh snapshots.
         add_action( 'sadanalytics_sync_completed', array( 'SadAnalytics_Report_Cache', 'bump_version' ), 30, 2 );
 
-        // Stage 1.5.2 — async recalc of a provider's metrics + cohorts after a
-        // manual mutation (or any other deferred-recalc caller). Registered
+        // Stage 1.5.2 — async recalc of a provider's metrics + cohorts, queued by
+        // SadAnalytics_Recalc::enqueue_recalc(). Registered
         // unconditionally (Action Scheduler runs without admin context).
         add_action( SadAnalytics_Recalc::RECALC_HOOK, array( 'SadAnalytics_Recalc', 'recalc' ), 10, 1 );
 
-        // Milestone 5 (1A.22) -- register the free "data gap" detectors on the
-        // sadanalytics_gap_detectors registry so the acquisition surfaces added in later
-        // M5 tasks can show what Pro adds. Named callback (closures on hooks are
-        // banned); value-first single argument, per the filter contract.
-        add_filter( 'sadanalytics_gap_detectors', array( $this, 'register_gap_detectors' ) );
-
         // Register AJAX handlers (checks permissions internally; safe to hook unconditionally).
         SadAnalytics_Ajax_Handler::init();
-
-        // The manual-payment AJAX handlers + CSV-template stream moved to the SadAnalytics
-        // Pro add-on at Milestone 3.4b (registered by SadAnalytics_Pro::boot()); the free
-        // core no longer registers them.
 
         // Initialize admin functionality.
         if ( is_admin() ) {
@@ -453,28 +435,6 @@ final class SadAnalytics_Core {
          * @param SadAnalytics_Core $instance The SadAnalytics_Core singleton instance.
          */
         do_action( 'sadanalytics_init', $this );
-    }
-
-    /**
-     * Append the free core's built-in gap detectors to the sadanalytics_gap_detectors
-     * registry.
-     *
-     * Registered from init_hooks() (tracker 1A.22). The renewals detector is
-     * provider-agnostic; the PMPro detector is the sanctioned section-13
-     * provider-name exception. Value-first, single argument, per the filter
-     * contract; consumers reach the open gaps through
-     * SadAnalytics_Gap_Detectors::detected().
-     *
-     * @since 1.3.0
-     * @param array $detectors Gap detectors registered so far.
-     * @return array The detectors with the free core's own appended.
-     */
-    public function register_gap_detectors( $detectors ) {
-        $detectors   = (array) $detectors;
-        $detectors[] = new SadAnalytics_Gap_Detector_Renewals();
-        $detectors[] = new SadAnalytics_Gap_Detector_Pmpro();
-
-        return $detectors;
     }
 
     /**

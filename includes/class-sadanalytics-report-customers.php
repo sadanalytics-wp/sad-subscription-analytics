@@ -3,13 +3,13 @@
  * Customers report: every customer who has paid, combining all active providers.
  * Range basis is the customer record's created_at (when SadAnalytics first saw them).
  *
- * Reuses SadAnalytics_CSV_Export::customers_select_expressions() + build_customers_where()
- * + the latest-subscription LEFT JOIN, so the report rows and the CSV export read
- * identical SQL. The latest sub supplies plan/status/MRR; LTV is a per-row
- * indexed correlated subquery (all-time succeeded payments) and last_payment_date
- * is SadAnalytics_CSV_Export::last_payment_date_subquery() — the same shape the CSV export
- * batch fetcher uses, so both paths are consistent and neither pays for a
- * whole-table GROUP BY pass. See SadAnalytics_CSV_Export::last_payment_date_subquery().
+ * Reuses SadAnalytics_List_Sql::customers_select_expressions() + build_customers_where()
+ * + the latest-subscription LEFT JOIN, so the report rows read the same SQL as
+ * every other list built on those methods. The latest sub supplies
+ * plan/status/MRR; LTV is a per-row indexed correlated subquery (all-time
+ * succeeded payments) and last_payment_date is
+ * SadAnalytics_List_Sql::last_payment_date_subquery(), so neither pays for a
+ * whole-table GROUP BY pass. See SadAnalytics_List_Sql::last_payment_date_subquery().
  *
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
@@ -54,7 +54,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 * Column definitions, in display order.
 	 *
 	 * @since 1.1.0
-	 * @since 1.2.30 Added the `referral_source` column (on-screen list + CSV).
+	 * @since 1.2.30 Added the `referral_source` column.
 	 * @return array<string,array>
 	 */
 	public function columns() {
@@ -71,16 +71,17 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	}
 
 	/**
-	 * SELECT expression map: row_alias => SQL expression. Reuses the CSV
-	 * exporter's base expressions (customer/wp/provider/plan/status/MRR from the
-	 * latest-sub JOIN, plus the indexed correlated last_payment_date subquery)
+	 * SELECT expression map: row_alias => SQL expression. Reuses
+	 * SadAnalytics_List_Sql::customers_select_expressions() (customer/wp/provider/
+	 * plan/status/MRR from the latest-sub JOIN, plus the indexed correlated
+	 * last_payment_date subquery)
 	 * and adds the 'id' cursor, the drawer's customer_id, and an all-time LTV
 	 * indexed correlated subquery (succeeded payments only, net of any refund;
 	 * COALESCE to 0 for a customer with no payments).
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.19 Reverted to correlated subqueries for both LTV and
-	 *               last_payment_date (matching the CSV export path exactly) —
+	 *               last_payment_date —
 	 *               the payments_aggregate_join() grouped LEFT JOIN added in
 	 *               1.2.17 was a redundant second whole-table GROUP BY pass on
 	 *               top of summary()'s own aggregate, now made unnecessary by
@@ -97,11 +98,11 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		// "Total successful payments minus refunds" tooltip so both LTV
 		// surfaces can never disagree.
 		$ltv_sum                 = SadAnalytics_Payment_Status::net_ltv_sum_sql( 'p_l.status', 'p_l.amount', 'p_l.refunded_amount' );
-		$ex                      = SadAnalytics_CSV_Export::customers_select_expressions();
+		$ex                      = SadAnalytics_List_Sql::customers_select_expressions();
 		$ex['id']                = 'c.id';
 		$ex['customer_id']       = 'c.id';
 		$ex['ltv']               = "(SELECT {$ltv_sum} FROM {$pay} p_l WHERE p_l.customer_id = c.id)";
-		$ex['last_payment_date'] = SadAnalytics_CSV_Export::last_payment_date_subquery( 'c' );
+		$ex['last_payment_date'] = SadAnalytics_List_Sql::last_payment_date_subquery( 'c' );
 		return $ex;
 	}
 
@@ -130,8 +131,8 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	/**
 	 * FROM + JOIN clause. The latest-sub LEFT JOIN (correlated LIMIT 1 subquery)
 	 * exposes plan/status/MRR in one seek; all joins are 1:1 so COUNT(*) is exact.
-	 * Reuses SadAnalytics_CSV_Export::customers_select_expressions() + build_customers_where()
-	 * so the report list and the CSV export agree.
+	 * Reuses SadAnalytics_List_Sql::customers_select_expressions() + build_customers_where()
+	 * so the report list agrees with every other list built on them.
 	 *
 	 * @since 1.1.0
 	 * @param string $group_dimension Resolved group dimension (unused here).
@@ -148,7 +149,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		return "FROM {$cust} c
 			LEFT JOIN {$prov} pr ON pr.id = c.provider_id
 			LEFT JOIN {$wpdb->users} u ON u.ID = c.wp_user_id
-			LEFT JOIN {$subs} s ON s.id = " . SadAnalytics_CSV_Export::latest_subscription_column( 'id' );
+			LEFT JOIN {$subs} s ON s.id = " . SadAnalytics_List_Sql::latest_subscription_column( 'id' );
 	}
 
 	/**
@@ -285,9 +286,8 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 * Resolve the effective status LIST and write it back into $filters,
 	 * joined by STATUS_LIST_SEPARATOR ('all' sentinel / no default -> the
 	 * empty list -> '' -> no filter). The single seam every caller of
-	 * SadAnalytics_CSV_Export::build_customers_where() on this report goes through
-	 * before delegating to it -- build_where() (the row list, and the path
-	 * the CSV download shares via SadAnalytics_Report_CSV::stream()) and summary()
+	 * SadAnalytics_List_Sql::build_customers_where() on this report goes through
+	 * before delegating to it -- build_where() (the row list) and summary()
 	 * (the KPI cards) both call this instead of resolving status themselves,
 	 * so the two can never disagree on any input, including the 'current'
 	 * alias: before this method existed, summary() passed $filters raw and
@@ -320,7 +320,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 * @return array [ string $clause, array $args ]
 	 */
 	public function build_where( array $filters, $start, $end ) {
-		list( $where, $args ) = SadAnalytics_CSV_Export::build_customers_where( $this->with_resolved_status( $filters ) );
+		list( $where, $args ) = SadAnalytics_List_Sql::build_customers_where( $this->with_resolved_status( $filters ) );
 		if ( '' !== (string) $start && '' !== (string) $end ) {
 			$where .= "\n\tAND c.created_at BETWEEN %s AND %s";
 			$args[] = $start . ' 00:00:00';
@@ -335,7 +335,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 * Carries the SAME filters that scoped the count, and pins the range to
 	 * All time, so the card and the list it links to share a SCOPE as well as
 	 * a predicate. The predicate was already shared via
-	 * SadAnalytics_CSV_Export::UNMATCHED_SQL; scope is what diverged, because the card
+	 * SadAnalytics_List_Sql::UNMATCHED_SQL; scope is what diverged, because the card
 	 * is filter-scoped-but-all-time while the landing list picks up the
 	 * blanket PRESET_LAST_12 default and applies created_at BETWEEN.
 	 *
@@ -379,7 +379,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 *               raw, so the Total card cannot disagree with the row list
 	 *               on any status input -- 'current' included.
 	 * @since 1.3.2  Always prepared, with no arguments too: the tables and the
-	 *               subscriber statuses are placeholders (wordpress.org review).
+	 *               subscriber statuses are placeholders.
 	 * @param array  $filters Sanitised filters.
 	 * @param string $start   Range start 'Y-m-d'.
 	 * @param string $end     Range end 'Y-m-d'.
@@ -393,24 +393,24 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		// Honour every active filter (tab/status/plan/provider/search) so the cards
 		// match the row list. build_customers_where() keys off alias `c` with its
 		// own EXISTS subqueries, so the customers table is the only required FROM.
-		list( $where, $where_args ) = SadAnalytics_CSV_Export::build_customers_where( $this->with_resolved_status( $filters ) );
+		list( $where, $where_args ) = SadAnalytics_List_Sql::build_customers_where( $this->with_resolved_status( $filters ) );
 
 		$has_range   = ( '' !== (string) $start && '' !== (string) $end );
 		$new_expr    = $has_range
 			? 'COUNT(DISTINCT CASE WHEN fp.first_dt BETWEEN %s AND %s THEN c.id END)'
 			: '0';
 
-		// The unmatched-count expression shares SadAnalytics_CSV_Export::UNMATCHED_SQL with
+		// The unmatched-count expression shares SadAnalytics_List_Sql::UNMATCHED_SQL with
 		// the tab filter's WHERE clause (build_customers_where()). That gives the
 		// card and the drill-down list a shared PREDICATE; unmatched_drilldown_url()
 		// gives them a shared SCOPE. Both are required -- sharing only the
 		// predicate is what let an unmatched customer older than the list's
 		// default range be counted on the card and absent from the list.
-		$unmatched_expr = 'COUNT(DISTINCT CASE WHEN ' . SadAnalytics_CSV_Export::UNMATCHED_SQL . ' THEN c.id END)';
+		$unmatched_expr = 'COUNT(DISTINCT CASE WHEN ' . SadAnalytics_List_Sql::UNMATCHED_SQL . ' THEN c.id END)';
 
 		// Active card: counts the customer's CURRENT (latest) subscription, the
-		// same one the Status column, the status filter and the CSV all resolve
-		// via SadAnalytics_CSV_Export::latest_subscription_column() -- not "has ANY
+		// same one the Status column and the status filter resolve
+		// via SadAnalytics_List_Sql::latest_subscription_column() -- not "has ANY
 		// subscription in a subscriber status". A customer whose latest sub is
 		// cancelled but who still holds an older active one now shows as
 		// Cancelled in the list, so the card must agree.
@@ -428,7 +428,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		// wraps summary() in SadAnalytics_Report_Cache::get()), the dominant cost here is
 		// the payments derived-table JOIN below, and a card that disagrees with
 		// the list beneath it is worse than +25% on a cached path.
-		$latest_status = SadAnalytics_CSV_Export::latest_subscription_column( 'status' );
+		$latest_status = SadAnalytics_List_Sql::latest_subscription_column( 'status' );
 
 		// Placeholder order follows the SQL: the range (when $new_expr carries it),
 		// the subscriber statuses, the two tables, then the filters' arguments.
@@ -443,7 +443,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		// Total / Active / Unmatched are filter-scoped but all-time; New-in-range
 		// adds the first-payment-date window on top of the same filters. Always
 		// prepared: the statement always holds the tables and the status list.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $latest_status is SadAnalytics_CSV_Export::latest_subscription_column(), the shared current-subscription rule, kept as one definition; $unmatched_expr wraps the shared SadAnalytics_CSV_Export::UNMATCHED_SQL; $new_expr is one of this method's two literals; $where is the Customers WHERE from build_customers_where(), whose values are placeholders.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $latest_status is SadAnalytics_List_Sql::latest_subscription_column(), the shared current-subscription rule, kept as one definition; $unmatched_expr wraps the shared SadAnalytics_List_Sql::UNMATCHED_SQL; $new_expr is one of this method's two literals; $where is the Customers WHERE from build_customers_where(), whose values are placeholders.
 		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
 				"SELECT

@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * (read/write/sanitize) only -- it does not touch the per-customer column,
  * which lives on SadAnalytics_Model_Customer / wp_sadanalytics_customers.referral_source.
  *
- * All-static, mirroring SadAnalytics_Connector_Registry / SadAnalytics_Onboarding_State.
+ * All-static, mirroring SadAnalytics_Onboarding_State.
  *
  * IMPORTANT -- the OPTION row is NOT guaranteed to exist. It is seeded via
  * add_option() only in SadAnalytics_Activator::activate() (a fresh install, or a

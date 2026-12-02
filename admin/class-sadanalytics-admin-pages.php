@@ -13,21 +13,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class SadAnalytics_Admin_Pages
  *
  * Registers the top-level SadAnalytics menu + its submenus, in registration
- * order: Dashboard, Revenue, Upcoming Payments, Reactivations, Payment
- * Recovery, Customers, Subscriptions, Transactions, Trial Conversions,
- * Cohorts, Settings -- all unconditional -- then a Pro-placeholder submenu
- * for every Pro feature no active add-on claims (register_pro_placeholders()).
- * Manual Payments is such a feature (Milestone 3.4b): its real page lives in
- * the SadAnalytics Pro add-on, so this class shows a Pro placeholder at the Manual
- * Payments slug when the add-on is absent and the manual provider is available.
- * Enqueues assets scoped by screen ID per the Phase 13 enqueue table. Does NOT
- * handle AJAX — that lives in SadAnalytics_Ajax_Handler.
+ * order: Dashboard, Revenue, Reactivations, Payment Recovery, Customers,
+ * Subscriptions, Transactions, Trial Conversions, Cohorts, Settings -- all
+ * unconditional. Pages another plugin registers on the same menu are put in
+ * the header's order by order_submenu(). Enqueues assets scoped by screen ID
+ * per the Phase 13 enqueue table. Does NOT handle AJAX — that lives in
+ * SadAnalytics_Ajax_Handler.
  *
  * @since 1.0.0
- * @since 1.3.0 Also registers a locked-placeholder submenu for every Pro
- *              feature no active add-on claims (register_pro_placeholders()).
- * @since 1.3.0 Manual Payments moved to the SadAnalytics Pro add-on (Milestone 3.4b);
- *              the free core shows a placeholder at its slug instead.
+ * @since 1.3.3 Registers only this plugin's own pages.
  */
 class SadAnalytics_Admin_Pages {
 
@@ -43,10 +37,7 @@ class SadAnalytics_Admin_Pages {
 	const SLUG_TRANSACTIONS  = 'sadanalytics-transactions';
 	// Stage 1.5.1 report pages.
 	const SLUG_SUBSCRIPTIONS = 'sadanalytics-subscriptions';
-	const SLUG_UPCOMING      = 'sadanalytics-upcoming-payments';
 	const SLUG_REVENUE       = 'sadanalytics-revenue';
-	// Stage 1.5.2 manual payments management page.
-	const SLUG_MANUAL        = 'sadanalytics-manual';
 	// Stage 1.1 conversions report page.
 	const SLUG_CONVERSIONS   = 'sadanalytics-conversions';
 	// Stage 1.1 reactivation report page.
@@ -55,44 +46,35 @@ class SadAnalytics_Admin_Pages {
 	const SLUG_RECOVERY      = 'sadanalytics-recovery';
 
 	/**
-	 * Pro feature key for manual payments: a pro_features() key, and the value an
-	 * active add-on names on sadanalytics_claimed_features when it supplies the feature.
+	 * The start of every Settings panel id: the core ones below are built from
+	 * it, and settings_tabs() refuses an added panel id without it, so an added
+	 * panel id stays within the panel id family.
 	 *
-	 * @since 1.3.0
+	 * @since 1.3.3
 	 */
-	const FEATURE_MANUAL = 'manual';
+	const PANEL_PREFIX = 'sadanalytics-panel-';
 
 	/**
-	 * Pro feature key for Upcoming Payments: a pro_features() key, and the value
-	 * an active add-on names on sadanalytics_claimed_features when it supplies the report.
+	 * The panel the Settings page opens when ?tab= names no tab it has.
 	 *
-	 * @since 1.3.0
+	 * @since 1.3.3
 	 */
-	const FEATURE_UPCOMING = 'upcoming';
+	const SETTINGS_PANEL_GENERAL = self::PANEL_PREFIX . 'general';
 
 	/**
-	 * Pro feature key for CSV export: the value an active add-on names on
-	 * sadanalytics_claimed_features when it supplies export. Not a pro_features() key,
-	 * because export has no page of its own: while it is unclaimed, the report
-	 * toolbar (admin/views/partials/report/toolbar.php) shows a Pro Export
-	 * button linking to the pricing page (decision D5).
+	 * The core Settings tabs, ?tab= value => panel id. General is the default
+	 * rather than a tab, and the tab value 'general' is reserved for it. Each
+	 * tab's leaf in nav_model() is 'settings-' . its tab value; settings_tabs()
+	 * adds the tabs other plugins supply.
 	 *
-	 * @since 1.3.0
+	 * @since 1.3.3
 	 */
-	const FEATURE_EXPORT = 'export';
-
-	/**
-	 * Pro feature key for choosing who can see SadAnalytics: the value an active add-on
-	 * names on sadanalytics_claimed_features when it supplies the Access list. Not a
-	 * pro_features() key, because it lives on a Settings tab rather than a page
-	 * of its own. While it is unclaimed the Settings Access tab shows a Pro
-	 * card. The claim decides only that tab: the add-on applies its list with
-	 * its own user_has_cap filter, and the core grants SadAnalytics' capabilities to
-	 * every administrator (SadAnalytics_Access).
-	 *
-	 * @since 1.3.0
-	 */
-	const FEATURE_ACCESS = 'access';
+	const CORE_SETTINGS_PANELS = array(
+		'providers'   => self::PANEL_PREFIX . 'providers',
+		'sync'        => self::PANEL_PREFIX . 'sync',
+		'digest'      => self::PANEL_PREFIX . 'digest',
+		'diagnostics' => self::PANEL_PREFIX . 'diagnostics',
+	);
 
 	/**
 	 * Script handle of the bundled Chart.js, which the Dashboard and Cohorts
@@ -114,7 +96,7 @@ class SadAnalytics_Admin_Pages {
 	/**
 	 * URL query parameters shared across the Customers + Transactions list
 	 * pages. Constants exist to pin the strings in one place — every page
-	 * template, partial, CSV builder, and AJAX handler reads them from here
+	 * template, partial, and AJAX handler reads them from here
 	 * rather than hand-typing 'plan'/'q'/'paged' etc.
 	 *
 	 * Filter-specific URL params live on their resolver classes:
@@ -204,27 +186,6 @@ class SadAnalytics_Admin_Pages {
 	/** @var string|null Hookname for the Recovery report submenu (Stage 1.1). See $hook_dashboard. */
 	private $hook_recovery;
 
-	/**
-	 * Hooknames for Pro-feature placeholder submenus, keyed by feature key --
-	 * one entry per unclaimed_features() descriptor, captured by
-	 * register_pro_placeholders() the same way every other $hook_* property is
-	 * captured (see $hook_dashboard). Feeds get_page_hooknames() so a
-	 * placeholder page counts as a SadAnalytics page like any other.
-	 *
-	 * With SadAnalytics Pro absent this holds the `upcoming` placeholder (Milestone 4a,
-	 * always -- it has no available_cb) and the `manual` placeholder (Milestone
-	 * 3.4b, only when the manual provider is available): pro_features() ships
-	 * both base entries, unclaimed_features() keeps each while no add-on claims
-	 * it, and register_pro_placeholders() captures the hooknames here. A feature
-	 * is dropped when SadAnalytics Pro claims it (sadanalytics_claimed_features) or, for `manual`,
-	 * when an enabled connector makes manual entry unavailable (available_cb
-	 * returns false).
-	 *
-	 * @since 1.3.0
-	 * @var string[]
-	 */
-	private $hook_pro_placeholders = array();
-
 	/** @var string[]|null Memoized CORE hooknames, before the sadanalytics_admin_page_hooknames filter -- get_page_hooknames() applies that filter to this cached list on every read. Null until the first non-empty core result. @since 1.1.0 */
 	private $page_hooknames_cache = null;
 
@@ -236,7 +197,7 @@ class SadAnalytics_Admin_Pages {
 	public function __construct() {
 		$this->load_component_partials();
 		add_action( 'admin_menu',            array( $this, 'register_menu' ) );
-		// Late, so SadAnalytics Pro's pages (admin_menu priority 11) are in place.
+		// Late, so pages other plugins add to this menu are in place first.
 		add_action( 'admin_menu',            array( $this, 'order_submenu' ), 999 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
@@ -244,13 +205,12 @@ class SadAnalytics_Admin_Pages {
 	/**
 	 * Order SadAnalytics' sidebar submenu like the header's tabs (nav_model()).
 	 *
-	 * Pages register in different places: the core's in register_menu(), the
-	 * Pro placeholders after Settings, and SadAnalytics Pro's real pages at
-	 * admin_menu priority 11. Unsorted, Upcoming Payments and Manual Payments
-	 * sat after Settings while the header shows Upcoming Payments under Revenue
-	 * and Manual before Settings. Each entry is ranked by its slug's first place
-	 * in nav_model(); entries nav_model() does not know keep their own order
-	 * after the known ones.
+	 * The core's pages register in register_menu(); a page another plugin adds
+	 * to this menu registers later and lands after Settings, even when the
+	 * header (nav_model(), with its sadanalytics_report_nav_items leaves) shows
+	 * it in another group. Each entry is ranked by its slug's first place in
+	 * nav_model(); entries nav_model() does not know keep their own order after
+	 * the known ones.
 	 *
 	 * @since 1.3.0
 	 * @return void
@@ -343,17 +303,17 @@ class SadAnalytics_Admin_Pages {
 	 * sub-nav, and mirrored 1:1 in the WP sidebar (admin-shell.js supplies the
 	 * submenu group labels).
 	 *
-	 * Extracted verbatim from sadanalytics-header.php's inline $sadanalytics_nav construction
-	 * (Admin UI Redesign), including the Manual-availability gate -- see the
-	 * sadanalytics_report_nav_items filter docblock below for the group => { label,
-	 * icon, leaves } shape this returns. With no listener attached, returns
-	 * byte-identical to the pre-extraction inline array.
+	 * Extracted from sadanalytics-header.php's inline $sadanalytics_nav construction
+	 * (Admin UI Redesign) -- see the sadanalytics_report_nav_items filter
+	 * docblock below for the group => { label, icon, leaves } shape this returns.
 	 *
 	 * @since 1.3.0
+	 * @since 1.3.3 Holds only this plugin's own pages and Settings tabs.
 	 * @return array
 	 */
 	public static function nav_model() {
-		// Grouped navigation model. Each group's first leaf is the tab target. Settings
+		// Grouped navigation model. Each group's first leaf is the tab target (the
+		// header's Settings tab always opens the Settings page). Settings
 		// leaves carry a 'panel' id so the header sub-nav drives the in-page panel
 		// toggle (admin-settings.js) while remaining real ?tab= links for no-JS / deep
 		// links.
@@ -370,7 +330,6 @@ class SadAnalytics_Admin_Pages {
 				'icon'   => 'dollar',
 				'leaves' => array(
 					'revenue'  => array( 'label' => __( 'Revenue & MRR', 'sad-subscription-analytics' ),    'slug' => SadAnalytics_Admin_Pages::SLUG_REVENUE ),
-					'upcoming' => array( 'label' => __( 'Upcoming Payments', 'sad-subscription-analytics' ), 'slug' => SadAnalytics_Admin_Pages::SLUG_UPCOMING ),
 					'reactivations' => array( 'label' => __( 'Reactivations', 'sad-subscription-analytics' ), 'slug' => SadAnalytics_Admin_Pages::SLUG_REACTIVATIONS ),
 					'recovery' => array( 'label' => __( 'Payment Recovery', 'sad-subscription-analytics' ), 'slug' => SadAnalytics_Admin_Pages::SLUG_RECOVERY ),
 				),
@@ -392,49 +351,39 @@ class SadAnalytics_Admin_Pages {
 					'cohorts' => array( 'label' => __( 'Cohorts', 'sad-subscription-analytics' ), 'slug' => SadAnalytics_Admin_Pages::SLUG_COHORTS ),
 				),
 			),
-			'data'      => array(
-				'label'  => __( 'Manual', 'sad-subscription-analytics' ),
-				'icon'   => 'database',
-				'leaves' => array(
-					'manual' => array( 'label' => __( 'Manual Payments', 'sad-subscription-analytics' ), 'slug' => SadAnalytics_Admin_Pages::SLUG_MANUAL ),
-				),
-			),
 			'settings'  => array(
 				'label'  => __( 'Settings', 'sad-subscription-analytics' ),
 				'icon'   => 'gear',
 				'leaves' => array(
-					'settings'           => array( 'label' => __( 'General', 'sad-subscription-analytics' ),          'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'panel' => 'sadanalytics-panel-general' ),
-					'settings-providers' => array( 'label' => __( 'Payment Providers', 'sad-subscription-analytics' ), 'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'providers', 'panel' => 'sadanalytics-panel-providers' ),
-					'settings-sync'      => array( 'label' => __( 'Data Sync', 'sad-subscription-analytics' ),         'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'sync', 'panel' => 'sadanalytics-panel-sync' ),
-					'settings-digest'        => array( 'label' => __( 'Email Digest', 'sad-subscription-analytics' ),  'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'digest',       'panel' => 'sadanalytics-panel-digest' ),
-					'settings-diagnostics'   => array( 'label' => __( 'Diagnostics', 'sad-subscription-analytics' ),   'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'diagnostics',  'panel' => 'sadanalytics-panel-diagnostics' ),
-					'settings-connectors'    => array( 'label' => __( 'Connectors', 'sad-subscription-analytics' ),    'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'connectors',   'panel' => 'sadanalytics-panel-connectors' ),
-					'settings-access'        => array( 'label' => __( 'Access', 'sad-subscription-analytics' ),         'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'access',       'panel' => 'sadanalytics-panel-access' ),
+					'settings'             => array( 'label' => __( 'General', 'sad-subscription-analytics' ),           'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'panel' => self::SETTINGS_PANEL_GENERAL ),
+					'settings-providers'   => array( 'label' => __( 'Payment Providers', 'sad-subscription-analytics' ), 'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'providers',   'panel' => self::CORE_SETTINGS_PANELS['providers'] ),
+					'settings-sync'        => array( 'label' => __( 'Data Sync', 'sad-subscription-analytics' ),         'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'sync',        'panel' => self::CORE_SETTINGS_PANELS['sync'] ),
+					'settings-digest'      => array( 'label' => __( 'Email Digest', 'sad-subscription-analytics' ),      'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'digest',      'panel' => self::CORE_SETTINGS_PANELS['digest'] ),
+					'settings-diagnostics' => array( 'label' => __( 'Diagnostics', 'sad-subscription-analytics' ),       'slug' => SadAnalytics_Admin::SETTINGS_SLUG, 'tab' => 'diagnostics', 'panel' => self::CORE_SETTINGS_PANELS['diagnostics'] ),
 				),
 			),
 		);
 
-		// Hide the Manual tab entirely when an enabled connector already imports
-		// off-processor payments for this install (@since 1.2.30) — offering manual
-		// entry there would double-count MRR/subscribers. While gated neither the
-		// real Manual page (in the SadAnalytics Pro add-on) nor its free-core placeholder is
-		// registered — register_pro_placeholders() honours the same is_available()
-		// gate via the descriptor's available_cb — so a direct URL hit gets
-		// WordPress's native 403 and this header never renders for it; no
-		// gated-Manual sub-nav state exists.
-		if ( ! SadAnalytics_Provider_Manual::is_available() ) {
-			unset( $nav['data'] );
-		}
-
 		/**
 		 * Filters the grouped admin nav model before it is rendered.
 		 *
-		 * Lets an add-on inject or remove groups/leaves -- for example, a SadAnalytics
-		 * Pro seam for report pages the free core does not ship. Inert in the
-		 * free core: no listener is attached here, so this filter alone never
-		 * changes the rendered nav.
+		 * Lets another plugin add its own groups and leaves: a page it registers
+		 * on the SadAnalytics menu shows in the header, and order_submenu() puts
+		 * it in the same place in the sidebar. A leaf added to the 'settings'
+		 * group with a 'tab' and a 'panel' that are not the core's own gets a
+		 * panel on the Settings page, filled through the
+		 * sadanalytics_render_settings_panel action (see settings_tabs()). A
+		 * settings leaf's 'slug' is not used for its link: every Settings sub-nav
+		 * link opens the Settings page. Changing an existing settings leaf's tab,
+		 * panel or slug, or reordering the settings leaves, is supported: the core
+		 * leaves and General keep their own tab and panel. Removing or renaming
+		 * this plugin's own groups and leaves, reusing one of its leaf ids in
+		 * another group, or returning a model of another shape, is not supported:
+		 * the header may then highlight nothing or show another group's sub-nav.
+		 * No listener is attached in this plugin.
 		 *
 		 * @since 1.3.0
+		 * @since 1.3.3 A settings leaf with its own tab and panel gets a Settings panel.
 		 * @param array $nav {
 		 *     @type string $label  Translated group tab label.
 		 *     @type string $icon   Icon key into sadanalytics-header.php's $sadanalytics_nav_icons map.
@@ -446,6 +395,62 @@ class SadAnalytics_Admin_Pages {
 		 * @return array
 		 */
 		return (array) apply_filters( 'sadanalytics_report_nav_items', $nav );
+	}
+
+	/**
+	 * The Settings page's tabs, ?tab= value => { leaf, panel, core }, resolved
+	 * from nav_model()'s settings leaves, so the page's active panel and the
+	 * header's highlighted leaf cannot disagree.
+	 *
+	 * The core tabs (CORE_SETTINGS_PANELS, core true) always come first, with
+	 * their own panels and their own leaves ('settings-' . the tab). A leaf whose
+	 * tab is not a core one becomes a tab of its own (core false), whose panel
+	 * settings-page.php renders, when its tab is what sanitize_key() would leave
+	 * of it (so a ?tab= link can reach it), is not 'general', and is not taken
+	 * yet; its leaf id is not General's ('settings') or a core tab's (so a core
+	 * leaf moved to another tab stays the core tab's); and its panel is what
+	 * sanitize_html_class() would leave of it (it becomes an element id and a
+	 * selector), starts with PANEL_PREFIX, and no other tab uses it (General's
+	 * included). Any other settings leaf with a tab is refused: it gets no panel
+	 * and the header does not offer it. General is not in the list; it is what a
+	 * ?tab= missing from it opens. A tab PHP reads as an integer, such as '7',
+	 * comes back as an integer key.
+	 *
+	 * @since 1.3.3
+	 * @param array|null $nav The nav model to read, when the caller already has
+	 *                        it (the header does); null builds it.
+	 * @return array<int|string,array{leaf:string,panel:string,core:bool}>
+	 */
+	public static function settings_tabs( ?array $nav = null ) {
+		$nav    = null === $nav ? self::nav_model() : $nav;
+		$leaves = ( isset( $nav['settings']['leaves'] ) && is_array( $nav['settings']['leaves'] ) ) ? $nav['settings']['leaves'] : array();
+
+		$tabs        = array();
+		$panels      = array( self::SETTINGS_PANEL_GENERAL );
+		$core_leaves = array( 'settings' );
+		foreach ( self::CORE_SETTINGS_PANELS as $tab => $panel ) {
+			$tabs[ $tab ]  = array( 'leaf' => 'settings-' . $tab, 'panel' => $panel, 'core' => true );
+			$panels[]      = $panel;
+			$core_leaves[] = 'settings-' . $tab;
+		}
+
+		foreach ( $leaves as $leaf_id => $leaf ) {
+			if ( ! is_array( $leaf ) || ! isset( $leaf['tab'], $leaf['panel'] ) || ! is_string( $leaf['tab'] ) || ! is_string( $leaf['panel'] ) ) {
+				continue;
+			}
+			$tab   = $leaf['tab'];
+			$panel = $leaf['panel'];
+			if ( '' === $tab || 'general' === $tab || sanitize_key( $tab ) !== $tab || isset( $tabs[ $tab ] )
+				|| in_array( (string) $leaf_id, $core_leaves, true )
+				|| 0 !== strpos( $panel, self::PANEL_PREFIX ) || sanitize_html_class( $panel ) !== $panel || in_array( $panel, $panels, true )
+			) {
+				continue;
+			}
+			$tabs[ $tab ] = array( 'leaf' => (string) $leaf_id, 'panel' => $panel, 'core' => false );
+			$panels[]     = $panel;
+		}
+
+		return $tabs;
 	}
 
 	/**
@@ -470,15 +475,13 @@ class SadAnalytics_Admin_Pages {
 	 *
 	 * @since 1.1.0
 	 * @since 1.3.0 Applies the sadanalytics_admin_page_hooknames filter to the core list on every read.
-	 * @since 1.3.0 The core aggregation also merges $hook_pro_placeholders --
-	 *              see that property's docblock. Holds the Manual Payments
-	 *              placeholder when SadAnalytics Pro is absent (Milestone 3.4b), which
-	 *              took over from the removed hook_manual property.
+	 * @since 1.3.3 The core aggregation is the Dashboard's and the reports'
+	 *              hooknames (Settings' is not captured; see above).
 	 * @return string[]
 	 */
 	public function get_page_hooknames(): array {
 		if ( null === $this->page_hooknames_cache ) {
-			$core = array_values( array_filter( array_merge( array(
+			$core = array_values( array_filter( array(
 				$this->hook_dashboard,
 				$this->hook_cohorts,
 				$this->hook_customers,
@@ -488,7 +491,7 @@ class SadAnalytics_Admin_Pages {
 				$this->hook_conversions,
 				$this->hook_reactivations,
 				$this->hook_recovery,
-			), $this->hook_pro_placeholders ) ) );
+			) ) );
 			if ( ! empty( $core ) ) {
 				$this->page_hooknames_cache = $core;   // memoize only after register_menu() ran
 			} else {
@@ -497,7 +500,7 @@ class SadAnalytics_Admin_Pages {
 		}
 		/**
 		 * Filters the admin page hooknames counted as SadAnalytics pages. Applied on every
-		 * read so an add-on registering on admin_menu is honoured after the core
+		 * read so another plugin registering on admin_menu is honoured after the core
 		 * list is memoized. Register hooknames before the first is_sadanalytics_page() call.
 		 *
 		 * @since 1.3.0
@@ -508,19 +511,13 @@ class SadAnalytics_Admin_Pages {
 	}
 
 	/**
-	 * Register the top-level menu, its unconditional submenus, and a
-	 * Pro-placeholder submenu for every unclaimed Pro feature. See the class
-	 * docblock for the registration order.
+	 * Register the top-level menu and its submenus. See the class docblock for
+	 * the registration order.
 	 *
 	 * @since 1.0.0
 	 * @since 1.2.34 Decomposed into four private registrars; this method is now the
 	 *               dispatcher. The registration ORDER is the call order here.
-	 * @since 1.3.0 Added register_pro_placeholders(), called LAST so a
-	 *              placeholder never shadows a real page an add-on registers on
-	 *              this same admin_menu hook.
-	 * @since 1.3.0 register_manual_page() removed (Milestone 3.4b): the real
-	 *              Manual page moved to the SadAnalytics Pro add-on; its placeholder is
-	 *              now one of register_pro_placeholders()' entries.
+	 * @since 1.3.3 Calls only the dashboard, report-page and Settings registrars.
 	 * @return void
 	 */
 	public function register_menu() {
@@ -529,8 +526,6 @@ class SadAnalytics_Admin_Pages {
 		$this->register_report_pages();
 
 		$this->register_settings_page();
-
-		$this->register_pro_placeholders();
 	}
 
 	/**
@@ -541,8 +536,7 @@ class SadAnalytics_Admin_Pages {
 	 * its callback through the parent's `toplevel_page_*` hook.
 	 *
 	 * @since 1.2.34
-	 * @since 1.3.0 Passes no menu position (it passed 25, beside Comments), as the
-	 *              2026-11-09 wordpress.org pre-review asked.
+	 * @since 1.3.0 Passes no menu position (it passed 25, beside Comments).
 	 * @return void
 	 */
 	private function register_dashboard_menu(): void {
@@ -593,9 +587,6 @@ class SadAnalytics_Admin_Pages {
 	 * adjudication.
 	 *
 	 * @since 1.2.34
-	 * @since 1.3.0 Upcoming Payments moved to the SadAnalytics Pro add-on (Milestone 4a);
-	 *              its real page is registered by the add-on and its free-core
-	 *              locked placeholder by register_pro_placeholders().
 	 * @return void
 	 */
 	private function register_report_pages(): void {
@@ -707,178 +698,6 @@ class SadAnalytics_Admin_Pages {
 	}
 
 	/**
-	 * The core-defined registry of Pro features, key => descriptor. A
-	 * descriptor is `array( 'slug', 'label', 'placeholder_title',
-	 * 'placeholder_body', 'cta_url' )`, plus an optional `available_cb`
-	 * callable -- when present and it returns false, register_pro_placeholders()
-	 * skips the descriptor so no placeholder shows. Ships two base entries today:
-	 * `manual` (Milestone 3.4b) and `upcoming` (Milestone 4a) -- both features
-	 * whose real surface moved to the SadAnalytics Pro add-on, so the free core shows a
-	 * Pro placeholder for each. `manual` carries an available_cb (it has a
-	 * free-core "type" fallback); `upcoming` does not (pure Pro, always shown
-	 * when unclaimed). Filterable so an add-on, or a test, can add more. See
-	 * unclaimed_features(), which subtracts the sadanalytics_claimed_features keys from
-	 * this list to decide which descriptors show a placeholder.
-	 *
-	 * @since 1.3.0
-	 * @since 1.3.0 `manual` added as the first base entry (Milestone 3.4b).
-	 * @since 1.3.0 `upcoming` added as a base entry (Milestone 4a); no available_cb.
-	 * @return array<string,array{slug:string,label:string,placeholder_title:string,placeholder_body:string,cta_url:string,available_cb?:callable}>
-	 */
-	public static function pro_features() {
-		/**
-		 * Filters the core-defined registry of Pro features.
-		 *
-		 * The free core ships the `manual` and `upcoming` descriptors as the base
-		 * list; an add-on (or a test) adds more here. Whether a listed feature
-		 * then shows a Pro placeholder also depends on sadanalytics_claimed_features --
-		 * a feature an active add-on claims is never unclaimed regardless of what
-		 * this filter lists. Value-first, 1 arg.
-		 *
-		 * @since 1.3.0
-		 * @param array $features Feature key => descriptor. See pro_features()
-		 *                        for the descriptor shape. Default: the core
-		 *                        `manual` and `upcoming` descriptors.
-		 * @return array
-		 */
-		return (array) apply_filters(
-			'sadanalytics_pro_features',
-			array(
-				self::FEATURE_MANUAL   => array(
-					'slug'              => self::SLUG_MANUAL,
-					'label'             => __( 'Manual Payments', 'sad-subscription-analytics' ),
-					'placeholder_title' => __( 'Manual Payments is a Pro feature', 'sad-subscription-analytics' ),
-					'placeholder_body'  => __( 'Record revenue collected outside your payment provider, such as bank transfers or invoiced payments, directly in SadAnalytics. Manual Payments is part of SadAnalytics Pro, a separate add-on.', 'sad-subscription-analytics' ),
-					'cta_url'           => sadanalytics_pro_url(),
-					// Hide the placeholder exactly when the old real page was
-					// hidden: when an enabled connector already imports
-					// off-processor payments, so manual entry would double-count.
-					// register_pro_placeholders() calls this and skips the
-					// descriptor when it returns false.
-					'available_cb'      => array( 'SadAnalytics_Provider_Manual', 'is_available' ),
-				),
-				self::FEATURE_UPCOMING => array(
-					'slug'              => self::SLUG_UPCOMING,
-					'label'             => __( 'Upcoming Payments', 'sad-subscription-analytics' ),
-					'placeholder_title' => __( 'Upcoming Payments is a Pro feature', 'sad-subscription-analytics' ),
-					'placeholder_body'  => __( 'See every renewal due in a forward window as a sortable, filterable chase list, with expected cash and auto vs manual collection. Upcoming Payments is part of SadAnalytics Pro, a separate add-on.', 'sad-subscription-analytics' ),
-					'cta_url'           => sadanalytics_pro_url(),
-					// No available_cb: Upcoming Payments is a pure-Pro report with
-					// no free-core "type" fallback (unlike `manual`), so its
-					// placeholder shows whenever the feature is unclaimed -- i.e.
-					// whenever the SadAnalytics Pro add-on is absent.
-				),
-			)
-		);
-	}
-
-	/**
-	 * pro_features() minus the feature keys an active add-on already
-	 * provides -- the descriptors that should show a Pro placeholder
-	 * because no add-on claims them. Absolute set subtraction on the KEY: a
-	 * feature present in both lists is claimed, never unclaimed, regardless
-	 * of order or duplicates in either list.
-	 *
-	 * @since 1.3.0
-	 * @return array<string,array> Same descriptor shape as pro_features().
-	 */
-	public static function unclaimed_features() {
-		return array_diff_key( self::pro_features(), array_flip( self::claimed_features() ) );
-	}
-
-	/**
-	 * Whether an active add-on claims a Pro feature -- names its key on
-	 * sadanalytics_claimed_features -- so the free core treats the feature as supplied.
-	 * Only a claim counts: a key a sadanalytics_pro_features listener has dropped from
-	 * pro_features() shows no placeholder, but nothing supplies it either, so it
-	 * does not read as claimed.
-	 *
-	 * @since 1.3.0
-	 * @since 1.3.0 True only for a claimed key; a key dropped from
-	 *              pro_features() no longer reads as claimed.
-	 * @param string $feature A feature key (the FEATURE_* constants; export and
-	 *                        access are claim-only, not pro_features() keys).
-	 * @return bool
-	 */
-	public static function is_feature_claimed( $feature ) {
-		return in_array( $feature, self::claimed_features(), true );
-	}
-
-	/**
-	 * The Pro feature keys active add-ons claim, from the sadanalytics_claimed_features
-	 * filter. The one place that filter is applied.
-	 *
-	 * @since 1.3.0
-	 * @return string[]
-	 */
-	private static function claimed_features() {
-		/**
-		 * Filters the Pro feature keys an active add-on already provides.
-		 *
-		 * Value-first, 1 arg. Empty with no add-on active. SadAnalytics Pro attaches a
-		 * named-callback listener naming the feature keys it actively
-		 * provides (e.g. 'manual'), so an installed-but-inactive, or a
-		 * not-yet-updated, Pro copy claims nothing and the free core still
-		 * shows a Pro placeholder rather than silently rendering no page
-		 * at all.
-		 *
-		 * @since 1.3.0
-		 * @param string[] $claimed Feature keys an active add-on claims. Default `array()`.
-		 * @return string[]
-		 */
-		return (array) apply_filters( 'sadanalytics_claimed_features', array() );
-	}
-
-	/**
-	 * Register a placeholder submenu page for every Pro feature that is
-	 * DEFINED (pro_features()) but not CLAIMED by an active add-on
-	 * (unclaimed_features()). Called LAST from register_menu() so a
-	 * placeholder can never be registered ahead of, or shadow, a real page an
-	 * add-on itself registers on the same admin_menu hook.
-	 *
-	 * Captures each hookname into $hook_pro_placeholders, keyed by feature, so
-	 * get_page_hooknames() counts it -- see that property's docblock.
-	 *
-	 * The `manual` feature is the first base entry (Milestone 3.4b): with the
-	 * SadAnalytics Pro add-on absent it is unclaimed, so this registers a Pro
-	 * placeholder at the Manual Payments slug; with the add-on active the
-	 * add-on claims `manual` (sadanalytics_claimed_features) and registers the real page
-	 * itself, so no placeholder registers here.
-	 *
-	 * A descriptor may carry an optional `available_cb`; when it returns false
-	 * the placeholder is skipped (see the loop body), so `manual`'s placeholder
-	 * is hidden exactly when the old real Manual page was -- when an enabled
-	 * connector already imports off-processor payments.
-	 *
-	 * @since 1.3.0
-	 * @return void
-	 */
-	private function register_pro_placeholders(): void {
-		foreach ( self::unclaimed_features() as $feature => $descriptor ) {
-			// A descriptor may carry an optional `available_cb`: when present
-			// and it returns false the feature is unavailable on this install
-			// (e.g. `manual` when an enabled connector already imports
-			// off-processor payments), so no placeholder registers -- matching
-			// exactly when the old real page was hidden. A descriptor with no
-			// available_cb is always available.
-			if ( isset( $descriptor['available_cb'] )
-				&& is_callable( $descriptor['available_cb'] )
-				&& ! call_user_func( $descriptor['available_cb'] )
-			) {
-				continue;
-			}
-			$this->hook_pro_placeholders[ $feature ] = add_submenu_page(
-				SadAnalytics_Admin::PAGE_SLUG,
-				$descriptor['label'],
-				$descriptor['label'],
-				SadAnalytics_Access::CAP_MANAGE,
-				$descriptor['slug'],
-				array( $this, 'render_pro_placeholder' )
-			);
-		}
-	}
-
-	/**
 	 * Enqueue shell assets on SadAnalytics admin pages only.
 	 *
 	 * Hook-suffix-scoped per phase13.html §"Chart.js enqueue scope":
@@ -938,10 +757,10 @@ class SadAnalytics_Admin_Pages {
 		 * report runtime, and the customer drawer). Parallel to
 		 * sadanalytics_admin_page_hooknames -- which gates the shared SHELL assets -- but
 		 * narrower: only report pages, so Chart.js and non-report assets never
-		 * leak onto them. An add-on that registers a real report page (e.g. SadAnalytics
-		 * Pro's Upcoming Payments, whose report + page moved out of the free core
-		 * at Milestone 4a) adds its captured hookname here so the report runtime
-		 * loads on it exactly as it did when the page lived in core. Value-first.
+		 * leak onto them. Another plugin that registers its own report page can add
+		 * its captured hookname here, and to sadanalytics_admin_page_hooknames (the
+		 * shell gate below returns early for a screen missing from it), so these assets
+		 * load on it as they do on the core report pages. Value-first.
 		 *
 		 * @since 1.3.0
 		 * @param string[] $report_hooks Core report-screen hooknames.
@@ -954,9 +773,8 @@ class SadAnalytics_Admin_Pages {
 		// enqueue_shell_assets() below) as a HARD dep -- so a screen this method
 		// skipped while is_sadanalytics_page() accepted it would lose admin-common to a
 		// missing dep. get_page_hooknames() IS is_sadanalytics_page()'s hookname set: core
-		// pages, Pro-feature placeholders ($hook_pro_placeholders, e.g. the Manual
-		// Payments placeholder when SadAnalytics Pro is absent), and any add-on page injected
-		// via the sadanalytics_admin_page_hooknames filter (e.g. SadAnalytics Pro's real Manual page).
+		// pages, and any page another plugin adds through the
+		// sadanalytics_admin_page_hooknames filter.
 		// Settings is not captured there, so it keeps its own SETTINGS_SLUG fallback.
 		if ( ! in_array( $hook_suffix, $this->get_page_hooknames(), true )
 			&& false === strpos( (string) $hook_suffix, SadAnalytics_Admin::SETTINGS_SLUG )
@@ -1121,20 +939,6 @@ class SadAnalytics_Admin_Pages {
 				'generating'     => __( 'Generating…', 'sad-subscription-analytics' ),
 				'sendBtnDefault' => __( 'Send test email now', 'sad-subscription-analytics' ),
 				'previewFailed'  => __( 'Could not load preview.', 'sad-subscription-analytics' ),
-			) ) . ';' .
-			'window.sadanalyticsSettings.pageSlugMap = ' . wp_json_encode( array(
-				SadAnalytics_Admin::PAGE_SLUG              => 'dashboard',
-				self::SLUG_COHORTS                => 'cohorts',
-				self::SLUG_CUSTOMERS              => 'customers',
-				self::SLUG_SUBSCRIPTIONS          => 'subscriptions',
-				self::SLUG_UPCOMING               => 'upcoming',
-				self::SLUG_TRANSACTIONS           => 'transactions',
-				self::SLUG_CONVERSIONS            => 'conversions',
-				self::SLUG_REACTIVATIONS          => 'reactivations',
-				self::SLUG_RECOVERY               => 'recovery',
-				self::SLUG_REVENUE                => 'revenue',
-				self::SLUG_MANUAL                 => 'manual',
-				SadAnalytics_Admin::SETTINGS_SLUG          => 'settings',
 			) ) . ';' .
 			'window.sadanalyticsSettings.ajaxActions = ' . wp_json_encode( array(
 				'sendTestDigest' => SadAnalytics_Ajax_Handler::ACTION_SEND_TEST_DIGEST,
@@ -1540,54 +1344,6 @@ class SadAnalytics_Admin_Pages {
 	}
 
 	/**
-	 * Render the Pro-feature placeholder for the current Pro-placeholder
-	 * page. One callback serves every placeholder page
-	 * register_pro_placeholders() registers, so it dispatches on the
-	 * requested page slug ($_GET['page'], the same query var WordPress
-	 * itself resolved this request against) to the matching
-	 * unclaimed_features() descriptor, then includes
-	 * admin/views/shared/pro-placeholder.php with it in scope.
-	 *
-	 * Only ever invoked for a slug register_pro_placeholders() registered
-	 * THIS request -- one still present in unclaimed_features(). A request
-	 * for any other slug renders nothing rather than guessing which
-	 * descriptor was meant.
-	 *
-	 * Every descriptor field but `slug` is read with an `isset()` guard,
-	 * defaulting to '' -- a malformed `sadanalytics_pro_features` entry missing
-	 * `placeholder_title` / `placeholder_body` / `cta_url` renders blank
-	 * fields instead of a PHP warning. FAILS CLOSED, never open: a missing
-	 * field cannot forge a match or skip the slug check above.
-	 *
-	 * @since 1.3.0
-	 * @return void
-	 */
-	public function render_pro_placeholder() {
-		$requested_slug = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page-identity dispatch, not a state change.
-
-		$descriptor = null;
-		$feature    = '';
-		foreach ( self::unclaimed_features() as $key => $candidate ) {
-			if ( isset( $candidate['slug'] ) && $candidate['slug'] === $requested_slug ) {
-				$descriptor = $candidate;
-				$feature    = (string) $key;
-				break;
-			}
-		}
-		if ( null === $descriptor ) {
-			return;
-		}
-
-		// The feature key doubles as its nav leaf id ('manual', 'upcoming'), so
-		// the SadAnalytics header marks the feature's own tab and sub-tab active (1.3.0).
-		$sadanalytics_active_tab     = $feature;
-		$sadanalytics_pp_title   = isset( $descriptor['placeholder_title'] ) ? $descriptor['placeholder_title'] : '';
-		$sadanalytics_pp_body    = isset( $descriptor['placeholder_body'] ) ? $descriptor['placeholder_body'] : '';
-		$sadanalytics_pp_cta_url = isset( $descriptor['cta_url'] ) ? $descriptor['cta_url'] : '';
-		include SADANALYTICS_PLUGIN_DIR . 'admin/views/shared/pro-placeholder.php';
-	}
-
-	/**
 	 * Memoized plan-name dropdown options for the Customers filter bar.
 	 *
 	 * Counts toward the Customers PHP render budget as q5 (cached static).
@@ -1695,8 +1451,8 @@ class SadAnalytics_Admin_Pages {
 	 * filter bars. Reads from active providers (display label per provider),
 	 * then merges in stored wp_sadanalytics_providers.label values for any
 	 * provider_type that has TRANSACTION DATA (a subscription or a payment)
-	 * but no live/registered provider — e.g. a connector whose add-on was
-	 * removed (D8). Scoped to actual data on purpose, not merely "any stored
+	 * but no live/registered provider — e.g. a provider type that no plugin
+	 * registers any more. Scoped to actual data on purpose, not merely "any stored
 	 * label": a provider that is merely disconnected but still holds
 	 * subscriptions/payments is still labelled here (intentional — that is
 	 * the only case any consumer of this map needs a label for), while a
@@ -1707,7 +1463,7 @@ class SadAnalytics_Admin_Pages {
 	 *
 	 * @since 1.0.0
 	 * @since 1.3.0 Merge in stored labels for provider types with transaction
-	 *              data but no live provider registered (D8).
+	 *              data but no live provider registered.
 	 * @return array<string,string> provider_type slug => display label.
 	 */
 	public static function provider_options() {

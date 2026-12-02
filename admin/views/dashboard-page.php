@@ -7,7 +7,7 @@
  *      snapshot, "as of today", no range control, never refetches.
  *   2. Flow (What changed + Churn) — driven by ONE shared period control; each band
  *      lives in a persistent wrapper whose inner section the AJAX endpoints swap.
- *   3. Looking ahead (Upcoming payments) — its own forward 7/30/90 control.
+ *   3. Looking ahead (Renewals coming up) — its own forward 7/30/90 control.
  *   Plus an MRR trend (own scope, client-rendered from the aggregate history).
  *
  * First-paint data + the AJAX fragments both flow through SadAnalytics_Dashboard_Flow +
@@ -51,9 +51,7 @@ $sadanalytics_cmp_bundle           = array(
 
 // Flow-band default range (shared control) + forward window (Upcoming control).
 // Honors the user's saved range pref; the blanket backward default is Last 12 months.
-// The forward window is the shared first-paint constant: the renewals gap
-// detector counts over the same window, so the first-sync panel and the "What
-// SadAnalytics Pro adds" hint read the slot dashboard_flow() loads below.
+// The forward window is the first-paint constant SadAnalytics_Page_Data names.
 $sadanalytics_shared_preset = SadAnalytics_Report_Range::default_preset( SadAnalytics_Report_Range::PRESET_LAST_12 );
 $sadanalytics_shared        = SadAnalytics_Report_Range::resolve_dates( $sadanalytics_shared_preset );
 $sadanalytics_fwd_preset    = SadAnalytics_Page_Data::DASHBOARD_FORWARD_PRESET;
@@ -145,23 +143,9 @@ $sadanalytics_range_end    = $sadanalytics_shared['end'];
 
 		<?php if ( ! $sadanalytics_is_configured ) : ?>
 			<div class="sadanalytics-empty-state">
-				<p><?php esc_html_e( 'Connect a payment provider or add manual payments to populate the Dashboard.', 'sad-subscription-analytics' ); ?></p>
+				<p><?php esc_html_e( 'Connect a payment provider in Settings to populate the Dashboard.', 'sad-subscription-analytics' ); ?></p>
 			</div>
 		<?php else : ?>
-
-			<?php
-			// First-sync results panel (tracker 1A.23, spec section 13 surface 1):
-			// a post-first-sync acquisition panel naming what SadAnalytics Pro would also
-			// import/manage. Provider-agnostic and, for a user who can manage SadAnalytics,
-			// query-free on the warm path (a view-only user normally pays one
-			// sync-state read; see the shell) -- its findings and coarse counts
-			// load over AJAX while a gap is open, and its gap check reads the
-			// forward-window slot dashboard_flow() loaded above (see the shell's
-			// own docblock). Renders nothing until a first sync completes, and
-			// nothing once the current user dismisses it -- which also hides the
-			// hint below.
-			include SADANALYTICS_PLUGIN_DIR . 'admin/views/shared/first-sync-panel.php';
-			?>
 
 			<?php
 			// Target MRR (Task 19): read from the ALREADY-loaded settings option --
@@ -256,38 +240,19 @@ $sadanalytics_range_end    = $sadanalytics_shared['end'];
 			$sadanalytics_range_preset  = $sadanalytics_fwd_preset;
 			$sadanalytics_range_start   = $sadanalytics_fwd['start'];
 			$sadanalytics_range_end     = $sadanalytics_fwd['end'];
-			$sadanalytics_upcoming_url  = add_query_arg(
-				array(
-					'page'  => SadAnalytics_Admin_Pages::SLUG_UPCOMING,
-					'range' => $sadanalytics_fwd_preset,
-					'start' => $sadanalytics_fwd['start'],
-					'end'   => $sadanalytics_fwd['end'],
-				),
-				admin_url( 'admin.php' )
-			);
 			?>
 			<section class="sadanalytics-band sadanalytics-upcoming-panel">
 				<div class="sadanalytics-band-head">
 					<div class="sadanalytics-sec-head-l">
-						<h3 class="sadanalytics-sec-name"><?php esc_html_e( 'Upcoming payments', 'sad-subscription-analytics' ); ?></h3>
+						<h3 class="sadanalytics-sec-name"><?php esc_html_e( 'Renewals coming up', 'sad-subscription-analytics' ); ?></h3>
 						<span class="sadanalytics-sec-tag sadanalytics-ahead"><?php esc_html_e( 'Looking ahead', 'sad-subscription-analytics' ); ?></span>
 						<span class="sadanalytics-sec-control" data-sadanalytics-upcoming-period><?php include SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/report/range-picker.php'; ?></span>
 					</div>
-					<a class="sadanalytics-sec-report" href="<?php echo esc_url( $sadanalytics_upcoming_url ); ?>"><?php esc_html_e( 'View report', 'sad-subscription-analytics' ); ?> &rarr;</a>
 				</div>
 				<div data-sadanalytics-upcoming-wrap>
 					<?php include SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/dashboard/upcoming-band.php'; ?>
 				</div>
 			</section>
-
-			<?php
-			// Acquisition hint (tracker 1A.22): "what SadAnalytics Pro adds", built from the
-			// free gap detectors. Provider-agnostic and query-free on the warm path
-			// (detect() only) -- see the partial's own docblock. Renders nothing when
-			// no gap is detected, or once the current user has dismissed the
-			// first-sync panel above.
-			include SADANALYTICS_PLUGIN_DIR . 'admin/views/shared/pro-adds-hint.php';
-			?>
 
 			<?php
 			// Trial -> paid conversion (all-providers metric; own scope).
@@ -333,11 +298,9 @@ $sadanalytics_range_end    = $sadanalytics_shared['end'];
 			// so it has not printed yet when this template runs.
 			$sadanalytics_dash_data = array(
 				'actions'         => array(
-					'flow'                  => SadAnalytics_Ajax_Handler::ACTION_GET_FLOW,
-					'churn'                 => SadAnalytics_Ajax_Handler::ACTION_GET_CHURN,
-					'upcoming'              => SadAnalytics_Ajax_Handler::ACTION_GET_UPCOMING,
-					'firstSyncGaps'         => SadAnalytics_Ajax_Handler::ACTION_GET_FIRST_SYNC_GAPS,
-					'dismissFirstSyncPanel' => SadAnalytics_Ajax_Handler::ACTION_DISMISS_FIRST_SYNC_PANEL,
+					'flow'     => SadAnalytics_Ajax_Handler::ACTION_GET_FLOW,
+					'churn'    => SadAnalytics_Ajax_Handler::ACTION_GET_CHURN,
+					'upcoming' => SadAnalytics_Ajax_Handler::ACTION_GET_UPCOMING,
 				),
 				// Values arrive in MAJOR units, already scaled by the dashboard's
 				// currency. The browser plots them as-is and does no arithmetic on
@@ -429,8 +392,7 @@ $sadanalytics_range_end    = $sadanalytics_shared['end'];
 
 	<?php
 	// Target MRR modal (Task 19): rendered as a page-level sibling AFTER
-	// .sadanalytics-shell closes, same placement precedent as the Manual Payments modals
-	// (admin/views/manual-page.php) -- see target-modal.php's docblock for why.
+	// .sadanalytics-shell closes -- see target-modal.php's docblock for why.
 	if ( $sadanalytics_is_configured ) {
 		include SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/dashboard/target-modal.php';
 	}

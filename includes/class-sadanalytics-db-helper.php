@@ -37,8 +37,8 @@ class SadAnalytics_DB_Helper {
 	/**
 	 * Default chunk size for model upsert_batch() implementations. Bounds the
 	 * fetch_id_map() IN-list and the multi-row INSERT statement so a single
-	 * sync page from a large-catalogue provider (e.g. bulk PMPro imports)
-	 * cannot exceed MySQL's max_allowed_packet. Result is identical to an
+	 * sync page from a large-catalogue provider cannot exceed MySQL's
+	 * max_allowed_packet. Result is identical to an
 	 * unchunked run; only the number/size of statements changes.
 	 *
 	 * @since 1.2.7
@@ -87,13 +87,12 @@ class SadAnalytics_DB_Helper {
 	 * repeated across models, the metrics reader, and the calculator's IN-clause
 	 * builders.
 	 *
-	 * ⚠ DO NOT CALL IT FROM INSIDE THE SQL TEXT OF A STATEMENT. The wordpress.org
-	 * review flags a call to the plugin's own function there, so a statement
+	 * ⚠ DO NOT CALL IT FROM INSIDE THE SQL TEXT OF A STATEMENT. A static SQL check
+	 * cannot see through a call to the plugin's own function there, so a statement
 	 * writes its list inline, `implode( ', ', array_fill( 0, count( $bound ), '%s' ) )`,
 	 * with `$bound` among the prepare() arguments; INLINE_IN_LIST_SITES in
 	 * tests/test-db-helper-placeholders.php pins the converted sites. This helper
-	 * stays, with its signature and behaviour, for other uses and for the
-	 * SadAnalytics Pro add-on, which calls it.
+	 * stays, with its signature and behaviour, for other uses.
 	 *
 	 * @since 1.0.0
 	 * @param int    $n    Number of placeholders required (clamped to >= 0).
@@ -208,7 +207,7 @@ class SadAnalytics_DB_Helper {
 	 * @since 1.0.0
 	 * @param string $table         Full table name (use SadAnalytics_DB_Helper::table()).
 	 * @param string $key_column    Column holding the provider-side identifier.
-	 * @param int    $provider_id   SadAnalytics providers.id value.
+	 * @param int    $provider_id   Provider ID (the providers table's id).
 	 * @param array  $key_values    List of provider-side identifiers to look up.
 	 * @return array<string,int> Provider identifier => SadAnalytics row id (empty when $key_values is empty).
 	 */

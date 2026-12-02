@@ -18,31 +18,45 @@ if ( ! defined( 'ABSPATH' ) ) {
 class SadAnalytics_Report_Cell {
 
 	/**
-	 * Collection-method slugs for the Upcoming Payments badge. Single source for
-	 * the SQL CASE that emits them, the label switch, and the pill class suffix.
+	 * The cell types this class defines. render() and plain() have a case for
+	 * each, so no filter is asked about one, and first_sort_direction() decides
+	 * them without asking the report.
 	 *
-	 * The sole consumer, SadAnalytics_Report_Upcoming_Payments, moved to the SadAnalytics Pro
-	 * add-on at Milestone 4a. The `collection` cell type (and the `due_date` type
-	 * below) stay in this SHARED renderer by design, not oversight: the report
-	 * framework dispatches every cell by its column `type` string
-	 * (SadAnalytics_Report_Cell::render()/plain(), called from the shared report table
-	 * partial and CSV streamer), so the moved report renders its provider-agnostic
-	 * auto/manual badge through this unchanged shared component. No free-core
-	 * report emits `collection` today; extracting it would mean adding an
-	 * extensibility seam to the shared cell renderer AND the shared table partial
-	 * (which itself branches on `due_date`) -- more public surface than it removes.
-	 *
-	 * @since 1.2.30
+	 * @since 1.3.3
 	 */
-	const COLLECTION_AUTO   = 'auto';
-	const COLLECTION_MANUAL = 'manual';
+	const CORE_TYPES = array( 'text', 'currency', 'signed_amount', 'date', 'int', 'provider', 'status', 'payment_status', 'transaction_type', 'customer', 'trial_source', 'tenure' );
+
+	/**
+	 * First-click sort direction for a column of the given cell type: a date
+	 * descends first (newest is usually what a user wants to see first), any
+	 * other core type ascends. A type the core does not define is the report's
+	 * to decide (SadAnalytics_Report::first_sort_direction()).
+	 *
+	 * @since 1.3.3
+	 * @param string     $type   Column cell type.
+	 * @param mixed|null $report The report whose table it is, if any.
+	 * @return string 'asc' or 'desc'.
+	 */
+	public static function first_sort_direction( $type, $report = null ) {
+		$type = (string) $type;
+		if ( $report instanceof SadAnalytics_Report && ! in_array( $type, self::CORE_TYPES, true ) ) {
+			return 'desc' === $report->first_sort_direction( $type ) ? 'desc' : 'asc';
+		}
+		return 'date' === $type ? 'desc' : 'asc';
+	}
 
 	/**
 	 * Render a cell value as escaped HTML.
 	 *
+	 * A type this class does not define is offered to the
+	 * sadanalytics_report_cell_render filter; with no string answer it renders
+	 * as escaped text, like 'text'.
+	 *
 	 * @since 1.1.0
 	 * @since 1.2.33 Added payment_status, transaction_type.
-	 * @param string $type     Column type: text|currency|signed_amount|date|int|provider|status|payment_status|transaction_type|customer|trial_source|tenure|collection.
+	 * @since 1.3.3 A type the core does not define goes to the
+	 *              sadanalytics_report_cell_render filter.
+	 * @param string $type     Column type: text|currency|signed_amount|date|int|provider|status|payment_status|transaction_type|customer|trial_source|tenure.
 	 * @param mixed  $value    Raw row value.
 	 * @param array  $row      The full row (reserved for types that read siblings).
 	 * @param string $currency Display currency.
@@ -50,13 +64,6 @@ class SadAnalytics_Report_Cell {
 	 */
 	public static function render( $type, $value, array $row, $currency ) {
 		switch ( $type ) {
-			case 'collection':
-				if ( '' === (string) $value ) {
-					return '<span class="sadanalytics-empty">&mdash;</span>';
-				}
-				ob_start();
-				sadanalytics_status_pill( (string) $value, self::collection_label( (string) $value ) );
-				return (string) ob_get_clean();
 			case 'trial_source':
 				return sprintf(
 					'<span class="sadanalytics-trial-source-badge sadanalytics-is-%1$s">%2$s</span>',
@@ -77,16 +84,6 @@ class SadAnalytics_Report_Cell {
 			case 'tenure':
 				$label = self::format_tenure( $value );
 				return '' === $label ? '<span class="sadanalytics-empty">&mdash;</span>' : esc_html( $label );
-			case 'due_date':
-				// A date that reads overdue (before now) is flagged so the Upcoming
-				// Payments chase list can render it red. Otherwise a plain date.
-				if ( ! $value ) {
-					return '<span class="sadanalytics-empty">&mdash;</span>';
-				}
-				$formatted = esc_html( self::plain( $type, $value, $currency ) );
-				return ( strtotime( $value . ' UTC' ) < time() )
-					? '<span class="sadanalytics-overdue">' . $formatted . '</span>'
-					: $formatted;
 			case 'provider':
 				$names   = SadAnalytics_Admin_Pages::provider_options();
 				$tooltip = isset( $names[ (string) $value ] ) ? $names[ (string) $value ] : '';
@@ -130,29 +127,60 @@ class SadAnalytics_Report_Cell {
 					esc_html( $label )
 				);
 			case 'text':
+				return self::escaped_text( $value );
 			default:
-				return '' === (string) $value
-					? '<span class="sadanalytics-empty">&mdash;</span>'
-					: esc_html( (string) $value );
+				/**
+				 * Filters the HTML of a report cell whose type the core does not
+				 * define. Return a string to render it; the default null renders
+				 * escaped text. The shared report table prints the returned HTML
+				 * through wp_kses_post(), so the listener escapes every value it
+				 * puts in. Never asked about a core type (CORE_TYPES).
+				 *
+				 * @since 1.3.3
+				 * @param string|null $html     Null, or an earlier listener's HTML.
+				 * @param string      $type     Column cell type.
+				 * @param mixed       $value    Raw row value.
+				 * @param array       $row      The full row.
+				 * @param string      $currency Display currency.
+				 */
+				$html = apply_filters( 'sadanalytics_report_cell_render', null, (string) $type, $value, $row, $currency );
+				return is_string( $html ) ? $html : self::escaped_text( $value );
 		}
 	}
 
 	/**
-	 * Plain-text twin of render() — same values, no HTML. Used by the CSV
-	 * streamer so the export reads the same numbers/labels as the on-screen
-	 * table. Status + provider resolve to their text labels (no pill / mark).
+	 * Escaped text, or the "no data" glyph for an empty value.
+	 *
+	 * @since 1.3.3
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	private static function escaped_text( $value ) {
+		return '' === (string) $value
+			? '<span class="sadanalytics-empty">&mdash;</span>'
+			: esc_html( (string) $value );
+	}
+
+	/**
+	 * Plain-text twin of render() — same values, no HTML, for any consumer that
+	 * needs text rather than markup. Status + provider resolve to their text
+	 * labels (no pill / mark).
+	 *
+	 * A type this class does not define is offered to the
+	 * sadanalytics_report_cell_plain filter; with no string answer it returns
+	 * the value as text, like 'text'.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.33 Added payment_status, transaction_type.
-	 * @param string $type     Column type: text|currency|signed_amount|date|due_date|int|provider|status|payment_status|transaction_type|trial_source|tenure|collection.
+	 * @since 1.3.3 A type the core does not define goes to the
+	 *              sadanalytics_report_cell_plain filter.
+	 * @param string $type     Column type: text|currency|signed_amount|date|int|provider|status|payment_status|transaction_type|customer|trial_source|tenure.
 	 * @param mixed  $value    Raw row value.
 	 * @param string $currency Display currency.
-	 * @return string Plain text (unescaped — CSV writers handle quoting).
+	 * @return string Plain text (unescaped; the consumer escapes or quotes it).
 	 */
 	public static function plain( $type, $value, $currency ) {
 		switch ( $type ) {
-			case 'collection':
-				return self::collection_label( (string) $value );
 			case 'currency':
 				return sadanalytics_format_currency( (int) $value, $currency );
 			case 'signed_amount':
@@ -160,7 +188,6 @@ class SadAnalytics_Report_Cell {
 				$str   = sadanalytics_format_currency( abs( $cents ), $currency );
 				return $cents < 0 ? '-' . $str : $str;
 			case 'date':
-			case 'due_date':
 				return $value ? date_i18n( get_option( 'date_format' ), strtotime( $value . ' UTC' ) ) : '';
 			case 'tenure':
 				return self::format_tenure( $value );
@@ -171,7 +198,7 @@ class SadAnalytics_Report_Cell {
 			case 'payment_status':
 				return class_exists( 'SadAnalytics_Payment_Status' ) ? SadAnalytics_Payment_Status::label_for( (string) $value ) : (string) $value;
 			case 'transaction_type':
-				// SadAnalytics_CSV_Export::transactions_select_expressions() emits this
+				// SadAnalytics_List_Sql::transactions_select_expressions() emits this
 				// column as 'recurring' or 'single_payment' (underscore);
 				// SadAnalytics_Transaction_Type's own slug constant is hyphenated
 				// ('single-payment') for its URL-filter role. Normalise the
@@ -193,16 +220,32 @@ class SadAnalytics_Report_Cell {
 				return isset( $names[ (string) $value ] ) ? $names[ (string) $value ] : (string) $value;
 			case 'trial_source':
 				return SadAnalytics_Trial_Source::label_for( (string) $value );
+			case 'customer':
 			case 'text':
-			default:
 				return (string) $value;
+			default:
+				/**
+				 * Filters the plain text of a report cell whose type the core does
+				 * not define (render()'s twin). Return a string to use it; the
+				 * default null uses the value as text. Never asked about a core
+				 * type (CORE_TYPES).
+				 *
+				 * @since 1.3.3
+				 * @param string|null $text     Null, or an earlier listener's text.
+				 * @param string      $type     Column cell type.
+				 * @param mixed       $value    Raw row value.
+				 * @param string      $currency Display currency.
+				 */
+				$text = apply_filters( 'sadanalytics_report_cell_plain', null, (string) $type, $value, $currency );
+				return is_string( $text ) ? $text : (string) $value;
 		}
 	}
 
 	/**
 	 * Format a whole-day tenure for display. Months/years are derived from the day
-	 * count (30-day months, 365-day years) so the column, CSV, and tenure bands stay
-	 * consistent from one number; this can differ ~1 day from a strict calendar diff.
+	 * count (30-day months, 365-day years) so the column, its plain text and the
+	 * tenure bands stay consistent from one number; this can differ ~1 day from a
+	 * strict calendar diff.
 	 *
 	 * @since 1.2.29
 	 * @param mixed $days Whole-day count, or null/'' when the start date is unknown.
@@ -241,26 +284,5 @@ class SadAnalytics_Report_Cell {
 		}
 		/* translators: %d: number of months */
 		return $yr . ' ' . sprintf( __( '%d mo', 'sad-subscription-analytics' ), $m );
-	}
-
-	/**
-	 * Label for the Upcoming Payments collection-method badge (auto-renew vs
-	 * manual/offline collection). Single source for both render() and plain()
-	 * so the on-screen pill and the CSV column can never drift. Provider-agnostic:
-	 * only "auto"/"manual" appear in copy, never a processor name.
-	 *
-	 * @since 1.2.30
-	 * @param string $value 'auto'|'manual' (any other value renders verbatim, capitalised).
-	 * @return string Translated label.
-	 */
-	private static function collection_label( $value ) {
-		switch ( $value ) {
-			case self::COLLECTION_AUTO:
-				return __( 'Auto-renew', 'sad-subscription-analytics' );
-			case self::COLLECTION_MANUAL:
-				return __( 'Manual', 'sad-subscription-analytics' );
-			default:
-				return ucfirst( $value );
-		}
 	}
 }

@@ -1722,9 +1722,8 @@ class SadAnalytics_Pattern_Detector {
 					'monthly_amount'           => $monthly,
 					'interval_days'            => $chain['interval_days'],
 					'source'                   => SadAnalytics_Subscription_Source::DETECTED,
-					// plan_id is deliberately NOT set: compute_plan_breakdown() keys
-					// MRR-by-plan on plan_id and skips '', so inventing one here would
-					// move a published money figure as a side effect of naming a row.
+					// plan_id is deliberately NOT set: it holds the provider's own plan
+					// identifier, which a detected chain does not have.
 					'plan_name'                => $plan_name,
 					'started_at'               => $earliest_free,
 					'created_at'               => $now,
@@ -2231,8 +2230,7 @@ class SadAnalytics_Pattern_Detector {
 	 * (label => true) for membership testing in PHP.
 	 *
 	 * Loaded at most ONCE per bulk_write() WINDOW and then maintained in memory,
-	 * replacing a per-chain existence probe. Same shape as
-	 * SadAnalytics_Manual_Entry::existing_dedupe_keys().
+	 * replacing a per-chain existence probe.
 	 *
 	 * ⚠ SCOPED TO THE SYNTHETIC PREFIX, WHICH IS EXACTLY EQUIVALENT AND MUCH
 	 * SMALLER. unique_label() only ever tests lifecycle_label() output or

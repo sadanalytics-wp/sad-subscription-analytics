@@ -22,10 +22,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * per-phase HTML specs are archived at `docs/archived/roadmap/`.
  *
  * Hook firing order at end of calculate_all():
- *   1. sadanalytics_trial_conversion_calculated
- *   2. sadanalytics_ltv_calculated
- *   3. sadanalytics_one_off_breakdown_calculated
- *   4. sadanalytics_metrics_calculated (last, extensibility hook — the cohort calculator
+ *   1. sadanalytics_ltv_calculated
+ *   2. sadanalytics_metrics_calculated (last, extensibility hook — the cohort calculator
  *      is invoked explicitly by the post-sync orchestrator, not via this hook)
  *
  * @since 1.0.0
@@ -74,18 +72,6 @@ class SadAnalytics_Metrics_Calculator {
 	const DUNNING_STATUSES = array( SadAnalytics_Subscription_Status::PAST_DUE, SadAnalytics_Subscription_Status::UNPAID );
 
 	/**
-	 * Quoted, esc_sql'd SQL IN-list of the active statuses, for embedding in a
-	 * CASE/WHERE. No user input. Single source for the report/dashboard call sites
-	 * that filter "active" subscriptions in SQL.
-	 *
-	 * @since 1.1.0
-	 * @return string e.g. "'active','trialing','past_due','paused'"
-	 */
-	public static function active_statuses_in_sql() {
-		return "'" . implode( "','", array_map( 'esc_sql', self::ACTIVE_STATUSES ) ) . "'";
-	}
-
-	/**
 	 * Quoted, esc_sql'd SQL IN-list of the MRR statuses (active + past_due). For
 	 * embedding in a CASE/WHERE that sums MRR / revenue dollars. No user input.
 	 *
@@ -101,11 +87,11 @@ class SadAnalytics_Metrics_Calculator {
 	 * (active + trialing + past_due). For embedding in a CASE/WHERE that counts
 	 * subscribers / active customers. No user input.
 	 *
-	 * Kept as public API; no shipped query uses it. The wordpress.org review flags
-	 * any value our own method returns inside SQL text, so since 1.3.2 the
+	 * Kept as public API; no shipped query uses it. A static SQL check cannot see
+	 * inside a value our own method returns in SQL text, so since 1.3.2 the
 	 * statements that used it write one %s per status and bind SUBSCRIBER_STATUSES;
 	 * the last, SadAnalytics_Report_Subscriptions::status_where_clause()'s CURRENT
-	 * branch, moved in 1.3.2's second review round.
+	 * branch, moved later in 1.3.2.
 	 *
 	 * @since 1.1.0
 	 * @since 1.3.2 Its call sites bind SUBSCRIBER_STATUSES instead.
@@ -208,7 +194,7 @@ class SadAnalytics_Metrics_Calculator {
 	 *
 	 * History: involuntary_cancellation_sql() became its third consumer in 1.2.33
 	 * (it matches the set against the status_changed events' to_value); since
-	 * 1.3.2 it is the only caller in the plugin and the add-on. Stated as prose,
+	 * 1.3.2 it is the only caller. Stated as prose,
 	 * not as an @since line: this function has not changed since 1.2.1; a CALLER
 	 * did, and @since documents the element it sits on.
 	 *
@@ -396,7 +382,7 @@ class SadAnalytics_Metrics_Calculator {
 	 * Payload (both unit rankings plus coverage) lives in the metric row's
 	 * metadata JSON. Deliberately NOT in as_of_today_keys(), matching
 	 * METRIC_BILLING_PERIODS: it is read through get_combined_dashboard_extras(),
-	 * not the daily-keys branch, and it is not pruned.
+	 * and it is not pruned.
 	 *
 	 * @since 1.2.32
 	 */
@@ -463,8 +449,8 @@ class SadAnalytics_Metrics_Calculator {
 	/**
 	 * Single UTC timestamp shared by every row buffered during one
 	 * calculate_all() run (B3.1). Captured once so a batched write cannot
-	 * produce 76 slightly different calculated_at values the way 76
-	 * sequential upsert_metric_with_meta() calls each calling sadanalytics_now_utc()
+	 * produce slightly different calculated_at values the way sequential
+	 * upsert_metric_with_meta() calls each calling sadanalytics_now_utc()
 	 * independently could.
 	 *
 	 * @since 1.2.13
@@ -507,8 +493,7 @@ class SadAnalytics_Metrics_Calculator {
 	 * each). Delegating to SadAnalytics_Recalc::enqueue_recalc() moves that work off
 	 * the request thread (the AJAX click returns immediately instead of blocking
 	 * on ~103 queries), async via Action Scheduler, falling back to a synchronous
-	 * call when AS is unavailable — the same deferred pattern manual entry
-	 * mutations already use. Each click still enqueues its own background recalc
+	 * call when AS is unavailable. Each click still enqueues its own background recalc
 	 * job; there is no dedup (see SadAnalytics_Recalc::enqueue_recalc()), but
 	 * recalc() is idempotent so duplicate jobs are a cost concern, not a
 	 * correctness one. recalc() is a superset of the old inline behavior
@@ -583,7 +568,9 @@ class SadAnalytics_Metrics_Calculator {
 	public static function should_skip_wp_signup_scan( int $user_count ): bool {
 		/**
 		 * Filters the user-count ceiling above which the WP-signup conversion
-		 * scan is skipped (metric written null + skipped_large_site).
+		 * scan is skipped. The combined publish then stores a NULL rate with
+		 * `skipped_large_site` in its metadata (wp_signup_conversion_combined());
+		 * the Conversions report returns a NULL rate and stores nothing.
 		 *
 		 * @since 1.1.0
 		 * @param int $max Default ceiling.
@@ -703,16 +690,21 @@ class SadAnalytics_Metrics_Calculator {
 	 *
 	 * ⚠ The sync pipeline only reaches ACTIVE providers, but it is not the only
 	 * caller. SadAnalytics_Recalc::enqueue_recalc() -> recalc() -> calculate_all() is
-	 * reached from manual mutations, the CSV importer, AND the detector
-	 * write-backs (on_source_changed() / on_subscription_deleted()), for whatever
-	 * provider id the hook carried, with no status filter anywhere on the path —
+	 * reached from the detector write-backs (on_source_changed() /
+	 * on_subscription_deleted()), for whatever provider id the hook carried, with
+	 * no status filter anywhere on that path —
 	 * SadAnalytics_Provider_Base::get_provider_record() selects on provider_type alone. So
 	 * an INACTIVE provider of ANY type can re-enter this method and re-insert its
 	 * own term; prune-then-write means it survives until any other provider
-	 * writes. Narrow and self-correcting, but stated rather than implied: two
-	 * earlier drafts of this paragraph were wrong, first asserting calculate_all()
-	 * "only ever runs for a provider that still syncs", then narrowing the
-	 * exception to the manual provider alone.
+	 * writes. (calculate_all() is also reached from the settings save,
+	 * SadAnalytics_Ajax_Handler::handle_save_settings(), after an exempt-accounts
+	 * purge or a new exchange-rate key; that path enqueues active providers only,
+	 * through SadAnalytics_Ajax_Handler::active_provider_ids(), not this class's
+	 * method of the same name.) Narrow and self-correcting, but stated rather than
+	 * implied: earlier drafts of this paragraph were wrong, one asserting
+	 * calculate_all() "only ever runs for a provider that still syncs", one
+	 * narrowing the exception to the manual provider alone, and one putting the
+	 * settings save on the unfiltered path.
 	 *
 	 * A zero UNSETS the provider's key, and an emptied map DELETES the option, so
 	 * the healthy case leaves no stray row behind — matching what the scalar
@@ -800,26 +792,33 @@ class SadAnalytics_Metrics_Calculator {
 	 * anything this product has been measured against (PDW production is
 	 * ~231 customers total). Building a resumable slicing layer on the file
 	 * where money correctness matters most, for a threshold this far out, is
-	 * pure cost. Only the `fetch_active_subscriptions()`-derived metrics
-	 * (mrr, arr, active_subscribers/subscriptions, paying_subscribers, arpu,
-	 * mrr_paused, mrr_trial, trial_count, paused_count, plan_mix,
-	 * plan_breakdown) even scale with row count; churn, cash flow, refund
-	 * rates, movement, the acquisition funnel and the 12-month history series
-	 * are already O(1)-per-provider SQL aggregates. This stays a single
-	 * one-shot call and self-heals on retry, like `history` and `match`. See
-	 * docs/reference.md for the recorded decision.
+	 * pure cost. The passes that load rows into PHP scale with row count: the
+	 * `fetch_active_subscriptions()`-derived metrics (mrr, arr,
+	 * active_subscribers/subscriptions, paying_subscribers, arpu, mrr_paused);
+	 * the 12-month history series, which loads every subscription that could
+	 * have been active in the window with its change events, status events and
+	 * succeeded payments; and the smaller past-due and pending-cancellation
+	 * loads. Churn and movement are SQL aggregates. The measurement above timed
+	 * the whole run, the history pass included. This
+	 * stays a single one-shot call and self-heals on retry, like `history` and
+	 * `match`. See docs/reference.md for the recorded decision.
 	 *
-	 * ⚠ THE NUMBERED BLOCKS BELOW SKIP 5-8 AND 13/13b ON PURPOSE. Those six
-	 * blocks are extracted to five private write_*() methods further down the class
-	 * (see the "calculate_all() phase blocks" banner there), so the body reads
-	 * 4 -> four bare calls -> 9, and `// 13c` sits below a call rather than
-	 * below a `// 13`. The numbering is the original pipeline order and is left
-	 * intact rather than renumbered, because renumbering would rewrite comments
-	 * the extraction proof requires to be byte-identical.
+	 * ⚠ THE NUMBERED BLOCKS BELOW SKIP 5-10 AND 13/13b ON PURPOSE. Blocks 7,
+	 * 8 and 13 + 13b are extracted to three private write_*() methods further
+	 * down the class (see the "calculate_all() phase blocks" banner there), so
+	 * the body reads 4 -> two bare calls -> 11, and `// 13c` sits below a
+	 * call rather than below a `// 13`. Blocks 5, 6, 9 and 10 calculated only
+	 * figures nothing read, and 1.3.3 removed them. The numbering is the original
+	 * pipeline order and is left intact rather than renumbered, because
+	 * renumbering would rewrite comments the extraction proof requires to be
+	 * byte-identical.
 	 *
 	 * @since 1.0.0
 	 * @since 1.2.31 Docblock records why this stage stayed one-shot.
 	 * @since 1.2.34 Phase-blocks 5, 6, 7, 8 and 13+13b extracted to private methods.
+	 * @since 1.3.3  Stops calculating the metrics nothing read, the per-provider
+	 *               conversion rates and their action included; docs/reference.md
+	 *               §1.23 lists them.
 	 * @param int $provider_id Provider row ID.
 	 * @return void
 	 */
@@ -850,10 +849,6 @@ class SadAnalytics_Metrics_Calculator {
 		$mrr_cents          = $this->sum_converted_monthly_contributing( $active_data );
 		$paying_subscribers = $this->count_distinct_customers_contributing( $active_data );
 		$mrr_paused_cents   = $this->sum_converted_monthly_amounts( $active_data, array( SadAnalytics_Subscription_Status::PAUSED ) );
-		// mrr_trial now means UNPAID trialing only (paid-trialing is in mrr_cents above).
-		$mrr_trial_cents    = $this->sum_converted_unpaid_trialing( $active_data );
-		$trial_count        = $this->count_distinct_customers_for( $active_data, array( SadAnalytics_Subscription_Status::TRIALING ) );
-		$paused_count       = $this->count_distinct_customers_for( $active_data, array( SadAnalytics_Subscription_Status::PAUSED ) );
 
 		// 2. Headline metrics (monthly period_start).
 		// B4: ARPU denominator is paying subscribers (not all subscribers incl. trialing).
@@ -896,27 +891,6 @@ class SadAnalytics_Metrics_Calculator {
 			$month_start,
 			$mrr_paused_cents,
 			array( 'paused_subscriber_count' => $this->count_subs_with_status( $active_data, SadAnalytics_Subscription_Status::PAUSED ) )
-		);
-		$this->write_monthly(
-			$provider_id,
-			'mrr_trial',
-			$month_start,
-			$mrr_trial_cents,
-			array( 'trial_count' => $trial_count )
-		);
-		$this->write_monthly(
-			$provider_id,
-			'trial_count',
-			$month_start,
-			$trial_count,
-			array( 'distinct_customers' => $trial_count )
-		);
-		$this->write_monthly(
-			$provider_id,
-			'paused_count',
-			$month_start,
-			$paused_count,
-			array( 'distinct_customers' => $paused_count )
 		);
 
 		// 3. Churn metrics (as-of-today). EXISTS classification for involuntary.
@@ -963,44 +937,11 @@ class SadAnalytics_Metrics_Calculator {
 			)
 		);
 
-		$this->write_cash_flow_metrics( $provider_id, $month_start );
-
-		$this->write_refund_rate_metrics( $provider_id );
-
 		$this->write_forward_looking_metrics( $provider_id );
 
-		$this->write_movement_metrics( $provider_id, $month_start );
+		$this->write_movement_metrics( $provider_id );
 
-		// 9. Acquisition funnel (Phase 11a).
-		$trial = $this->compute_trial_conversion( $provider_id );
-		$this->write_today( $provider_id, 'trial_conversion_bps', $trial['rate_bps'], $trial['meta'] );
-
-		$wp_signup = $this->compute_wp_signup_conversion( $provider_id );
-		$this->write_today( $provider_id, 'wp_signup_conversion_bps', $wp_signup['rate_bps'], $wp_signup['meta'] );
-
-		// 10. Mix / breakdown.
-		// plan_mix value column carries interval-unit count (meaningful integer);
-		// the JSON breakdown lives in metadata.
-		$plan_mix = $this->compute_plan_mix( $active_data );
-		$this->write_today( $provider_id, 'plan_mix', count( $plan_mix ), $plan_mix );
-
-		$plan_breakdown = $this->compute_plan_breakdown( $active_data );
-		$this->write_today( $provider_id, 'plan_breakdown', count( $plan_breakdown ), array( 'plans' => $plan_breakdown ) );
-
-		$one_off = $this->compute_one_off_product_breakdown( $provider_id );
-		$this->write_today(
-			$provider_id,
-			'one_off_product_breakdown',
-			$one_off['value_cents'],
-			$one_off['meta']
-		);
-		$this->write_today( $provider_id, 'one_off_count_30d', $one_off['count_30d'] );
-		$this->write_today( $provider_id, 'one_off_refund_count_30d', $one_off['refund_count_30d'] );
-		$this->write_today( $provider_id, 'one_off_refund_amount_30d', $one_off['refund_amount_30d'] );
-
-		// 11. History series (12 monthly rows each).
-		// All three 12-month history series share their underlying data via 3 queries
-		// instead of 48 (was 12 per series × 3 series + duplicate per-month fetches).
+		// 11. History series (12 monthly rows).
 		$this->compute_and_write_all_history( $provider_id );
 
 		// 12. Prune old as-of-today rows BEFORE family hooks fire so listeners
@@ -1027,30 +968,17 @@ class SadAnalytics_Metrics_Calculator {
 		// family hooks fire so listeners always observe committed data.
 		$this->flush_metric_buffer();
 
-		// 14. Hooks fire in documented order: trial_conversion → ltv → one_off_breakdown → metrics_calculated.
+		// 14. Hooks fire in documented order: ltv → metrics_calculated.
 		// See class docblock + phase11.html "Hook Firing Sequence".
 		// Payload shape (@since 1.2.33): assoc array first, $provider_id second.
-		// These four previously passed $provider_id FIRST, inverting the binding
+		// These previously passed $provider_id FIRST, inverting the binding
 		// convention every other SadAnalytics action follows.
-		do_action(
-			'sadanalytics_trial_conversion_calculated',
-			array(
-				'trial'     => $trial,
-				'wp_signup' => $wp_signup,
-			),
-			$provider_id
-		);
 		do_action(
 			'sadanalytics_ltv_calculated',
 			array(
 				'ltv_cents' => $ltv_cents,
 				'tenure'    => $tenure,
 			),
-			$provider_id
-		);
-		do_action(
-			'sadanalytics_one_off_breakdown_calculated',
-			array( 'meta' => $one_off['meta'] ),
 			$provider_id
 		);
 		do_action( 'sadanalytics_metrics_calculated', array(), $provider_id );
@@ -1064,15 +992,13 @@ class SadAnalytics_Metrics_Calculator {
 	// proof inlines each body back at its call site and requires the result to
 	// be byte-identical to the pre-extraction body.
 	//
-	// ⚠ THAT PROPERTY IS NECESSARY, NOT SUFFICIENT. TEN of the sixteen numbered
-	// blocks are void -- 5, 6, 7, 8, 11, 12, 13, 13b, 13c and 14. SIX of those
-	// ten are extracted here, as FIVE methods: 5, 6, 7 and 8 one apiece, and
+	// ⚠ THAT PROPERTY IS NECESSARY, NOT SUFFICIENT. EIGHT of the twelve
+	// numbered blocks are void -- 7, 8, 11, 12, 13, 13b, 13c and 14. FOUR of
+	// those eight are extracted here, as THREE methods: 7 and 8 one apiece, and
 	// 13 + 13b together, because they are two halves of one counter. Of the
 	// remaining four, 11, 12 and 13c are already a single call each -- wrapping
-	// one call in another method is indirection, not extraction -- and 14
-	// consumes five locals produced by THREE earlier blocks (4, 9 and 10), so
-	// extracting it would need a six-parameter signature, which is exactly what
-	// task 59's parameter-tail census exists to remove.
+	// one call in another method is indirection, not extraction -- and 14, the
+	// hook tail, stays inline.
 	//
 	// Each block moved with its own comments, so every note still sits beside
 	// the code it describes. ⚠ ONE STATEMENT DELIBERATELY DID NOT MOVE:
@@ -1081,59 +1007,18 @@ class SadAnalytics_Metrics_Calculator {
 	// "Each block moved whole" would therefore be false, and an earlier draft
 	// of this banner said exactly that.
 	//
-	// ⚠ The block count above was wrong twice before it was measured. The
-	// retraction, and the instrument bug behind it, are recorded ONCE -- in
+	// ⚠ The block count above was wrong twice before it was measured, and it
+	// changed again in 1.3.3. Its history, the retraction and the instrument
+	// bug behind it are recorded ONCE -- in
 	// tests/integration/test-calculate-all-seam-db.php, not restated here.
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Phase-block 5: cash collected for the current month, split by kind.
+	 * Phase-block 7: revenue at risk and pending cancellations.
 	 *
 	 * @since 1.2.34
-	 * @param int    $provider_id Provider row ID.
-	 * @param string $month_start Y-m-01 for the current month.
-	 * @return void
-	 */
-	private function write_cash_flow_metrics( int $provider_id, string $month_start ): void {
-		// 5. Cash flow (monthly).
-		$cash = $this->compute_cash_collected( $provider_id, $month_start );
-		$this->write_monthly( $provider_id, 'cash_collected',           $month_start, $cash['total'] );
-		$this->write_monthly( $provider_id, 'cash_collected_recurring', $month_start, $cash['recurring'] );
-		$this->write_monthly( $provider_id, 'cash_collected_oneoff',    $month_start, $cash['oneoff'] );
-	}
-
-	/**
-	 * Phase-block 6: the two split 30-day refund rates.
-	 *
-	 * @since 1.2.34
-	 * @param int $provider_id Provider row ID.
-	 * @return void
-	 */
-	private function write_refund_rate_metrics( int $provider_id ): void {
-		// 6. Refund metrics (split — Phase 11c). B3.3: both rates come from one
-		// GROUP BY (currency, is_subscription_payment) query instead of two.
-		$refund_rates = $this->compute_refund_rates( $provider_id );
-		$refund_sub   = $refund_rates['subscription'];
-		$refund_one   = $refund_rates['one_off'];
-		$this->write_today(
-			$provider_id,
-			'subscription_refund_rate_30d_bps',
-			$refund_sub['rate_bps'],
-			array( 'refunded_cents' => $refund_sub['refunded'], 'gross_cents' => $refund_sub['gross'], 'window_days' => 30 )
-		);
-		$this->write_today(
-			$provider_id,
-			'one_off_refund_rate_30d_bps',
-			$refund_one['rate_bps'],
-			array( 'refunded_cents' => $refund_one['refunded'], 'gross_cents' => $refund_one['gross'], 'window_days' => 30 )
-		);
-	}
-
-	/**
-	 * Phase-block 7: revenue at risk, recovery, upcoming renewals and pending
-	 * cancellations.
-	 *
-	 * @since 1.2.34
+	 * @since 1.3.3 No longer writes upcoming_renewals_30d.
+	 * @since 1.3.3 Writes only the two rows the plugin reads.
 	 * @param int $provider_id Provider row ID.
 	 * @return void
 	 */
@@ -1144,73 +1029,29 @@ class SadAnalytics_Metrics_Calculator {
 			'failed_payment_revenue_at_risk',
 			$this->compute_failed_payment_revenue( $provider_id )
 		);
-		$recovery = $this->compute_recovery( $provider_id );
-		$this->write_today(
-			$provider_id,
-			'recovery_rate_bps',
-			$recovery['rate_bps'],
-			array(
-				'recovered_count' => $recovery['recovered'],
-				'total_failed'    => $recovery['total'],
-				'window_days'     => 90,
-			)
-		);
-		$this->write_today( $provider_id, 'recovered_revenue', $recovery['recovered_amount'], array( 'window_days' => 90 ) );
-		$upcoming = $this->compute_upcoming_renewals( $provider_id );
-		$this->write_today(
-			$provider_id,
-			'upcoming_renewals_30d',
-			$upcoming['amount'],
-			array(
-				'subscription_count' => $upcoming['count'],
-				'earliest_renewal'   => $upcoming['earliest'],
-				'latest_renewal'     => $upcoming['latest'],
-			)
-		);
 		$pending = $this->compute_pending_cancellations( $provider_id );
 		$this->write_today( $provider_id, 'pending_cancellations_count', $pending['count'], $pending['meta'] );
-		$this->write_today( $provider_id, 'pending_cancellations_mrr',   $pending['mrr'],   $pending['meta'] );
 	}
 
 	/**
-	 * Phase-block 8: 7- and 30-day movement counts, plus net new MRR.
-	 *
-	 * ⚠ net_new_mrr is the one row here with a MONTHLY period_start, which is
-	 * why this block needs $month_start while the six movement rows do not.
+	 * Phase-block 8: 7-day movement counts.
 	 *
 	 * @since 1.2.34
-	 * @param int    $provider_id Provider row ID.
-	 * @param string $month_start Y-m-01 for the current month.
+	 * @since 1.3.3 Writes only the three 7-day rows the plugin reads, so it no
+	 *              longer takes the month.
+	 * @param int $provider_id Provider row ID.
 	 * @return void
 	 */
-	private function write_movement_metrics( int $provider_id, string $month_start ): void {
+	private function write_movement_metrics( int $provider_id ): void {
 		// 8. Movement (as-of-today).
 		$movement = $this->compute_movement_counts( $provider_id );
 		$this->write_today( $provider_id, 'new_subscribers_7d',   $movement['new_7d'] );
 		$this->write_today( $provider_id, 'cancellations_7d',     $movement['cancelled_7d'] );
-		$this->write_today( $provider_id, 'new_subscribers_30d',  $movement['new_30d'] );
-		$this->write_today( $provider_id, 'cancellations_30d',    $movement['cancelled_30d'] );
 		$this->write_today(
 			$provider_id,
 			'net_new_subscribers_7d',
 			$movement['new_7d'] - $movement['cancelled_7d'],
 			array( 'new' => $movement['new_7d'], 'cancelled' => $movement['cancelled_7d'] )
-		);
-		$this->write_today(
-			$provider_id,
-			'net_new_subscribers_30d',
-			$movement['new_30d'] - $movement['cancelled_30d'],
-			array( 'new' => $movement['new_30d'], 'cancelled' => $movement['cancelled_30d'] )
-		);
-
-		// net_new_mrr (monthly).
-		$net_new_mrr = $this->compute_net_new_mrr( $provider_id, $month_start );
-		$this->write_monthly(
-			$provider_id,
-			'net_new_mrr',
-			$month_start,
-			$net_new_mrr['net'],
-			array( 'new_mrr_cents' => $net_new_mrr['new'], 'churned_mrr_cents' => $net_new_mrr['churned'] )
 		);
 	}
 
@@ -1280,7 +1121,7 @@ class SadAnalytics_Metrics_Calculator {
 	 * Two literal statements, one per value shape: an insufficient-data row
 	 * (`$value` null) writes a literal `NULL`, because prepare() cannot bind NULL,
 	 * and every other row binds a `%d`. Until 1.3.2 one statement interpolated the
-	 * chosen fragment; the wordpress.org review flags any interpolated fragment.
+	 * chosen fragment, which a static SQL check cannot read.
 	 *
 	 * ⚠ `$stamp` IS NOT THE SAME SHAPE AS SadAnalytics_Comparable_History::row()'s, DESPITE
 	 * THE SHARED NAME. That one carries a `now` because it is a pure row builder
@@ -1297,7 +1138,7 @@ class SadAnalytics_Metrics_Calculator {
 	 * @since 1.2.34 Provider id and currency are taken as one `$stamp` array
 	 *               rather than two positional parameters straddling the varying
 	 *               ones (phase-5 task 59).
-	 * @since 1.3.2  One literal statement per value shape (wordpress.org review).
+	 * @since 1.3.2  One literal statement per value shape.
 	 * @param array    $stamp        Per-run invariants: { provider_id: int,
 	 *                               currency: string (uppercased internally) }.
 	 * @param string   $metric_key   Metric key (e.g. 'mrr', 'voluntary_churn_bps').
@@ -1396,7 +1237,7 @@ class SadAnalytics_Metrics_Calculator {
 	/**
 	 * Convert an amount to the majority currency, or 0 when unconvertible.
 	 *
-	 * Replaces TWELVE copies of
+	 * Replaced TWELVE copies (task 44) of
 	 *
 	 *     $c = $this->convert_to_majority( $amount, $currency );
 	 *     if ( null !== $c ) { $accumulator += $c; }
@@ -1406,40 +1247,34 @@ class SadAnalytics_Metrics_Calculator {
 	 * `$accumulator += $this->converted_or_zero( … );`, which keeps the
 	 * accumulation visible at the call site.
 	 *
-	 * ⚠ THE COUNT HERE IS CALL SITES OF THIS METHOD, AND NOTHING ELSE. It read
+	 * ⚠ THE COUNT HERE WAS CALL SITES OF THIS METHOD (AT TASK 44), AND NOTHING ELSE. It read
 	 * "thirteen" from 8ccb0a3 until 2026-08-16, conflating this method's callers
 	 * with task 44's whole population. They are not the same set, and the
 	 * difference is the entire lesson of that task.
 	 *
-	 * NINETEEN sites in this class convert and then accumulate. The shape is one
-	 * base converter with TWO SIBLING WRAPPERS over it -- not a chain:
+	 * SIX sites in this class convert and then accumulate since 1.3.3 removed
+	 * the metrics nothing read (eighteen before that; nineteen until 1.3.3 also
+	 * deleted compute_upcoming_renewals()):
 	 *
-	 *     convert_to_majority()                  the base; counts exclusions
-	 *       |- converted_or_zero()               <- 12 accumulating sites
-	 *       `- point_in_time_converted_amount()  <-  2 accumulating sites
-	 *
-	 *   12  call this method                                } route through a
-	 *  + 2  call its sibling wrapper                        } wrapper: 14
-	 *  + 3  call convert_to_majority() directly, behind a guard that ALSO skips
-	 *       other work, so they must stay inline
+	 *    4  call this method: the three sum_converted_monthly*() helpers and
+	 *       compute_and_write_all_history()
 	 *  + 2  static pie builders holding a LOCAL converter, by design
-	 *  = 19
+	 *  = 6
 	 *
-	 * The plan said 4. Successive scans said 9, 11, 13, then 15.
-	 * compute_cash_collected() was found last, at the task-44 pinning round, in
-	 * the one place a scan keyed on the new spelling could never look: a site
-	 * still written the old way. Every count in that progression was produced by
-	 * a scan that agreed with whatever spelling had already been found.
+	 * Until 1.3.3 there was also a sibling wrapper, point_in_time_converted_amount(),
+	 * with two accumulating sites, and three sites called convert_to_majority()
+	 * directly behind a guard that also skipped other work. The one guarded
+	 * site left, in compute_and_write_all_history(), skipped only the per-plan
+	 * count after its sum, so with that count gone it goes through this method:
+	 * `+= 0` there is provably behaviour-neutral, as it was at task 44 for the
+	 * guard in compute_cash_collected() (a method removed in 1.3.3).
 	 *
-	 * ⚠ THE THREE GUARDED SITES ARE NOT MEMBERS; THEIR METHODS ARE. Each of
-	 * compute_refund_rates(), compute_one_off_product_breakdown() and
-	 * compute_and_write_all_history() holds a converted site AND a separate
-	 * guarded one, so all three methods are pinned in CONVERTED_SITES while these
-	 * particular sites are excluded. Each guard skips further work -- a second
-	 * conversion, or a row/plan count -- so folding it in would change
-	 * excluded_count or start counting unconvertible rows.
-	 * compute_cash_collected()'s guard skipped nothing but three accumulations of
-	 * the same value, which is why `+= 0` there is provably behaviour-neutral.
+	 * The task-44 plan said 4. Successive scans said 9, 11, 13, then 15. The
+	 * last site found, at the task-44 pinning round, was in
+	 * compute_cash_collected() (removed in 1.3.3), in the one place a scan keyed
+	 * on the new spelling could never look: a site still written the old way.
+	 * Every count in that progression was produced by a scan that agreed with
+	 * whatever spelling had already been found.
 	 *
 	 * ⚠ RETURNS A VALUE RATHER THAN TAKING THE ACCUMULATOR BY REFERENCE. The first
 	 * draft did the latter, and by-reference hid the write from the call site: a
@@ -1448,9 +1283,9 @@ class SadAnalytics_Metrics_Calculator {
 	 * document. (An earlier version of this block also argued that by-reference
 	 * suppresses `Undefined array key` diagnostics. True of PHP, but irrelevant
 	 * here on both counts: the integration suite that runs this code sets neither
-	 * failOnWarning nor convertWarningsToExceptions, and all three array-slot
-	 * accumulators pre-initialise their key on the line above, so the inline form
-	 * could not have raised one either.)
+	 * failOnWarning nor convertWarningsToExceptions, and the array-slot
+	 * accumulators pre-initialise their key, so the inline form could not have
+	 * raised one either.)
 	 *
 	 * ⚠ INSTANCE METHOD, DELIBERATELY. It routes through convert_to_majority(), so
 	 * every use participates in the internal exclusion-ATTEMPT counter. ⚠ Since
@@ -1704,8 +1539,8 @@ class SadAnalytics_Metrics_Calculator {
 	 * Fetch all active subscription rows with the columns needed for headline metrics.
 	 *
 	 * @param int $provider_id Provider row ID.
-	 * @return array[] Each row has: id, customer_id, status, source, plan_id, plan_name,
-	 *                interval_unit, interval_count, monthly_amount, currency.
+	 * @return array[] Each row has: id, customer_id, status, interval_unit,
+	 *                interval_count, monthly_amount, currency.
 	 */
 	private function fetch_active_subscriptions( int $provider_id ): array {
 		global $wpdb;
@@ -1713,7 +1548,7 @@ class SadAnalytics_Metrics_Calculator {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, customer_id, status, source, plan_id, plan_name, interval_unit, interval_count, monthly_amount, currency
+				"SELECT id, customer_id, status, interval_unit, interval_count, monthly_amount, currency
 				 FROM %i
 				 WHERE provider_id = %d
 				   AND status IN ( " . implode( ',', array_fill( 0, count( self::ACTIVE_STATUSES ), '%s' ) ) . " )",
@@ -1727,8 +1562,10 @@ class SadAnalytics_Metrics_Calculator {
 	/**
 	 * COUNT(DISTINCT customer_id) for rows whose status is in the allowed set (B4).
 	 *
-	 * Used to produce separate paying-subscriber (MRR_STATUSES) and headline
-	 * subscriber (SUBSCRIBER_STATUSES) counts from the same fetched data set.
+	 * Its one caller is the headline subscriber count (active_subscribers, over
+	 * SUBSCRIBER_STATUSES). The paying-subscriber count comes from
+	 * count_distinct_customers_contributing(), which follows the MRR
+	 * contribution rule instead of a status list.
 	 *
 	 * @since 1.1.0
 	 * @param array    $rows             Rows with `customer_id` and `status` keys.
@@ -1795,11 +1632,13 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	/**
-	 * Annotate active rows in place with `_trialing_paid` (bool) and `_mrr_contributes`
-	 * (bool) per the point-in-time definition, evaluated at $now. One batched payments
-	 * query for the trialing subs only (active/past_due never need a paid check).
+	 * Annotate active rows in place with `_mrr_contributes` (bool) per the
+	 * point-in-time definition, evaluated at $now. One batched payments query for
+	 * the trialing subs only (active/past_due never need a paid check).
 	 *
 	 * @since 1.2.27
+	 * @since 1.3.3 No longer annotates `_trialing_paid`, which only the unpaid-trial
+	 *              MRR sum read.
 	 * @param array $rows        Active subscription rows (by reference).
 	 * @param int   $provider_id Provider id.
 	 * @return void
@@ -1847,7 +1686,6 @@ class SadAnalytics_Metrics_Calculator {
 				$list = isset( $paid_ts[ $sid ] ) ? $paid_ts[ $sid ] : array();
 				$trialing_paid = self::paid_covering( $list, $days, $now_ts, $grace );
 			}
-			$row['_trialing_paid'] = $trialing_paid;
 			/**
 			 * Filter the per-subscription "counts toward MRR" decision for the LIVE
 			 * headline path only. NOTE: this governs the PHP live metrics; the history
@@ -1910,9 +1748,9 @@ class SadAnalytics_Metrics_Calculator {
 	 * fixture, not a law. Test_Currency_Exclusion_Split_DB owns that absolute.
 	 *
 	 * Counts only `_mrr_contributes` rows. A PAUSED unconvertible subscription is
-	 * excluded from MRR by its STATUS and appears in `paused_count`, so counting
-	 * it here would blame the currency for an exclusion the currency did not
-	 * cause. (Its AMOUNT is silently zero inside `mrr_paused`, which converts the
+	 * excluded from MRR by its STATUS (it is counted in `mrr_paused`'s metadata),
+	 * so counting it here would blame the currency for an exclusion the currency
+	 * did not cause. (Its AMOUNT is silently zero inside `mrr_paused`, which converts the
 	 * same way, so `mrr_paused` can be understated with no notice at all: a
 	 * separate gap this counter does not claim to cover.)
 	 *
@@ -1977,24 +1815,6 @@ class SadAnalytics_Metrics_Calculator {
 			}
 		}
 		return count( $ids );
-	}
-
-	/**
-	 * Sum converted monthly_amount over UNPAID trialing rows (the adjusted mrr_trial).
-	 *
-	 * @since 1.2.27
-	 * @param array $rows Annotated rows.
-	 * @return int Cents.
-	 */
-	private function sum_converted_unpaid_trialing( array $rows ): int {
-		$total = 0;
-		foreach ( $rows as $row ) {
-			if ( SadAnalytics_Subscription_Status::TRIALING !== (string) ( $row['status'] ?? '' ) || ! empty( $row['_trialing_paid'] ) ) {
-				continue;
-			}
-			$total += $this->converted_or_zero( (int) ( $row['monthly_amount'] ?? 0 ), (string) ( $row['currency'] ?? '' ) );
-		}
-		return $total;
 	}
 
 	/**
@@ -2151,145 +1971,6 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	// -------------------------------------------------------------------------
-	// Cash flow
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Compute cash_collected, cash_collected_recurring, cash_collected_oneoff for current month.
-	 *
-	 * Per-row: amount - COALESCE(refunded_amount, 0), then convert to majority currency.
-	 * Net of refunds correctly: $100 charge - $20 refund = $80.
-	 *
-	 * @param int    $provider_id
-	 * @param string $month_start Y-m-01.
-	 * @return array { total: int, recurring: int, oneoff: int }
-	 */
-	private function compute_cash_collected( int $provider_id, string $month_start ): array {
-		global $wpdb;
-
-		// Range comparison instead of DATE_FORMAT() so the payment_date index can be used.
-		$next_month = gmdate( 'Y-m-01', strtotime( $month_start . ' +1 month' ) );
-
-		// GROUP BY (currency, is_subscription_payment) keeps the result set small even
-		// when the underlying table has 100k+ rows — typically ≤ 6 result rows.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT
-					currency,
-					is_subscription_payment,
-					SUM( amount )                            AS gross_native,
-					SUM( COALESCE( refunded_amount, 0 ) )    AS refunded_native
-				 FROM %i
-				 WHERE provider_id = %d
-				   AND status = %s
-				   AND payment_date >= %s
-				   AND payment_date <  %s
-				 GROUP BY currency, is_subscription_payment",
-				SadAnalytics_DB_Helper::table( 'payments' ),
-				$provider_id,
-				SadAnalytics_Payment_Status::SUCCEEDED,
-				$month_start . ' 00:00:00',
-				$next_month  . ' 00:00:00'
-			),
-			ARRAY_A
-		);
-
-		$total = 0;
-		$recur = 0;
-		$one   = 0;
-		foreach ( (array) $rows as $row ) {
-			$net_native = (int) $row['gross_native'] - (int) $row['refunded_native'];
-			$converted  = $this->converted_or_zero( $net_native, (string) $row['currency'] );
-			$total     += $converted;
-			if ( ! empty( $row['is_subscription_payment'] ) ) {
-				$recur += $converted;
-			} else {
-				$one += $converted;
-			}
-		}
-
-		return array( 'total' => $total, 'recurring' => $recur, 'oneoff' => $one );
-	}
-
-	// -------------------------------------------------------------------------
-	// Refund rates
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Compute refund_rate_30d for BOTH subscription (is_subscription_payment=1)
-	 * and one-off (0) payments in a single query.
-	 *
-	 * Numerator: SUM(refunded_amount) converted to majority. Denominator: SUM(amount) converted.
-	 * Rate = (int) round( refunded / gross × 10000 ). NULL when gross == 0.
-	 *
-	 * B3.3: was two separate calls (one per is_subscription_payment value),
-	 * each with its own WHERE-filtered GROUP BY currency query. is_subscription_payment
-	 * is a NOT NULL TINYINT (0/1 only — see SadAnalytics_Activator::create_tables()), so
-	 * folding it into the GROUP BY and splitting the two totals in PHP produces
-	 * byte-identical per-side gross/refunded/rate_bps values from one query.
-	 *
-	 * @since 1.2.8
-	 * @param int $provider_id
-	 * @return array { subscription: {rate_bps,refunded,gross}, one_off: {rate_bps,refunded,gross} }.
-	 */
-	private function compute_refund_rates( int $provider_id ): array {
-		global $wpdb;
-		// GROUP BY currency, is_subscription_payment keeps the result set tiny on high-volume sites.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT
-					currency,
-					is_subscription_payment,
-					SUM( amount )                         AS gross_native,
-					SUM( COALESCE( refunded_amount, 0 ) ) AS refunded_native
-				 FROM %i
-				 WHERE provider_id = %d
-				   AND status = %s
-				   AND payment_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )
-				 GROUP BY currency, is_subscription_payment",
-				SadAnalytics_DB_Helper::table( 'payments' ),
-				$provider_id,
-				SadAnalytics_Payment_Status::SUCCEEDED
-			),
-			ARRAY_A
-		);
-
-		// Named buckets (not the raw 1/0 column value) to match the sibling
-		// compute_cash_collected()'s 'recurring'/'oneoff' convention just above.
-		$totals = array(
-			'subscription' => array( 'gross' => 0, 'refunded' => 0 ),
-			'one_off'      => array( 'gross' => 0, 'refunded' => 0 ),
-		);
-		foreach ( (array) $rows as $row ) {
-			$bucket           = ( (int) $row['is_subscription_payment'] ) ? 'subscription' : 'one_off';
-			$currency         = (string) $row['currency'];
-			$gross_converted  = $this->convert_to_majority( (int) $row['gross_native'], $currency );
-			if ( null === $gross_converted ) {
-				continue;
-			}
-			$totals[ $bucket ]['gross'] += $gross_converted;
-			$refund_native = (int) $row['refunded_native'];
-			if ( $refund_native > 0 ) {
-				$totals[ $bucket ]['refunded'] += $this->converted_or_zero( $refund_native, $currency );
-			}
-		}
-
-		$result = array();
-		foreach ( array( 'subscription', 'one_off' ) as $bucket ) {
-			$gross    = $totals[ $bucket ]['gross'];
-			$refunded = $totals[ $bucket ]['refunded'];
-			$result[ $bucket ] = array(
-				'rate_bps' => ( $gross > 0 ) ? (int) round( $refunded / $gross * 10000 ) : null,
-				'refunded' => $refunded,
-				'gross'    => $gross,
-			);
-		}
-		return $result;
-	}
-
-	// -------------------------------------------------------------------------
 	// Forward-looking metrics
 	// -------------------------------------------------------------------------
 
@@ -2316,129 +1997,11 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	/**
-	 * Failed-payment recovery over the trailing 90 days for a provider.
-	 *
-	 * Population: invoices with attempt_count > 1 and invoice_date within 90 days.
-	 * Rate = recovered (payment_recovered = 1) / total_failed, via the shared
-	 * SadAnalytics_Report_Recovery::recovery_rate_bps(). Recovered revenue (amount_paid on
-	 * recovered invoices) is converted to the majority currency per row group.
-	 *
-	 * @since 1.1.0
-	 * @param int $provider_id Provider row ID.
-	 * @return array { rate_bps: ?int, recovered: int, total: int, recovered_amount: int }
-	 */
-	private function compute_recovery( int $provider_id ): array {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$counts = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT
-					COUNT(*) AS total_failed,
-					SUM(CASE WHEN payment_recovered = 1 THEN 1 ELSE 0 END) AS recovered_count
-				 FROM %i
-				 WHERE provider_id = %d
-				   AND attempt_count > 1
-				   AND invoice_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 90 DAY )",
-				SadAnalytics_DB_Helper::table( 'invoices' ),
-				$provider_id
-			),
-			ARRAY_A
-		);
-		$total     = is_array( $counts ) ? (int) $counts['total_failed'] : 0;
-		$recovered = is_array( $counts ) ? (int) $counts['recovered_count'] : 0;
-
-		// Recovered revenue, grouped by currency for majority conversion.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rev_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT currency, COALESCE(SUM(amount_paid),0) AS recovered_native
-				 FROM %i
-				 WHERE provider_id = %d
-				   AND attempt_count > 1
-				   AND payment_recovered = 1
-				   AND invoice_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 90 DAY )
-				 GROUP BY currency",
-				SadAnalytics_DB_Helper::table( 'invoices' ),
-				$provider_id
-			),
-			ARRAY_A
-		);
-		$recovered_amount = 0;
-		foreach ( (array) $rev_rows as $r ) {
-			$recovered_amount += $this->converted_or_zero( (int) $r['recovered_native'], (string) $r['currency'] );
-		}
-
-		return array(
-			'rate_bps'         => SadAnalytics_Report_Recovery::recovery_rate_bps( $recovered, $total ),
-			'recovered'        => $recovered,
-			'total'            => $total,
-			'recovered_amount' => $recovered_amount,
-		);
-	}
-
-	/**
-	 * Upcoming renewals in next 30 days.
-	 *
-	 * @param int $provider_id
-	 * @return array { amount: int, count: int, earliest: ?string, latest: ?string }
-	 */
-	private function compute_upcoming_renewals( int $provider_id ): array {
-		global $wpdb;
-
-		// Allow plugins to restrict to "imminent" renewals.
-		$threshold_days = (int) apply_filters( 'sadanalytics_upcoming_renewals_threshold', 30 );
-		if ( $threshold_days <= 0 ) {
-			$threshold_days = 30;
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT amount, currency, current_period_end
-				 FROM %i
-				 WHERE provider_id = %d
-				   AND status IN ( " . implode( ',', array_fill( 0, count( self::SUBSCRIBER_STATUSES ), '%s' ) ) . " )
-				   AND cancel_at_period_end = 0
-				   AND current_period_end IS NOT NULL
-				   AND current_period_end >= UTC_TIMESTAMP()
-				   AND current_period_end <= DATE_ADD( UTC_TIMESTAMP(), INTERVAL %d DAY )",
-				array_merge( array( SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id ), self::SUBSCRIBER_STATUSES, array( $threshold_days ) )
-			),
-			ARRAY_A
-		);
-
-		$amount   = 0;
-		$count    = 0;
-		$earliest = null;
-		$latest   = null;
-		foreach ( (array) $rows as $row ) {
-			// Count every upcoming renewal regardless of currency-convertibility.
-			// Amount sums only convertible rows (excluded_count is bumped by convert_to_majority).
-			++$count;
-			$amount += $this->converted_or_zero( (int) $row['amount'], (string) $row['currency'] );
-			$ts = (string) $row['current_period_end'];
-			if ( null === $earliest || $ts < $earliest ) {
-				$earliest = $ts;
-			}
-			if ( null === $latest || $ts > $latest ) {
-				$latest = $ts;
-			}
-		}
-
-		return array(
-			'amount'   => $amount,
-			'count'    => $count,
-			'earliest' => $earliest,
-			'latest'   => $latest,
-		);
-	}
-
-	/**
 	 * Pending cancellations (cancel_at_period_end = 1, status active/trialing/past_due, native).
 	 *
+	 * @since 1.3.3 Counts only: the MRR sum, which nothing read, is gone.
 	 * @param int $provider_id
-	 * @return array { count: int, mrr: int, meta: array }
+	 * @return array { count: int, meta: array }
 	 */
 	private function compute_pending_cancellations( int $provider_id ): array {
 		global $wpdb;
@@ -2453,7 +2016,7 @@ class SadAnalytics_Metrics_Calculator {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT monthly_amount, currency, cancel_at
+					"SELECT cancel_at
 					        FROM %i
 					        WHERE provider_id = %d
 					          AND source = 'native'
@@ -2467,7 +2030,7 @@ class SadAnalytics_Metrics_Calculator {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT monthly_amount, currency, cancel_at
+					"SELECT cancel_at
 					        FROM %i
 					        WHERE provider_id = %d
 					          AND source = 'native'
@@ -2480,15 +2043,12 @@ class SadAnalytics_Metrics_Calculator {
 		}
 
 		$count    = 0;
-		$mrr      = 0;
 		$earliest = null;
 		$latest   = null;
 		foreach ( (array) $rows as $row ) {
-			// Count every pending cancellation regardless of currency-convertibility.
-			// MRR adds only convertible rows (excluded_count is bumped by convert_to_majority).
+			// Count every pending cancellation, whatever its currency.
 			++$count;
-			$mrr += $this->converted_or_zero( (int) $row['monthly_amount'], (string) $row['currency'] );
-			$ts   = $row['cancel_at'] ?? null;
+			$ts = $row['cancel_at'] ?? null;
 			if ( null !== $ts ) {
 				if ( null === $earliest || $ts < $earliest ) {
 					$earliest = $ts;
@@ -2501,7 +2061,6 @@ class SadAnalytics_Metrics_Calculator {
 
 		return array(
 			'count' => $count,
-			'mrr'   => $mrr,
 			'meta'  => array(
 				'earliest_cancel_at' => $earliest,
 				'latest_cancel_at'   => $latest,
@@ -2510,12 +2069,13 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	// -------------------------------------------------------------------------
-	// Movement (7d / 30d counts)
+	// Movement (7d counts)
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Compute new / cancelled counts in the 7d and 30d windows.
+	 * Compute new / cancelled counts in the 7d window.
 	 *
+	 * @since 1.3.3 The 30-day window, which nothing read, is gone.
 	 * @param int $provider_id
 	 * @return array
 	 */
@@ -2526,9 +2086,7 @@ class SadAnalytics_Metrics_Calculator {
 			$wpdb->prepare(
 				"SELECT
 					SUM( CASE WHEN started_at   >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 7  DAY ) THEN 1 ELSE 0 END ) AS new_7d,
-					SUM( CASE WHEN cancelled_at >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 7  DAY ) THEN 1 ELSE 0 END ) AS cancelled_7d,
-					SUM( CASE WHEN started_at   >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY ) THEN 1 ELSE 0 END ) AS new_30d,
-					SUM( CASE WHEN cancelled_at >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY ) THEN 1 ELSE 0 END ) AS cancelled_30d
+					SUM( CASE WHEN cancelled_at >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 7  DAY ) THEN 1 ELSE 0 END ) AS cancelled_7d
 				FROM %i
 				WHERE provider_id = %d",
 				SadAnalytics_DB_Helper::table( 'subscriptions' ),
@@ -2538,113 +2096,13 @@ class SadAnalytics_Metrics_Calculator {
 		);
 
 		return array(
-			'new_7d'        => (int) ( $row['new_7d']        ?? 0 ),
-			'cancelled_7d'  => (int) ( $row['cancelled_7d']  ?? 0 ),
-			'new_30d'       => (int) ( $row['new_30d']       ?? 0 ),
-			'cancelled_30d' => (int) ( $row['cancelled_30d'] ?? 0 ),
-		);
-	}
-
-	/**
-	 * Net new MRR for current month = new MRR - churned MRR.
-	 *
-	 * @param int    $provider_id
-	 * @param string $month_start Y-m-01.
-	 * @return array { net: int, new: int, churned: int }
-	 */
-	private function compute_net_new_mrr( int $provider_id, string $month_start ): array {
-		$month_end = gmdate( 'Y-m-t', strtotime( $month_start ) );
-		$pair      = $this->fetch_new_and_churned_rows( $provider_id, $month_start, $month_end );
-
-		$new_mrr     = $this->sum_converted_monthly( $pair['new'] );
-		$churned_mrr = $this->sum_converted_monthly( $pair['churned'] );
-
-		return array(
-			'net'     => $new_mrr - $churned_mrr,
-			'new'     => $new_mrr,
-			'churned' => $churned_mrr,
-		);
-	}
-
-	/**
-	 * Fetch the new-this-window and churned-this-window subscription rows in two queries.
-	 *
-	 * Shared by compute_net_new_mrr() and the history series so the same SQL pattern
-	 * isn't repeated for each month of the 12-month series.
-	 *
-	 * @param int    $provider_id
-	 * @param string $start_date Y-m-d.
-	 * @param string $end_date   Y-m-d.
-	 * @return array{new: array, churned: array}
-	 * @since 1.2.33 Churned side gained an `started_at < window start` bound
-	 *               (Task 11): a paying subscription that starts AND
-	 *               cancels inside the same window was previously booked as
-	 *               churned at full monthly_amount with no offsetting
-	 *               "new" entry (the new side already excludes it once its
-	 *               final status leaves mrr_statuses), biasing net_new_mrr
-	 *               negative. Such a row now lands in neither side and nets
-	 *               to 0. DECISION (boundary-review Minor 1): `started_at`
-	 *               is `DATETIME DEFAULT NULL` (imported / PMPro-sourced
-	 *               rows can genuinely lack it). `started_at < %s` is false
-	 *               for a NULL value, so a cancelled row with no known
-	 *               start is now EXCLUDED from the churned side -- a
-	 *               deliberate choice, not an accident: with no known start
-	 *               there is no way to place the row in the pre-window
-	 *               cohort the churned side requires, so it is left out of
-	 *               both sides rather than guessed into one. This matches
-	 *               the new side above, which already excludes a NULL
-	 *               `started_at` the same way (its own `started_at >= %s
-	 *               AND started_at <= %s` is false for NULL) -- the two
-	 *               sides are symmetric on this point both before and after
-	 *               this fix.
-	 */
-	private function fetch_new_and_churned_rows( int $provider_id, string $start_date, string $end_date ): array {
-		global $wpdb;
-		$start  = $start_date . ' 00:00:00';
-		$end    = $end_date   . ' 23:59:59';
-
-		// New MRR counts only subs that currently contribute MRR (active + past_due):
-		// a trialing/paused sub started this window contributes $0, so it must not be
-		// booked as new MRR (A7). Churned MRR (below) is bounded to subs that started
-		// before this window: a sub that starts and cancels inside the SAME window
-		// must not be counted as churned with no offsetting "new" entry (Task 11);
-		// a never-activated trial that cancels inside the window (monthly_amount
-		// typically $0) is excluded by the same bound, which is immaterial to MRR.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$new_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT monthly_amount, currency FROM %i
-				 WHERE provider_id = %d
-				   AND started_at >= %s AND started_at <= %s
-				   AND status IN (" . implode( ',', array_fill( 0, count( self::MRR_STATUSES ), '%s' ) ) . ')',
-				array_merge( array( SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id, $start, $end ), self::MRR_STATUSES )
-			),
-			ARRAY_A
-		);
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$churned_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT monthly_amount, currency FROM %i
-				 WHERE provider_id = %d
-				   AND cancelled_at >= %s AND cancelled_at <= %s
-				   AND started_at < %s",
-				SadAnalytics_DB_Helper::table( 'subscriptions' ),
-				$provider_id,
-				$start,
-				$end,
-				$start
-			),
-			ARRAY_A
-		);
-
-		return array(
-			'new'     => is_array( $new_rows )     ? $new_rows     : array(),
-			'churned' => is_array( $churned_rows ) ? $churned_rows : array(),
+			'new_7d'       => (int) ( $row['new_7d']       ?? 0 ),
+			'cancelled_7d' => (int) ( $row['cancelled_7d'] ?? 0 ),
 		);
 	}
 
 	// -------------------------------------------------------------------------
-	// Acquisition funnel — trial conversion (Phase 11a)
+	// Conversion funnel — trial conversion (Phase 11a)
 	// -------------------------------------------------------------------------
 
 	/**
@@ -2653,9 +2111,10 @@ class SadAnalytics_Metrics_Calculator {
 	 * converted = a 'succeeded' payment dated strictly after trial_end). The
 	 * caller supplies the window/scope as $where_sql (literal SQL + %s/%d
 	 * placeholders ONLY, never raw request input) plus its $args, appended after
-	 * the fixed source/trial_end predicate. Shared by compute_trial_conversion()
-	 * (rolling 30-day window) and SadAnalytics_Report_Conversions::provider_rate_in_range()
-	 * (selected range + optional plan), so the definition cannot drift.
+	 * the fixed source/trial_end predicate. Shared by trial_conversion_bps_combined()
+	 * (rolling 30-day window, every provider) and
+	 * SadAnalytics_Report_Conversions::provider_rate_in_range() (selected range +
+	 * optional plan), so the definition cannot drift.
 	 *
 	 * @since 1.1.0
 	 * @since 1.3.2 Always prepared, even with no `$args`: write a literal `%` in
@@ -2663,6 +2122,7 @@ class SadAnalytics_Metrics_Calculator {
 	 *              never decide which placeholder is an identifier. Plain
 	 *              placeholders only, never numbered: a `%1$d` in `$where_sql` now
 	 *              indexes the statement's own fixed values, not `$args`.
+	 * @since 1.3.3 The per-provider caller, compute_trial_conversion(), is gone.
 	 * @param string $where_sql Window/scope predicate (placeholders only).
 	 * @param array  $args      Bound args for the placeholders in $where_sql.
 	 * @return array{total:int,converted:int}
@@ -2712,9 +2172,10 @@ class SadAnalytics_Metrics_Calculator {
 	 * literal SQL + placeholders, never raw request input), plus $args ordered as:
 	 * role like-params, then customer-scope args, then window args. The
 	 * capabilities meta_key arg is owned here. Shared by
-	 * compute_wp_signup_conversion() and SadAnalytics_Report_Conversions::wp_rate_in_range().
+	 * wp_signup_conversion_combined() and SadAnalytics_Report_Conversions::wp_rate_in_range().
 	 *
 	 * @since 1.1.0
+	 * @since 1.3.3 The per-provider caller, compute_wp_signup_conversion(), is gone.
 	 * @param string $role_condition Parenthesised OR-of-LIKEs against um.meta_value.
 	 * @param string $cust_scope_sql '' or an extra ON predicate for the customers join.
 	 * @param string $where_sql      Registration-window predicate.
@@ -2765,11 +2226,13 @@ class SadAnalytics_Metrics_Calculator {
 
 	/**
 	 * Cross-provider provider-trial conversion rate (basis points) over the rolling
-	 * 30-day trial_end window. Mirrors compute_trial_conversion() WITHOUT a provider
-	 * filter, so the dashboard panel reflects every provider. Returns null when there
-	 * are no native trials in the window.
+	 * 30-day trial_end window: trial_conversion_counts() with no provider filter, so
+	 * the dashboard panel reflects every provider. Returns null below the
+	 * small-sample floor (conversion_bps()).
 	 *
 	 * @since 1.2.0
+	 * @since 1.3.3 The per-provider rate it mirrored, compute_trial_conversion(),
+	 *              is gone; this is the only trial-conversion rate calculated at sync.
 	 * @return int|null
 	 */
 	public static function trial_conversion_bps_combined(): ?int {
@@ -2782,9 +2245,9 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	/**
-	 * Cross-provider WordPress-signup conversion over the 30-90 day matured window.
-	 * Mirrors compute_wp_signup_conversion() WITHOUT a provider filter, matching the
-	 * ungated definition the Conversions report uses. Returns { rate_bps, meta } so
+	 * Cross-provider WordPress-signup conversion over the 30-90 day matured window:
+	 * wp_signup_conversion_counts() with no customer scope, matching the ungated
+	 * definition the Conversions report uses. Returns { rate_bps, meta } so
 	 * the dashboard card keeps its "x of y" + trial-role detail. rate_bps is null
 	 * when no trial role is configured, the large-site scan is skipped, or there are
 	 * no signups in the window.
@@ -2837,8 +2300,8 @@ class SadAnalytics_Metrics_Calculator {
 	 * subscriber count. No DB queries on the dashboard render path itself.
 	 * ⚠ But not "only from the post-sync metrics stage", as this said until
 	 * 1.2.34: publish_combined_dashboard_metrics() is also reached from
-	 * SadAnalytics_Recalc::recalc(), so every manual-record mutation and both
-	 * detected-subscription write-backs run this too, via enqueue_recalc().
+	 * SadAnalytics_Recalc::recalc(), so both detected-subscription write-backs
+	 * and the settings save run this too, via enqueue_recalc().
 	 * (Its twin on compute_referral_source_breakdown() carried the identical
 	 * wrong sentence and was corrected first; this one was missed because the
 	 * sweep matched the twin's exact phrasing.)
@@ -3295,126 +2758,10 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	/**
-	 * Provider-native trial conversion in last 30 days. "Native" is
-	 * SadAnalytics_Subscription_Source::NATIVE — as opposed to detected or manual — so
-	 * every provider's trials count, not one vendor's.
-	 *
-	 * Cohort: subscriptions where trial_end is in the last 30 days.
-	 * Converted: subscription has at least one successful payment after trial_end.
-	 *
-	 * @param int $provider_id
-	 * @return array { rate_bps: ?int, meta: array }
-	 */
-	private function compute_trial_conversion( int $provider_id ): array {
-		// Shared counts helper — single source of the trial-conversion definition;
-		// SadAnalytics_Report_Conversions::provider_rate_in_range() calls the same. Rolling
-		// 30-day window: trials whose trial_end fell in the last 30 days.
-		$counts = self::trial_conversion_counts(
-			's.provider_id = %d
-			   AND s.trial_end >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )
-			   AND s.trial_end <= UTC_TIMESTAMP()',
-			array( $provider_id )
-		);
-
-		return $this->format_conversion_rate( $counts['converted'], $counts['total'], array( 'window_days' => 30 ) );
-	}
-
-	/**
-	 * WordPress signup conversion in 30-90 day cohort window.
-	 *
-	 * @param int $provider_id
-	 * @return array { rate_bps: ?int, meta: array }
-	 */
-	private function compute_wp_signup_conversion( int $provider_id ): array {
-		global $wpdb;
-
-		$roles = sadanalytics_get_trial_roles();
-
-		// No trial role selected -> nothing to measure.
-		if ( empty( $roles ) ) {
-			return $this->format_conversion_rate(
-				0,
-				0,
-				array(
-					'window_days' => array( 30, 90 ),
-					'trial_roles' => array(),
-				)
-			);
-		}
-
-		// Cheap indexed pre-check: skip the unindexed user_registered scan on
-		// large user tables (PMPro/Woo sites routinely have 50k+ users).
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$user_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->users}" );
-		if ( self::should_skip_wp_signup_scan( $user_count ) ) {
-			return $this->format_conversion_rate(
-				0,
-				0,
-				array(
-					'window_days'        => array( 30, 90 ),
-					'trial_roles'        => array_values( $roles ),
-					'skipped_large_site' => true,
-					'user_count'         => $user_count,
-				)
-			);
-		}
-
-		// One LIKE per selected role, OR'd together (a user in ANY selected role
-		// counts). Shared builder so this and SadAnalytics_Report_Conversions stay in step.
-		list( $role_condition, $like_params ) = sadanalytics_trial_role_like_clause();
-
-		// Shared counts helper — single source of the WP-signup conversion
-		// definition; SadAnalytics_Report_Conversions::wp_rate_in_range() calls the same.
-		$counts = self::wp_signup_conversion_counts(
-			$role_condition,
-			'AND c.provider_id = %d',
-			'u.user_registered >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 90 DAY )
-			   AND u.user_registered <= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )',
-			array_merge( $like_params, array( $provider_id ) )
-		);
-
-		$total     = $counts['total'];
-		$converted = $counts['converted'];
-
-		return $this->format_conversion_rate(
-			$converted,
-			$total,
-			array(
-				'window_days' => array( 30, 90 ),
-				'trial_roles' => array_values( $roles ),
-			)
-		);
-	}
-
-	/**
-	 * Shared formatting for conversion-rate metrics.
-	 *
-	 * @param int   $numerator
-	 * @param int   $denominator
-	 * @param array $extra_meta
-	 * @return array
-	 */
-	private function format_conversion_rate( int $numerator, int $denominator, array $extra_meta ): array {
-		$meta = array_merge(
-			array(
-				'numerator'             => $numerator,
-				'denominator'           => $denominator,
-				'min_sample_threshold'  => self::MIN_CONVERSION_DENOMINATOR,
-			),
-			$extra_meta
-		);
-
-		$rate_bps = self::conversion_bps( $numerator, $denominator );
-		if ( null === $rate_bps ) {
-			$meta['insufficient_data'] = true;
-		}
-		return array( 'rate_bps' => $rate_bps, 'meta' => $meta );
-	}
-
-	/**
 	 * Conversion rate in basis points, gated by the small-sample floor
-	 * (MIN_CONVERSION_DENOMINATOR). Single source for the per-provider rate AND the
-	 * combined dashboard rates, so none can publish 100% off a single trial.
+	 * (MIN_CONVERSION_DENOMINATOR). Single source for the two combined dashboard
+	 * rates (and, until 1.3.3, the per-provider ones), so none can publish 100%
+	 * off a single trial.
 	 *
 	 * @since 1.2.12
 	 * @param int $converted Numerator.
@@ -3429,220 +2776,19 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	// -------------------------------------------------------------------------
-	// Mix / breakdown
+	// History series (12 monthly rows, one underlying window query)
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Plan mix by interval_unit. Returns JSON-ready structure.
-	 *
-	 * @param array $active_rows
-	 * @return array
-	 */
-	private function compute_plan_mix( array $active_rows ): array {
-		$mix = array();
-		foreach ( $active_rows as $row ) {
-			$unit = (string) ( $row['interval_unit'] ?? '' );
-			if ( '' === $unit ) {
-				continue;
-			}
-			if ( ! isset( $mix[ $unit ] ) ) {
-				$mix[ $unit ] = array( 'count' => 0, 'mrr' => 0 );
-			}
-			++$mix[ $unit ]['count'];
-			$mix[ $unit ]['mrr'] += $this->converted_or_zero( (int) $row['monthly_amount'], (string) ( $row['currency'] ?? '' ) );
-		}
-		return $mix;
-	}
-
-	/**
-	 * Per-plan breakdown sorted by MRR DESC.
-	 *
-	 * @param array $active_rows
-	 * @return array
-	 */
-	private function compute_plan_breakdown( array $active_rows ): array {
-		$by_plan = array();
-		foreach ( $active_rows as $row ) {
-			$plan_id = (string) ( $row['plan_id'] ?? '' );
-			if ( '' === $plan_id ) {
-				continue;
-			}
-			if ( ! isset( $by_plan[ $plan_id ] ) ) {
-				$by_plan[ $plan_id ] = array(
-					'plan_id'   => $plan_id,
-					'plan_name' => (string) ( $row['plan_name'] ?? '' ),
-					'count'     => 0,
-					'mrr'       => 0,
-				);
-			}
-			++$by_plan[ $plan_id ]['count'];
-			$by_plan[ $plan_id ]['mrr'] += $this->converted_or_zero( (int) $row['monthly_amount'], (string) ( $row['currency'] ?? '' ) );
-		}
-		$list = array_values( $by_plan );
-		usort(
-			$list,
-			static function ( $a, $b ) {
-				return ( $b['mrr'] <=> $a['mrr'] );
-			}
-		);
-		return $list;
-	}
-
-	/**
-	 * One-off product breakdown over last 30 days. Top 10 + "other" bucket + "untitled" bucket.
-	 *
-	 * @param int $provider_id
-	 * @return array
-	 */
-	private function compute_one_off_product_breakdown( int $provider_id ): array {
-		global $wpdb;
-		$top_n = (int) apply_filters( 'sadanalytics_product_breakdown_top_n', 10 );
-		$top_n = max( 1, $top_n );
-
-		// GROUP BY (bucket, currency) — preserves grouping granularity while keeping
-		// the result set tiny (one row per product × currency combination, typically
-		// dozens of rows even on high-volume sites). Multi-currency conversion happens
-		// in PHP from the pre-aggregated sums.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT
-					COALESCE( product_label, '__UNTITLED__' ) AS bucket,
-					currency,
-					COUNT(*)                                                    AS sales,
-					SUM( amount )                                               AS gross_native,
-					SUM( CASE WHEN is_refunded = 1 THEN 1 ELSE 0 END )          AS refund_count,
-					SUM( COALESCE( refunded_amount, 0 ) )                       AS refunded_native
-				 FROM %i
-				 WHERE provider_id = %d
-				   AND is_subscription_payment = 0
-				   AND status = %s
-				   AND payment_date >= DATE_SUB( UTC_TIMESTAMP(), INTERVAL 30 DAY )
-				 GROUP BY bucket, currency",
-				SadAnalytics_DB_Helper::table( 'payments' ),
-				$provider_id,
-				SadAnalytics_Payment_Status::SUCCEEDED
-			),
-			ARRAY_A
-		);
-
-		// Aggregate per bucket across currencies with conversion.
-		$buckets           = array();
-		$count_30d         = 0;
-		$refund_count_30d  = 0;
-		$refund_amount_30d = 0;
-		foreach ( (array) $rows as $row ) {
-			$bucket   = (string) $row['bucket'];
-			$currency = (string) $row['currency'];
-			$sales    = (int) $row['sales'];
-			$gross_c  = $this->convert_to_majority( (int) $row['gross_native'], $currency );
-			if ( null === $gross_c ) {
-				continue;
-			}
-			$refund_native    = (int) $row['refunded_native'];
-			$refund_count     = (int) $row['refund_count'];
-			$refund_converted = 0;
-			if ( $refund_native > 0 ) {
-				$refund_converted = $this->converted_or_zero( $refund_native, $currency );
-			}
-
-			if ( ! isset( $buckets[ $bucket ] ) ) {
-				$buckets[ $bucket ] = array(
-					'label'               => ( '__UNTITLED__' === $bucket ) ? null : $bucket,
-					'sales'               => 0,
-					'gross_revenue_cents' => 0,
-					'refund_count'        => 0,
-					'refunded_cents'      => 0,
-				);
-			}
-			$buckets[ $bucket ]['sales']               += $sales;
-			$buckets[ $bucket ]['gross_revenue_cents'] += $gross_c;
-			$buckets[ $bucket ]['refund_count']        += $refund_count;
-			$buckets[ $bucket ]['refunded_cents']      += $refund_converted;
-			$count_30d                                  += $sales;
-			$refund_count_30d                           += $refund_count;
-			$refund_amount_30d                          += $refund_converted;
-		}
-
-		// Split off "Untitled" and partition the rest into top-N + other.
-		$untitled = isset( $buckets['__UNTITLED__'] )
-			? array(
-				'sales'               => $buckets['__UNTITLED__']['sales'],
-				'gross_revenue_cents' => $buckets['__UNTITLED__']['gross_revenue_cents'],
-				'refund_count'        => $buckets['__UNTITLED__']['refund_count'],
-				'refunded_cents'      => $buckets['__UNTITLED__']['refunded_cents'],
-			)
-			: array( 'sales' => 0, 'gross_revenue_cents' => 0, 'refund_count' => 0, 'refunded_cents' => 0 );
-		unset( $buckets['__UNTITLED__'] );
-
-		// Sort the remaining buckets by gross_revenue_cents DESC.
-		usort(
-			$buckets,
-			static function ( $a, $b ) {
-				return ( $b['gross_revenue_cents'] <=> $a['gross_revenue_cents'] );
-			}
-		);
-
-		$top   = array_slice( $buckets, 0, $top_n );
-		$tail  = array_slice( $buckets, $top_n );
-		$other = array(
-			'product_count'       => count( $tail ),
-			'sales'               => 0,
-			'gross_revenue_cents' => 0,
-			'refund_count'        => 0,
-			'refunded_cents'      => 0,
-		);
-		foreach ( $tail as $entry ) {
-			$other['sales']               += $entry['sales'];
-			$other['gross_revenue_cents'] += $entry['gross_revenue_cents'];
-			$other['refund_count']        += $entry['refund_count'];
-			$other['refunded_cents']      += $entry['refunded_cents'];
-		}
-
-		// Total gross = sum of all buckets (top + other + untitled).
-		$total_gross = $other['gross_revenue_cents'] + $untitled['gross_revenue_cents'];
-		foreach ( $top as $entry ) {
-			$total_gross += $entry['gross_revenue_cents'];
-		}
-
-		$meta = array(
-			'window_days' => 30,
-			'top_n_limit' => $top_n,
-			'products'    => $top,
-			'other'       => $other,
-			'untitled'    => $untitled,
-		);
-
-		return array(
-			'value_cents'        => $total_gross,
-			'count_30d'          => $count_30d,
-			'refund_count_30d'   => $refund_count_30d,
-			'refund_amount_30d'  => $refund_amount_30d,
-			'meta'               => $meta,
-		);
-	}
-
-	// -------------------------------------------------------------------------
-	// History series (12 monthly rows × 3 series, but only 3 underlying queries)
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Compute and write all three history series (mrr_history_12m,
-	 * new_vs_churned_history_12m, plan_mrr_history_12m) in a small fixed number
-	 * of queries — not 12 per series.
+	 * Compute and write the mrr_history_12m series in a small fixed number of
+	 * queries — not 12.
 	 *
 	 * Strategy:
 	 *   - 1 query: every subscription with started_at <= last month-end (the universe
-	 *     of subs that could have been active in any of the 12 months). Used by
-	 *     mrr_history + plan_mrr_history by bucketing in PHP.
-	 *   - 1 query: every sub with started_at in the 12-month window. Used by
-	 *     new_vs_churned_history's "new" side.
-	 *   - 1 query: every sub with cancelled_at in the 12-month window. Used by
-	 *     new_vs_churned_history's "churned" side.
+	 *     of subs that could have been active in any of the 12 months).
+	 *   - The point-in-time loaders (change events, status events, succeeded
+	 *     payments), each run once.
 	 *   - In PHP, bucket each row into the months it touches and aggregate.
-	 *
-	 * Total: 3 queries for the entire history series — replaces 48 in the original
-	 * per-month implementation.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.33 Query 2/3's new_mrr / churned_mrr now resolve each row's
@@ -3655,6 +2801,10 @@ class SadAnalytics_Metrics_Calculator {
 	 * @since 1.2.34 The three window queries and the plan-MRR month write are
 	 *               private seams; $wpdb is passed to the fetchers rather than
 	 *               re-declared, so this method's own `global` stays live.
+	 * @since 1.3.3  Writes mrr_history_12m only. The two other series, which
+	 *               nothing read, went with Query 2, Query 3 and the plan-MRR
+	 *               month write, and the conversion that now guards nothing but
+	 *               its own sum goes through converted_or_zero().
 	 * @param int $provider_id
 	 * @return void
 	 */
@@ -3668,10 +2818,7 @@ class SadAnalytics_Metrics_Calculator {
 
 		$active_universe = self::fetch_history_active_universe( $wpdb, $provider_id, $first_month, $last_month_end );
 
-		$new_dated   = self::fetch_history_new_dated( $wpdb, $provider_id, $first_month, $last_month_end );
-		$churn_dated = self::fetch_history_churn_dated( $wpdb, $provider_id, $first_month, $last_month_end );
-
-		// Query 4 — change events (plan_changed + amount_changed) for point-in-time
+		// Change events (plan_changed + amount_changed) for point-in-time
 		// MRR reconstruction (B6). Loaded once per run; grouped in PHP by sub id.
 		$change_events = self::load_change_events_for_history( $provider_id );
 
@@ -3683,24 +2830,14 @@ class SadAnalytics_Metrics_Calculator {
 		$now_ts        = strtotime( $this->run_now . ' UTC' );
 
 		// Per-month buckets indexed by 'YYYY-MM-01'.
-		$mrr_by_month        = array();
-		$plans_by_month      = array();
-		$new_by_month        = array();
-		$churn_by_month      = array();
-		$new_mrr_by_month    = array();
-		$churn_mrr_by_month  = array();
-		$month_end_ts        = array(); // B6: the 12 fixed month-end timestamps, parsed once (not per sub).
+		$mrr_by_month = array();
+		$month_end_ts = array(); // B6: the 12 fixed month-end timestamps, parsed once (not per sub).
 		foreach ( $months as $m ) {
-			$mrr_by_month[ $m['start'] ]       = 0;
-			$plans_by_month[ $m['start'] ]     = array();
-			$new_by_month[ $m['start'] ]       = 0;
-			$churn_by_month[ $m['start'] ]     = 0;
-			$new_mrr_by_month[ $m['start'] ]   = 0;
-			$churn_mrr_by_month[ $m['start'] ] = 0;
-			$month_end_ts[ $m['start'] ]       = strtotime( $m['end'] . ' 23:59:59 UTC' );
+			$mrr_by_month[ $m['start'] ] = 0;
+			$month_end_ts[ $m['start'] ] = strtotime( $m['end'] . ' 23:59:59 UTC' );
 		}
 
-		// Bucket active universe into mrr_history + plan_mrr_history.
+		// Bucket the active universe into mrr_history.
 		foreach ( (array) $active_universe as $row ) {
 			$sub_id  = (int) $row['id'];
 			$evs     = isset( $change_events[ $sub_id ] ) ? $change_events[ $sub_id ] : array();
@@ -3734,74 +2871,15 @@ class SadAnalytics_Metrics_Calculator {
 					continue;
 				}
 				$pit_amount = self::amount_at_month( $evs, $month_end_ts[ $m['start'] ], $current );
-				$converted  = $this->convert_to_majority( $pit_amount, (string) $row['currency'] );
-				if ( null === $converted ) {
-					continue;
-				}
-				$mrr_by_month[ $m['start'] ] += $converted;
-
-				$plan_id = (string) ( $row['plan_id'] ?? '' );
-				if ( '' === $plan_id ) {
-					continue;
-				}
-				if ( ! isset( $plans_by_month[ $m['start'] ][ $plan_id ] ) ) {
-					$plans_by_month[ $m['start'] ][ $plan_id ] = array(
-						'plan_id'      => $plan_id,
-						'plan_name'    => (string) ( $row['plan_name'] ?? '' ),
-						'mrr_cents'    => 0,
-						'active_count' => 0,
-					);
-				}
-				$plans_by_month[ $m['start'] ][ $plan_id ]['mrr_cents']    += $converted;
-				$plans_by_month[ $m['start'] ][ $plan_id ]['active_count'] += 1;
+				$mrr_by_month[ $m['start'] ] += $this->converted_or_zero( $pit_amount, (string) $row['currency'] );
 			}
 		}
 
-		// Bucket new + churned into new_vs_churned_history. Amount is resolved
-		// point-in-time (B6, amount_at_month() -- same convention Query 1's loop
-		// above uses for mrr_history_12m / plan_mrr_history_12m, anchored at the
-		// END of the bucket month) rather than the row's CURRENT monthly_amount:
-		// otherwise a subscription that later changed price would book its
-		// TODAY amount against the month it started/churned in, not the amount
-		// that was actually in effect back then.
-		foreach ( (array) $new_dated as $row ) {
-			$key = $this->month_bucket_key( (string) $row['started_at'] );
-			if ( ! isset( $new_by_month[ $key ] ) ) {
-				continue;
-			}
-			$new_by_month[ $key ] += 1;
-			$new_mrr_by_month[ $key ] += (int) $this->point_in_time_converted_amount( $row, $change_events, $month_end_ts[ $key ] );
-		}
-		foreach ( (array) $churn_dated as $row ) {
-			$key = $this->month_bucket_key( (string) $row['cancelled_at'] );
-			if ( ! isset( $churn_by_month[ $key ] ) ) {
-				continue;
-			}
-			$churn_by_month[ $key ] += 1;
-			$churn_mrr_by_month[ $key ] += (int) $this->point_in_time_converted_amount( $row, $change_events, $month_end_ts[ $key ] );
-		}
-
-		// Write all three series.
 		foreach ( $months as $m ) {
 			$this->write_monthly( $provider_id, 'mrr_history_12m', $m['start'], $mrr_by_month[ $m['start'] ] );
-
-			$this->write_monthly(
-				$provider_id,
-				'new_vs_churned_history_12m',
-				$m['start'],
-				$new_by_month[ $m['start'] ] - $churn_by_month[ $m['start'] ],
-				array(
-					'new_count'     => $new_by_month[ $m['start'] ],
-					'churned_count' => $churn_by_month[ $m['start'] ],
-					'new_mrr'       => $new_mrr_by_month[ $m['start'] ],
-					'churned_mrr'   => $churn_mrr_by_month[ $m['start'] ],
-				)
-			);
-
-			$this->write_plan_mrr_history_month( $provider_id, $plans_by_month, $m, $mrr_by_month );
 		}
 
-		// B3.1: flush here so the ~57 headline + history rows buffered so far
+		// B3.1: flush here so the headline + history rows buffered so far
 		// (this method runs mid-way through calculate_all(), after every
 		// other write_monthly()/write_today() call) land in one bulk_insert.
 		// The matching call at the end of calculate_all() is then a no-op.
@@ -3812,11 +2890,10 @@ class SadAnalytics_Metrics_Calculator {
 	 * Query 1: every subscription that could have been active in any of the
 	 * twelve trailing months.
 	 *
-	 * Feeds both mrr_history_12m and plan_mrr_history_12m by bucketing in PHP:
-	 * one query for the whole twelve-month universe rather than one per month per
-	 * series. ⚠ NO TOTAL IS QUOTED HERE ON PURPOSE. The parent's own "3 queries"
-	 * figure predates the three point-in-time event loaders it now also calls, so
-	 * a count copied into this block would be stale on arrival.
+	 * Feeds mrr_history_12m by bucketing in PHP: one query for the whole
+	 * twelve-month universe rather than one per month. ⚠ NO TOTAL IS QUOTED HERE
+	 * ON PURPOSE. A count of the parent's queries copied into this block would be
+	 * stale on arrival, as the parent's own "3 queries" figure once was.
 	 *
 	 * ⚠ NO `: array` RETURN DECLARATION, DELIBERATELY. `$wpdb->get_results()`
 	 * returns NULL when its query is falsy -- which is what `prepare()` hands
@@ -3830,6 +2907,8 @@ class SadAnalytics_Metrics_Calculator {
 	 * structurally blind to that delta.
 	 *
 	 * @since 1.2.34
+	 * @since 1.3.3  No longer selects plan_id and plan_name, which only the
+	 *               per-plan series read.
 	 * @param wpdb   $wpdb            WordPress database handle.
 	 * @param int    $provider_id     Provider row ID.
 	 * @param array  $first_month     First trailing month, as trailing_12_months() shapes it.
@@ -3857,7 +2936,7 @@ class SadAnalytics_Metrics_Calculator {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$active_universe = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, status, monthly_amount, currency, interval_unit, interval_count, plan_id, plan_name, started_at, cancelled_at
+				"SELECT id, status, monthly_amount, currency, interval_unit, interval_count, started_at, cancelled_at
 				 FROM %i
 				 WHERE provider_id = %d
 				   AND started_at <= %s
@@ -3871,130 +2950,6 @@ class SadAnalytics_Metrics_Calculator {
 		);
 
 		return $active_universe;
-	}
-
-	/**
-	 * Query 2: subscriptions that STARTED inside the twelve-month window.
-	 *
-	 * The "new" side of new_vs_churned_history_12m. No `: array` declaration --
-	 * see fetch_history_active_universe() for why, and note the @return below
-	 * must match that reasoning rather than contradict it.
-	 *
-	 * @since 1.2.34
-	 * @param wpdb   $wpdb            WordPress database handle.
-	 * @param int    $provider_id     Provider row ID.
-	 * @param array  $first_month     First trailing month, as trailing_12_months() shapes it.
-	 * @param string $last_month_end  Last month-end, 'Y-m-d'.
-	 * @return array|null Rows as associative arrays; get_results() can return
-	 *                    null, which the caller casts.
-	 */
-	private static function fetch_history_new_dated( $wpdb, int $provider_id, array $first_month, string $last_month_end ) {
-		// Query 2 — new subscriptions in the 12-month window (with started_at for bucketing).
-		// id is required for point-in-time amount resolution (B6), same as Query 1.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$new_dated = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT id, monthly_amount, currency, started_at FROM %i
-				 WHERE provider_id = %d
-				   AND started_at >= %s AND started_at <= %s",
-				SadAnalytics_DB_Helper::table( 'subscriptions' ),
-				$provider_id,
-				$first_month['start'] . ' 00:00:00',
-				$last_month_end       . ' 23:59:59'
-			),
-			ARRAY_A
-		);
-
-		return $new_dated;
-	}
-
-	/**
-	 * Query 3: subscriptions that CANCELLED inside the twelve-month window.
-	 *
-	 * The "churned" side of new_vs_churned_history_12m. No `: array` declaration
-	 * -- see fetch_history_active_universe() for why, and note the @return below
-	 * must match that reasoning rather than contradict it.
-	 *
-	 * @since 1.2.34
-	 * @param wpdb   $wpdb            WordPress database handle.
-	 * @param int    $provider_id     Provider row ID.
-	 * @param array  $first_month     First trailing month, as trailing_12_months() shapes it.
-	 * @param string $last_month_end  Last month-end, 'Y-m-d'.
-	 * @return array|null Rows as associative arrays; get_results() can return
-	 *                    null, which the caller casts.
-	 */
-	private static function fetch_history_churn_dated( $wpdb, int $provider_id, array $first_month, string $last_month_end ) {
-		// Query 3 — churned subscriptions in the 12-month window (with cancelled_at for bucketing).
-		// id is required for point-in-time amount resolution (B6), same as Query 1.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$churn_dated = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT id, monthly_amount, currency, cancelled_at FROM %i
-				 WHERE provider_id = %d
-				   AND cancelled_at >= %s AND cancelled_at <= %s",
-				SadAnalytics_DB_Helper::table( 'subscriptions' ),
-				$provider_id,
-				$first_month['start'] . ' 00:00:00',
-				$last_month_end       . ' 23:59:59'
-			),
-			ARRAY_A
-		);
-
-		return $churn_dated;
-	}
-
-	/**
-	 * Write one month of plan_mrr_history_12m, plans ordered by MRR desc.
-	 *
-	 * The sort is the reason this is a seam rather than a third write_monthly()
-	 * call, and the reason is NOT a rendered screen: measured, plan_mrr_history_12m
-	 * has no production reader at all -- no view, no partial, no JS, and none of
-	 * the reader classes list the key. What pins the order is
-	 * tests/integration/reconciliation/fixtures/golden.json, which carries
-	 * multi-plan months in descending mrr_cents, so an unordered write moves a
-	 * golden while every total still agrees.
-	 *
-	 * @since 1.2.34
-	 * @param int   $provider_id    Provider row ID.
-	 * @param array $plans_by_month Per-month plan buckets, keyed 'YYYY-MM-01'.
-	 * @param array $m              The month being written, as trailing_12_months() shapes it.
-	 * @param array $mrr_by_month   Per-month MRR totals, keyed 'YYYY-MM-01'.
-	 * @return void
-	 */
-	private function write_plan_mrr_history_month( int $provider_id, array $plans_by_month, array $m, array $mrr_by_month ): void {
-		$plans_list = array_values( $plans_by_month[ $m['start'] ] );
-		usort(
-			$plans_list,
-			static function ( $a, $b ) {
-				return ( $b['mrr_cents'] <=> $a['mrr_cents'] );
-			}
-		);
-		$this->write_monthly(
-			$provider_id,
-			'plan_mrr_history_12m',
-			$m['start'],
-			$mrr_by_month[ $m['start'] ],
-			array( 'plans' => $plans_list )
-		);
-	}
-
-	/**
-	 * Resolve a subscription row's point-in-time amount at the given anchor
-	 * (B6, amount_at_month()) and convert it to majority currency. Shared by
-	 * compute_and_write_all_history()'s Query 2/3 new/churned MRR bucketing
-	 * loops so they cannot drift on how the point-in-time lookup is performed.
-	 *
-	 * @since 1.2.33
-	 * @param array $row           Subscription row; must carry `id`, `monthly_amount`, `currency`.
-	 * @param array $change_events sub_id => events, from load_change_events_for_history().
-	 * @param int   $anchor_ts     Anchor timestamp (the bucket month's end).
-	 * @return int|null Converted majority-currency cents, or null if unconvertible.
-	 */
-	private function point_in_time_converted_amount( array $row, array $change_events, int $anchor_ts ): ?int {
-		$sub_id     = (int) $row['id'];
-		$evs        = isset( $change_events[ $sub_id ] ) ? $change_events[ $sub_id ] : array();
-		$pit_amount = self::amount_at_month( $evs, $anchor_ts, (int) $row['monthly_amount'] );
-		return $this->convert_to_majority( $pit_amount, (string) $row['currency'] );
 	}
 
 	/**
@@ -4496,16 +3451,6 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	/**
-	 * Convert a datetime string to its "YYYY-MM-01" bucket key.
-	 *
-	 * @param string $datetime
-	 * @return string
-	 */
-	private function month_bucket_key( string $datetime ): string {
-		return substr( $datetime, 0, 7 ) . '-01';
-	}
-
-	/**
 	 * Last 12 months as ['start' => 'YYYY-MM-01', 'end' => 'YYYY-MM-DD'] pairs.
 	 *
 	 * @return array
@@ -4557,10 +3502,13 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	/**
-	 * Canonical list of as-of-today metric keys. Reused by the prune step and
-	 * by SadAnalytics_Metrics_Reader::get_snapshot()'s daily-keys branch.
+	 * Canonical list of as-of-today metric keys: the rows the prune step deletes
+	 * once they are older than AS_OF_TODAY_RETENTION_DAYS.
 	 *
 	 * @since 1.0.0
+	 * @since 1.3.3 Lists only the keys calculate_all() still writes. Rows of the
+	 *              keys it stopped writing are no longer pruned; they stay until
+	 *              uninstall (docs/reference.md §1.23).
 	 * @return string[]
 	 */
 	public static function as_of_today_keys(): array {
@@ -4569,56 +3517,13 @@ class SadAnalytics_Metrics_Calculator {
 			'failed_payment_revenue_at_risk',
 			'voluntary_churn_bps',
 			'involuntary_churn_bps',
-			'plan_mix',
-			'plan_breakdown',
 			'new_subscribers_7d',
 			'cancellations_7d',
-			'new_subscribers_30d',
-			'cancellations_30d',
-			// Phase 11a (renamed in Phase 13)
-			'trial_conversion_bps',
-			'wp_signup_conversion_bps',
 			// Phase 11b
 			'ltv',
 			'avg_customer_tenure_months',
 			'net_new_subscribers_7d',
-			'net_new_subscribers_30d',
-			'upcoming_renewals_30d',
 			'pending_cancellations_count',
-			'pending_cancellations_mrr',
-			// Phase 11c
-			'one_off_product_breakdown',
-			'one_off_count_30d',
-			'one_off_refund_count_30d',
-			'one_off_refund_amount_30d',
-			'subscription_refund_rate_30d_bps',
-			'one_off_refund_rate_30d_bps',
-		);
-	}
-
-	/**
-	 * Canonical list of monthly metric keys (period_start = first-of-month).
-	 *
-	 * @since 1.0.0
-	 * @return string[]
-	 */
-	public static function monthly_keys(): array {
-		return array(
-			'mrr',
-			'arr',
-			'net_new_mrr',
-			'active_subscribers',
-			'active_subscriptions', // subscription-row count (contracts, not distinct customers).
-			'paying_subscribers', // B4: distinct customers with status in MRR_STATUSES (active + past_due).
-			'arpu',
-			'mrr_paused',
-			'mrr_trial',   // B4: monthly amount for trialing subs (usually $0 on a standard provider trial).
-			'trial_count', // B4: distinct trialing customers.
-			'paused_count', // B4: distinct paused customers.
-			'cash_collected',
-			'cash_collected_recurring',
-			'cash_collected_oneoff',
-			'retention_90day', // written by Phase 12; included so get_snapshot() returns it once available.
 		);
 	}
 }

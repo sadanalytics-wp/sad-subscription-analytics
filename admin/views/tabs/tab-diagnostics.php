@@ -60,7 +60,7 @@ $sadanalytics_report_enabled = isset( $sadanalytics_settings_opt[ SadAnalytics_S
 					</label>
 					<div>
 						<div style="font-weight:600;color:var(--sadanalytics-ink-900)"><?php esc_html_e( 'Remove all SadAnalytics data when the plugin is deleted', 'sad-subscription-analytics' ); ?></div>
-						<p class="sadanalytics-set-field-hint"><?php esc_html_e( 'Off by default. When on, deleting the plugin permanently drops all SadAnalytics tables and settings. Manually entered payments cannot be recovered.', 'sad-subscription-analytics' ); ?></p>
+						<p class="sadanalytics-set-field-hint"><?php esc_html_e( 'Off by default. When on, deleting the plugin permanently drops all SadAnalytics tables and settings, and they cannot be recovered.', 'sad-subscription-analytics' ); ?></p>
 					</div>
 				</div>
 			</div>
@@ -69,14 +69,14 @@ $sadanalytics_report_enabled = isset( $sadanalytics_settings_opt[ SadAnalytics_S
 
 	<?php
 	// Freemius's Account page is kept out of the SadAnalytics menu (see the plugin file's
-	// SDK bootstrap), so it is linked from here. Only an opted-in site has one.
+	// SDK bootstrap), so it is linked from here. Only a site connected to Freemius has one.
 	$sadanalytics_account_url = SadAnalytics_Freemius::account_url();
 	if ( '' !== $sadanalytics_account_url ) :
 		?>
 		<div class="sadanalytics-set-section sadanalytics-set-card">
 			<div class="sadanalytics-set-card-pad">
-				<div class="sadanalytics-set-h"><?php esc_html_e( 'Account and licence', 'sad-subscription-analytics' ); ?></div>
-				<p class="sadanalytics-set-desc"><?php esc_html_e( 'This site opted in to Freemius. Your account page shows your account details and your SadAnalytics Pro licence if you have one, and lets you disconnect this site. To pause or resume sharing, use the Opt Out or Opt In link under Sad Subscription Analytics on the Plugins page.', 'sad-subscription-analytics' ); ?></p>
+				<div class="sadanalytics-set-h"><?php esc_html_e( 'Account', 'sad-subscription-analytics' ); ?></div>
+				<p class="sadanalytics-set-desc"><?php esc_html_e( 'This site is connected to Freemius. Your account page shows your account details and lets you disconnect this site. The Opt Out or Opt In link under Sad Subscription Analytics on the Plugins page changes what this site shares. Even so, while this site stays connected, Freemius still receives this plugin\'s version, the Freemius code\'s version, whether the plugin is active and the site\'s web address each time the plugin is activated or updated, and it is told when the plugin is deactivated. Disconnecting the site stops this.', 'sad-subscription-analytics' ); ?></p>
 
 				<div class="sadanalytics-set-divider" style="margin-top:20px;border-top:0;padding-top:0;">
 					<a class="sadanalytics-plain-btn" href="<?php echo esc_url( $sadanalytics_account_url ); ?>"><?php esc_html_e( 'Open account page', 'sad-subscription-analytics' ); ?></a>

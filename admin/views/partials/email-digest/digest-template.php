@@ -518,50 +518,6 @@ if ( $sadanalytics_has_attention ) :
   </td>
 </tr>
 
-<?php if ( ! empty( $sadanalytics_payload['pro_gaps'] ) ) : ?>
-<!-- What SadAnalytics Pro adds (conditional -- renders only when a gap detector fired) -->
-<tr>
-  <td style="padding:0 24px;">
-    <?php
-    // Acquisition line (spec §13 surface 3, tracker 1A.22). Renders the generic
-    // "data gaps" SadAnalytics_Email_Digest_Builder collected into $sadanalytics_payload['pro_gaps']:
-    // each gap's label, its coarse count (number_format_i18n(); omitted when the
-    // detector's count() is null) and a CTA to the detector's cta_url().
-    // PROVIDER-AGNOSTIC -- only the generic SadAnalytics_Gap_Detector_Interface surface
-    // reaches this template, so no host plugin is named here. Unlike the
-    // dashboard hint the digest SHOWS the counts: it is a scheduled email with
-    // no warm-render budget.
-    //
-    // WCAG 1.4.3 -- the CTA link is brand-pink TEXT on the #ffffff card at
-    // 13px/600, which is normal text (the 4.5:1 bar). It uses #E6175D, the
-    // darker brand pink the CTA button and the hero comment above already record
-    // as clearing 4.5:1 as text on this same #ffffff ground; the lighter #e91e63
-    // fails the normal-text bar on white, so it is deliberately not reused here.
-    ?>
-    <p style="margin:20px 0 8px;color:#1a1a2e;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-family:ui-sans-serif,system-ui,sans-serif;">
-      <?php esc_html_e( 'What SadAnalytics Pro adds', 'sad-subscription-analytics' ); ?>
-    </p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-      <?php foreach ( $sadanalytics_payload['pro_gaps'] as $sadanalytics_pro_gap ) : ?>
-      <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #f0f0f8;color:#4a4a6a;font-size:13px;font-family:ui-sans-serif,system-ui,sans-serif;">
-          <?php
-          echo esc_html( $sadanalytics_pro_gap['label'] );
-          if ( null !== $sadanalytics_pro_gap['count'] ) {
-              echo ' ' . esc_html( '(' . number_format_i18n( (int) $sadanalytics_pro_gap['count'] ) . ')' );
-          }
-          ?>
-        </td>
-        <td align="right" style="padding:8px 0;border-bottom:1px solid #f0f0f8;font-size:13px;font-family:ui-sans-serif,system-ui,sans-serif;">
-          <a href="<?php echo esc_url( $sadanalytics_pro_gap['cta_url'] ); ?>" style="color:#E6175D;font-weight:600;text-decoration:none;"><?php esc_html_e( 'See what Pro adds', 'sad-subscription-analytics' ); ?></a>
-        </td>
-      </tr>
-      <?php endforeach; ?>
-    </table>
-  </td>
-</tr>
-<?php endif; ?>
-
 <!-- CTA -->
 <tr>
   <td style="padding:32px 24px;text-align:center;border-top:1px solid #e2e2ee;">

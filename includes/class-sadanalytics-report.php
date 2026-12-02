@@ -1,7 +1,7 @@
 <?php
 /**
  * Report framework base. One config class per report; the generic AJAX
- * endpoint + grouped-table partial + CSV streamer consume these.
+ * endpoint + grouped-table partial consume these.
  *
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
@@ -179,8 +179,8 @@ abstract class SadAnalytics_Report {
 	 * Default range preset for this report's first paint. The blanket rule for
 	 * every backward-looking date control is "Last 12 months" (the user's saved
 	 * range pref, resolved via respect_range_pref(), always takes precedence and
-	 * stays sticky once set). Forward reports (Upcoming Payments) do not use this;
-	 * they override with their own forward default_range().
+	 * stays sticky once set). A forward report (is_forward()) does not use this;
+	 * it overrides with its own forward default_range().
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.30 Changed from PRESET_THIS_YEAR to PRESET_LAST_12 (blanket
@@ -193,8 +193,9 @@ abstract class SadAnalytics_Report {
 	}
 
 	/**
-	 * Whether this report uses a forward window (Upcoming payments) rather than
-	 * a backward range. Forward reports resolve via SadAnalytics_Report_Range::resolve_forward().
+	 * Whether this report looks forward rather than over a backward range: its
+	 * range resolves through SadAnalytics_Report_Range::resolve_forward(), whose
+	 * presets run from today forward.
 	 *
 	 * @since 1.1.0
 	 * @return bool
@@ -205,8 +206,8 @@ abstract class SadAnalytics_Report {
 
 	/**
 	 * Default ORDER BY fragment for the interactive list, derived from the report's
-	 * primary date column. Forward reports (Upcoming Payments) sort ascending so the
-	 * soonest item is first; backward reports sort descending so the newest is first.
+	 * primary date column. Forward reports sort ascending so the soonest item is
+	 * first; backward reports sort descending so the newest is first.
 	 * Reports with no range basis (e.g. the Revenue monthly movement table) return ''
 	 * to keep their existing ordering. The list query appends 'id DESC' after this as
 	 * the stable pagination tiebreaker. The returned column is a report-defined SQL
@@ -245,13 +246,95 @@ abstract class SadAnalytics_Report {
 	}
 
 	/**
+	 * First-click sort direction for a column whose cell type the core does not
+	 * define (SadAnalytics_Report_Cell::CORE_TYPES): ascending unless the
+	 * report says otherwise. Asked only for such a type, by
+	 * SadAnalytics_Report_Cell::first_sort_direction(), so a report cannot
+	 * change a core type's direction.
+	 *
+	 * @since 1.3.3
+	 * @param string $type Column cell type.
+	 * @return string 'asc' or 'desc'.
+	 */
+	public function first_sort_direction( $type ) {
+		return 'asc';
+	}
+
+	/**
+	 * SQL fragment for a group-by dimension the core does not define
+	 * (SadAnalytics_Report_Group::CORE_DIMENSIONS). Asked only for such a
+	 * dimension, so a report cannot change a core one.
+	 *
+	 * @since 1.3.3
+	 * @param string $dimension Dimension slug (whitelisted by group_fields()).
+	 * @param string $date_col  The report's date column (range_basis()).
+	 * @return array|null { select, group_by, order_by } (select exposes grp_key
+	 *                    and grp_sort, contains no user input), or null.
+	 */
+	public function group_fragment( $dimension, $date_col ) {
+		return null;
+	}
+
+	/**
+	 * Display label for a non-empty group key of a dimension the core does not
+	 * define. Null keeps the raw key.
+	 *
+	 * @since 1.3.3
+	 * @param string $dimension Dimension slug.
+	 * @param string $key       Group key.
+	 * @return string|null
+	 */
+	public function group_label( $dimension, $key ) {
+		return null;
+	}
+
+	/**
+	 * Whether a dimension the core does not define is a date bucket (it then
+	 * collapses into the accordion and sorts by the report's direction). Null
+	 * means no.
+	 *
+	 * @since 1.3.3
+	 * @param string $dimension Dimension slug.
+	 * @return bool|null
+	 */
+	public function group_is_date( $dimension ) {
+		return null;
+	}
+
+	/**
+	 * The [start, end] dates ('Y-m-d') a group key of a dimension the core does
+	 * not define covers, used to expand that group. Null means not expandable.
+	 *
+	 * @since 1.3.3
+	 * @param string $dimension Dimension slug.
+	 * @param string $key       Group key.
+	 * @return array{start:string,end:string}|null
+	 */
+	public function group_key_to_range( $dimension, $key ) {
+		return null;
+	}
+
+	/**
+	 * Toolbar labels for the dimensions of group_fields() the core does not
+	 * label (dimension => label). A core dimension keeps the core label.
+	 *
+	 * @since 1.3.3
+	 * @return array<string,string>
+	 */
+	public function group_options() {
+		return array();
+	}
+
+	/**
 	 * Resolve a requested (column, direction) pair to a trusted ORDER BY
 	 * fragment, or '' when the column is not whitelisted (falls back to
 	 * default_order() at the call site) or absent. Pure: no DB access. $order
 	 * is normalized to ASC|DESC, defaulting to ASC for anything else (including
 	 * garbage/absent values) — the *first-click* direction shown to the user is
-	 * decided separately, server-side, from the column's declared cell type
-	 * (see table-grouped.php's `data-sadanalytics-sort-initial`), not by this method.
+	 * decided separately, server-side, by
+	 * SadAnalytics_Report_Cell::first_sort_direction() for the
+	 * column's declared cell type (table-grouped.php's
+	 * `data-sadanalytics-sort-initial`), not by this method.
 	 *
 	 * @since 1.2.30
 	 * @param string $orderby Requested column key (validated against sortable_columns()).
@@ -516,10 +599,9 @@ abstract class SadAnalytics_Report {
 	/**
 	 * Resolve the range + group + display currency for a set of sanitised filters.
 	 *
-	 * Single source of truth for the three render paths (the AJAX/first-render
-	 * query in SadAnalytics_Ajax_Handler::query_report(), the CSV streamer
-	 * SadAnalytics_Report_CSV::stream(), and the page template report-page.php), so the
-	 * exported scope can never drift from the on-screen scope.
+	 * Single source of truth for the render paths (the AJAX/first-render
+	 * query in SadAnalytics_Ajax_Handler::query_report() and the page template
+	 * report-page.php), so their scopes can never drift apart.
 	 *
 	 * @since 1.1.0
 	 * @param array $filters Sanitised filters.
@@ -567,7 +649,7 @@ abstract class SadAnalytics_Report {
 	/**
 	 * Compute rows in PHP for reports where produces_rows() returns false
 	 * (e.g. the Revenue monthly-movement waterfall). Returns rows in the same
-	 * shape the generic SELECT path would, so the table/CSV/JS are unchanged.
+	 * shape the generic SELECT path would, so the table and JS are unchanged.
 	 *
 	 * @since 1.1.0
 	 * @param array  $filters Sanitised filters.
@@ -604,7 +686,7 @@ abstract class SadAnalytics_Report {
 	 * `sum` column across the whole group (not a page slice). Reuses the report's own
 	 * from/where + `sum` column expressions, so totals reconcile with the flat view
 	 * (signed refunds net identically). Applies the `sadanalytics_report_query_args` filter
-	 * (same as the flat list path) so an addon scoping rows can't make the collapsed
+	 * (same as the flat list path) so a plugin scoping rows can't make the collapsed
 	 * total disagree with the expanded rows. Date groups are ordered by report
 	 * direction; other collapsible dimensions (e.g. tenure bands) use the dimension's
 	 * own fixed order. Capped at MAX_GROUPS. Powers the accordion only.
@@ -620,11 +702,11 @@ abstract class SadAnalytics_Report {
 		global $wpdb;
 
 		// Self-enforce the precondition: only collapsible dimensions are meaningful here.
-		if ( ! SadAnalytics_Report_Group::is_collapsible_dimension( $group ) ) {
+		if ( ! SadAnalytics_Report_Group::is_collapsible_dimension( $group, $this ) ) {
 			return array();
 		}
 
-		$grp = SadAnalytics_Report_Group::sql_fragment( $group, $this->range_basis() );
+		$grp = SadAnalytics_Report_Group::sql_fragment( $group, $this->range_basis(), $this );
 		if ( '' === $grp['select'] ) {
 			return array();
 		}
@@ -660,7 +742,7 @@ abstract class SadAnalytics_Report {
 		// Same extension point the flat list path applies (ajax-handler query_report).
 		list( $where, $args ) = apply_filters( 'sadanalytics_report_query_args', array( $where, $args ), $this->id(), $filters );
 		$from     = $this->from_sql( $group );
-		$order_by = SadAnalytics_Report_Group::is_date_dimension( $group )
+		$order_by = SadAnalytics_Report_Group::is_date_dimension( $group, $this )
 			? SadAnalytics_Report_Group::group_order_by( $this->is_forward() )
 			: $grp['order_by'];
 
@@ -690,7 +772,7 @@ abstract class SadAnalytics_Report {
 				$acc[ $key ] = count( $out );
 				$out[]       = array(
 					'grp_key'  => $key,
-					'label'    => SadAnalytics_Report_Group::display_label( $group, $key ),
+					'label'    => SadAnalytics_Report_Group::display_label( $group, $key, $this ),
 					'count'    => 0,
 					'totals'   => array_fill_keys( array_keys( $sum_keys ), 0 ),
 					'excluded' => array(),

@@ -13,8 +13,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Class SadAnalytics_Email_Digest_Builder
  *
- * All-static. Reads wp_sadanalytics_metrics (2 queries via SadAnalytics_Metrics_Reader::get_snapshot)
- * + wp_sadanalytics_cohorts (1 bounded SELECT) = 3 queries for a normal run.
+ * All-static. Reads wp_sadanalytics_metrics (SadAnalytics_Metrics_Reader::get_combined_snapshot())
+ * and wp_sadanalytics_cohorts (one bounded SELECT) directly, and the comparison bundle and
+ * the churn band through SadAnalytics_Report_Cache, so a run on a cold cache costs several
+ * times one on a warm cache. No test pins the count.
  *
  * @since 1.0.0
  * @since 1.2.24 Also reads a last-month comparison bundle
@@ -39,6 +41,8 @@ class SadAnalytics_Email_Digest_Builder {
 	 * @since 1.2.27 Payload gains `nrr_live` (raw bps, or null), sourced from the
 	 *               already-loaded comparison bundle's `live_nrr_bps` -- no extra
 	 *               query.
+	 * @since 1.3.3 The payload no longer carries the gap counts: the gap detectors
+	 *               that filled them are gone.
 	 * @return array { html: string, text: string, subject: string, payload: array,
 	 *                 comparison: array }
 	 */
@@ -104,13 +108,6 @@ class SadAnalytics_Email_Digest_Builder {
 			// Live NRR (revenue-consistency-overhaul) -- raw bps, formatted in the
 			// template via sadanalytics_digest_bps_to_pct() alongside the other cohort rows.
 			'nrr_live'                       => $nrr_live,
-			// What SadAnalytics Pro adds (spec §13 acquisition surface 3, tracker 1A.22):
-			// the detected "data gaps" the free core can only glimpse, each with
-			// its coarse count. Unlike the warm dashboard hint (M5.2, detect()
-			// only), the digest is a scheduled email with no render budget, so it
-			// collects and SHOWS count() here. Provider-agnostic: only the generic
-			// SadAnalytics_Gap_Detector_Interface surface is read, so no provider is named.
-			'pro_gaps'                       => self::collect_pro_gaps(),
 			// Meta.
 			'currency'                       => $currency,
 			'week_start_ts'                  => $week_start->getTimestamp(),
@@ -183,37 +180,6 @@ class SadAnalytics_Email_Digest_Builder {
 		}
 
 		return $result;
-	}
-
-	/**
-	 * The detected "data gaps" for the digest's "What SadAnalytics Pro adds" line.
-	 *
-	 * One entry per SadAnalytics_Gap_Detectors::detected() detector (detect() is true),
-	 * carrying the GENERIC interface surface only -- label(), count() and
-	 * cta_url() -- so no provider is named here (the PMPro-ness, where present,
-	 * stays inside SadAnalytics_Gap_Detector_Pmpro). Empty array when none detect, in
-	 * which case the template renders no section.
-	 *
-	 * count() IS called here, unlike the warm dashboard hint (detect()-only for
-	 * its query budget): the digest is a scheduled email with no warm-render
-	 * budget, so the coarse per-gap count is affordable and is exactly what the
-	 * digest surfaces beyond the hint.
-	 *
-	 * @since 1.3.0
-	 * @return array List of { label: string, count: int|null, cta_url: string }.
-	 */
-	private static function collect_pro_gaps(): array {
-		$gaps = array();
-
-		foreach ( SadAnalytics_Gap_Detectors::detected() as $detector ) {
-			$gaps[] = array(
-				'label'   => $detector->label(),
-				'count'   => $detector->count(),
-				'cta_url' => $detector->cta_url(),
-			);
-		}
-
-		return $gaps;
 	}
 
 	/**

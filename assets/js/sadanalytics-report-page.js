@@ -54,7 +54,6 @@
 			var rangeRoot     = toolbar ? toolbar.querySelector( '[data-sadanalytics-range]' ) : null;
 			var groupSel      = toolbar ? toolbar.querySelector( '[data-sadanalytics-groupby]' ) : null;
 			var searchEl      = toolbar ? toolbar.querySelector( '[data-sadanalytics-search]' ) : null;
-			var exportLink    = toolbar ? toolbar.querySelector( '.sadanalytics-report-export a' ) : null;
 
 			var state      = { range: '', start: '', end: '', group_by: '', q: '', paged: 1, orderby: '', order: '', filters: {} };
 			var controller = null;
@@ -114,43 +113,9 @@
 				window.history.replaceState( null, '', window.location.pathname + '?' + params.toString() );
 			}
 
-			// Keep the Export CSV link in sync with the current controls (range,
-			// group-by, search, filters) so a grouped/filtered export matches the
-			// on-screen view. The server-defined action/report/_wpnonce params on
-			// the link are preserved; only the data-scoping params are refreshed.
-			function syncExportLink() {
-				if ( ! exportLink ) { return; }
-				// Only a link on this site gets the report's search text and filters.
-				// The free core's upsell link goes to sadanalytics.com, and a name or
-				// an email typed into the search box must never end up in that address.
-				// That link carries the upsell marker; a link that leaves the page's
-				// own origin is skipped as well, whoever rendered it.
-				if ( exportLink.hasAttribute( 'data-sadanalytics-upsell' ) ) { return; }
-				var href = exportLink.getAttribute( 'href' );
-				if ( ! href ) { return; }
-				var url;
-				try {
-					url = new URL( href, window.location.origin );
-				} catch ( e ) {
-					return;
-				}
-				if ( url.origin !== window.location.origin ) { return; }
-				var p = url.searchParams;
-				setOrDelete( p, 'range', state.range );
-				setOrDelete( p, 'start', state.start );
-				setOrDelete( p, 'end', state.end );
-				setOrDelete( p, 'group_by', state.group_by );
-				setOrDelete( p, 'q', state.q );
-				Object.keys( state.filters ).forEach( function ( k ) {
-					setOrDelete( p, k, state.filters[ k ] );
-				} );
-				exportLink.setAttribute( 'href', url.toString() );
-			}
-
 			function fetchData() {
 				state.filters = collectFilters();
 				pushUrl();
-				syncExportLink();
 
 				if ( controller ) { controller.abort(); }
 				controller = ( 'undefined' !== typeof AbortController ) ? new AbortController() : null;
@@ -389,8 +354,8 @@
 	window.SadAnalytics.ReportPage = ReportPage;
 
 	// The sticky-thead offset (--sadanalytics-report-thead-top) is published globally by
-	// admin-shell.js (it loads on every SadAnalytics page), so reports + the Manual
-	// Payments list share one source for it.
+	// admin-shell.js (it loads on every SadAnalytics page), so every page with a
+	// sticky thead reads one source for it.
 
 	function autoInit() {
 		var roots = document.querySelectorAll( '[data-sadanalytics-report-root]' );

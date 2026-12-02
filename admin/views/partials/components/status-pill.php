@@ -6,8 +6,8 @@
  * pending) and the payment states (succeeded, failed, refunded; @since
  * 1.2.33). The payment status pending shares its slug with the subscription
  * status, so the pill reads it as the subscription's "Pending cancellation".
- * Called by SadAnalytics_Report_Cell for the report tables' subscription status and
- * collection cells. The customer drawer's template (customers/drawer-body.php)
+ * Called by SadAnalytics_Report_Cell for the report tables' subscription status
+ * cells. The customer drawer's template (customers/drawer-body.php)
  * copies this markup for its subscription pills, and draws its own payment
  * badges.
  *

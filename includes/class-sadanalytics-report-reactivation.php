@@ -3,7 +3,7 @@
  * Reactivation report: one row per win-back subscription — a subscription whose
  * `started_at` falls after the customer's earliest prior cancellation. Range
  * basis is the reactivation (start) date. Built on SadAnalytics_Report so it inherits the
- * toolbar, range, pagination, CSV, caching, and customer drawer.
+ * toolbar, range, pagination, caching, and customer drawer.
  *
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
@@ -54,7 +54,7 @@ class SadAnalytics_Report_Reactivation extends SadAnalytics_Report {
 	 * @return array<string,string>
 	 */
 	public function select_expressions() {
-		$ex = SadAnalytics_CSV_Export::customers_select_expressions();
+		$ex = SadAnalytics_List_Sql::customers_select_expressions();
 		unset( $ex['last_payment_date'] ); // not rendered by this report.
 		$ex['id']              = 's.id';   // cursor = subscription row.
 		$ex['customer_id']     = 'c.id';   // drawer.
@@ -87,8 +87,8 @@ class SadAnalytics_Report_Reactivation extends SadAnalytics_Report {
 	/**
 	 * FROM: subscriptions joined to each customer's earliest prior cancellation;
 	 * the reactivation gate requires a prior cancellation before this sub's start
-	 * AND no other subscription still active at that start (a customer who kept an
-	 * active sub while cancelling an add-on has NOT reactivated). Matches the
+	 * AND no other subscription still active at that start (a customer who kept one
+	 * sub active while cancelling another has NOT reactivated). Matches the
 	 * SadAnalytics_Report_Revenue Q1 reactivation classification. All providers.
 	 *
 	 * @since 1.1.0

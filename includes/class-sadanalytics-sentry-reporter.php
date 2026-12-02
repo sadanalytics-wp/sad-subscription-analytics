@@ -33,7 +33,7 @@ class SadAnalytics_Sentry_Reporter {
 	 * Per-request cap on remote sends. An error storm captures the same error
 	 * repeatedly; each report() would otherwise open a socket. The local store
 	 * still records every occurrence (deduped by signature) -- this only bounds
-	 * the remote beacon.
+	 * the reports sent to Sentry.
 	 *
 	 * @since 1.1.0
 	 */
@@ -337,7 +337,7 @@ class SadAnalytics_Sentry_Reporter {
 			wp_remote_post(
 				$parsed['store_url'],
 				array(
-					// Deliberately short: fire-and-forget telemetry beacon; 5s max worker hold.
+					// Deliberately short: the opt-in error report is sent without waiting; 5s max worker hold.
 					'timeout'  => 5,
 					'blocking' => false, // fire-and-forget; do not block the request.
 					'headers'  => array(

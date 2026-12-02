@@ -490,7 +490,7 @@ class SadAnalytics_Sync_Manager {
 	 * A FEW short attempts, never an unbounded wait: the lock is held for at
 	 * most a handful of DB round trips during a heal (nothing close to its
 	 * own 60s LOCK_TTL), so a genuinely stuck lock must never block a sync
-	 * from starting. Proceeding unlocked after the budget is spent only
+	 * from starting. Proceeding without the lock after the budget is spent only
 	 * reopens the SAME already-narrow pre-existing window this call exists to
 	 * narrow further -- never anything worse than not having called this at
 	 * all.
@@ -636,8 +636,8 @@ class SadAnalytics_Sync_Manager {
 		// fresh (Task 23 fix round, Minor: Cancel could target a stale job id).
 		// While this run is still active, that is $any_job_id itself -- no extra
 		// query needed. Once it goes terminal, a NEWER run may already exist for
-		// these SAME providers (daily cron, a connector re-enable, another admin
-		// tab): find_latest_for_providers(), scoped to exactly the provider_ids
+		// these SAME providers (daily cron, another admin tab):
+		// find_latest_for_providers(), scoped to exactly the provider_ids
 		// in $jobs, catches that so the client's next Cancel targets the run
 		// actually in flight. Deliberately NOT the unscoped find_latest_per_provider()
 		// -- that would hand back whichever provider anywhere on the site last

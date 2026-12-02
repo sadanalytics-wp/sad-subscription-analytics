@@ -100,7 +100,7 @@ class SadAnalytics_Model_Customer {
 	 * AND THE DASHBOARD COUNT AND THE CUSTOMERS REPORT DO DRIFT. This docblock
 	 * claimed they "can never drift"; they differ on PROVIDER STATUS.
 	 * SadAnalytics_Metrics_Reader::count_customers_total() additionally requires
-	 * `provider_id IN (active providers)`; SadAnalytics_CSV_Export::build_customers_where()
+	 * `provider_id IN (active providers)`; SadAnalytics_List_Sql::build_customers_where()
 	 * applies a provider filter only when the user asks for one. So after a
 	 * provider is disconnected -- which leaves its customer rows in place --
 	 * the count reads 0 while the report still lists every one of them. That
@@ -139,7 +139,7 @@ class SadAnalytics_Model_Customer {
 	 * computed on the pruned set. Provider-agnostic: all guards read the SadAnalytics
 	 * normalized tables by customer_id.
 	 *
-	 * Connector contract: this rule (count + prune) is correct only while
+	 * Provider contract: this rule (count + prune) is correct only while
 	 * every provider (a) creates a customer row and (b) links its
 	 * subscriptions and payments to that row's id via the shared
 	 * SadAnalytics_Model_Customer::upsert_from_records() / SadAnalytics_Batch_Processor::backfill_customers()

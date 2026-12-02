@@ -24,11 +24,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Phase-5 task 47 converted the internal call sites: 47 raw literals across
  * eight files now read these constants, and 7 more read SadAnalytics_Payment_Status's.
  * What remains a literal is deliberate and judged per site -- a third party's
- * vocabulary (PMPro's order and membership statuses, Stripe's single-L
- * `canceled`), frozen activator DDL and migrations, and several other
+ * vocabulary (Stripe's single-L `canceled`), frozen activator DDL and
+ * migrations, and several other
  * vocabularies that merely share a spelling with this one: the sync-job
- * statuses, the public hook names, the manual-cancel input reasons, the
- * event-type set, the provider-connection statuses, a risk-signal slug and a UI
+ * statuses, the public hook names, the event-type set, the provider-connection statuses, a risk-signal slug and a UI
  * dot state -- plus plain array keys.
  *
  * @since 1.0.0
@@ -90,7 +89,7 @@ class SadAnalytics_Subscription_Status {
 	 * Stored cancellation_reason codes. PAYMENT_FAILED / PAYMENT_DISPUTED are the
 	 * involuntary-churn set recognised by SadAnalytics_Metrics_Calculator::involuntary_cancellation_sql();
 	 * VOLUNTARY is the default reason for a user-initiated cancellation. Single
-	 * source so the manual writer and the churn classifier cannot drift.
+	 * source so every writer and the churn classifier cannot drift.
 	 *
 	 * @since 1.1.0
 	 */
@@ -110,7 +109,7 @@ class SadAnalytics_Subscription_Status {
 	/**
 	 * Synthetic status — represents `cancel_at_period_end = 1 AND cancel_at >= NOW()`.
 	 *
-	 * The customer filter's query layer (SadAnalytics_CSV_Export::build_customers_where())
+	 * The customer filter's query layer (SadAnalytics_List_Sql::build_customers_where())
 	 * translates this slug to its own pending-cancellation clause, which reads
 	 * the customer's latest subscription and excludes one already cancelled;
 	 * see that method. The slug never appears in the underlying DB column.

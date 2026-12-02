@@ -27,9 +27,7 @@ class SadAnalytics_Page_Data {
 	/**
 	 * The dashboard's first-paint forward window: the preset
 	 * admin/views/dashboard-page.php resolves and hands dashboard_flow() for the
-	 * Upcoming band. SadAnalytics_Gap_Detector_Renewals counts over the same window, so
-	 * the first-sync panel's and the hint's gap checks read the slot that call
-	 * already loaded instead of paying their own.
+	 * Upcoming band (see dashboard_flow() on why the window is an argument).
 	 *
 	 * @since 1.3.0
 	 * @var string
@@ -135,7 +133,7 @@ class SadAnalytics_Page_Data {
 
 	/**
 	 * Assemble the three dashboard flow-band payloads: "What changed", "Churn
-	 * and retention", and "Upcoming payments".
+	 * and retention", and "Renewals coming up".
 	 *
 	 * Extracted from admin/views/dashboard-page.php, which constructed
 	 * SadAnalytics_Dashboard_Flow itself -- the last `new` of a query object left in any

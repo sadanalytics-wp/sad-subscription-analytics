@@ -14,32 +14,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * The five values the `event_type` column may hold.
  *
- * Before task 45 these were written at ten sites in three files: four through
- * constants that were declared TWICE under two different names
- * (SadAnalytics_Manual_Entry::EVENT_* and SadAnalytics_Pattern_Detector::EVENT_TYPE_*, both
- * spelling the same two values), and six as raw string literals in
- * SadAnalytics_Model_Subscription. Four more sites read them back as raw literals inside
- * SQL IN-lists. (SIX sites read the column in total: SadAnalytics_Activator also matches
- * `event_type = %s` at two sites, but those sit inside a frozen
- * version_compare-gated migration block and are deliberately left alone -- a
- * migration must keep meaning what it meant when it ran.) Three of the five types -- status_changed, plan_changed,
- * amount_changed -- had no constant anywhere.
+ * SadAnalytics_Activator::migrate_1_3() matches the column against its own
+ * 'created' and 'cancelled' literals and is deliberately left alone: a
+ * migration must keep meaning what it meant when it ran.
  *
  * ⚠ THESE ARE DATABASE CONTENTS. The strings are the contract, not the constant
  * names: rows already written carry the value, so changing one orphans them. A
- * rename here needs a migration, which is why the test pins the literals as
+ * rename here needs a migration, which is why tests/test-event-type-single-source.php
+ * pins the literals as
  * absolutes rather than comparing constants to each other.
- *
- * ⚠ DO NOT USE THESE FOR THE MANUAL-RECORD HOOK NAMES. SadAnalytics_Manual_Entry has a
- * SEPARATE vocabulary for those, and the separation is deliberate --
- * SadAnalytics_Manual_Entry::after_mutation() builds `'sadanalytics_manual_record_' . $event`, so
- * that vocabulary is PUBLIC API while this one is a database detail. The two
- * sets share only `created` and `cancelled`; `status_changed`, `plan_changed`
- * and `amount_changed` never name a hook, and `updated`, `deleted`,
- * `renewal_marked_paid` and `cancellation_undone` never reach this column.
- * They overlap by coincidence. Deriving the hook names from here would
- * mean a database-motivated rename silently renaming a public hook for every
- * third-party listener.
  *
  * @since 1.2.33
  */

@@ -75,7 +75,6 @@
 .sadanalytics-metrics.sadanalytics-cols-4 { grid-template-columns: repeat(4, 1fr); }
 .sadanalytics-metrics.sadanalytics-cols-3 { grid-template-columns: repeat(3, 1fr); }
 .sadanalytics-metrics.sadanalytics-cols-2 { grid-template-columns: repeat(2, 1fr); }
-.sadanalytics-metrics.sadanalytics-cols-1 { grid-template-columns: repeat(1, 1fr); }
 @media (max-width: 1200px) {
 	.sadanalytics-metrics.sadanalytics-cols-5 { grid-template-columns: repeat(3, 1fr); row-gap: 24px; }
 }
@@ -274,34 +273,3 @@
    box, which is taller than an empty legend column, so the panel is held open
    by the circle itself. */
 .sadanalytics-breakdown-mode[disabled] { cursor: default; opacity: 0.55; }
-
-/* "What SadAnalytics Pro adds" acquisition hint (tracker 1A.22): a band listing the gaps
-   the free core cannot fill, each with an upgrade CTA. Layout only -- the card
-   surface, serif title and pill come from the shared .sadanalytics-band vocabulary above,
-   the CTA uses the shared .sadanalytics-pro-hint-cta button-link (in admin-components.css, so it also loads on the Connectors settings tab) to read as clickable against the .sadanalytics-shell a colour reset. */
-.sadanalytics-pro-hint-intro { margin: 0; }
-.sadanalytics-pro-hint-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.sadanalytics-pro-hint-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.sadanalytics-pro-hint-label { font-weight: 500; }
-/* The upgrade CTA (.sadanalytics-pro-hint-cta) moved to admin-components.css so it also
-   loads on the Connectors settings tab, whose 1A.2 upsell reuses it. */
-
-/* First-sync results panel (tracker 1A.23, spec section 13 surface 1): a
-   post-first-sync acquisition panel. Layout only -- the card surface, serif
-   title and pill come from the shared .sadanalytics-band vocabulary above; the findings
-   rows reuse the same shape as the "What SadAnalytics Pro adds" hint, and the CTA reuses
-   its already-contrast-checked --sadanalytics-primary-dark on --sadanalytics-surface treatment. */
-.sadanalytics-first-sync-panel .sadanalytics-band-head { flex-wrap: wrap; }
-.sadanalytics-first-sync-intro, .sadanalytics-first-sync-done { margin: 0; }
-.sadanalytics-first-sync-loading { margin: 0; color: var(--sadanalytics-ink-500); }
-.sadanalytics-first-sync-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.sadanalytics-first-sync-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.sadanalytics-first-sync-label { font-weight: 500; }
-.sadanalytics-first-sync-count { font-weight: 600; color: var(--sadanalytics-ink-900); }
-/* Quiet text-button dismiss control. */
-.sadanalytics-first-sync-dismiss {
-	font-size: 12px; font-weight: 500; color: var(--sadanalytics-ink-500);
-	background: transparent; border: 0; cursor: pointer; padding: 4px 6px;
-	text-decoration: underline;
-}
-.sadanalytics-first-sync-dismiss:hover { color: var(--sadanalytics-ink-900); }

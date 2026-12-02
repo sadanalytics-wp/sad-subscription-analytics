@@ -1,12 +1,13 @@
 <?php
 /**
- * Transactions report: every payment (recurring + one-off, card + manual),
- * combining all active providers. Range basis is the payment date.
+ * Transactions report: every payment (recurring + one-off), combining all
+ * active providers. Range basis is the payment date.
  *
- * Reuses SadAnalytics_CSV_Export::transactions_select_expressions() +
- * build_transactions_where() so the report rows and the grouped CSV read
- * identical SQL. The range is owned here (resolved via SadAnalytics_Report_Range), so
- * the range params are stripped before delegating to the shared WHERE builder.
+ * Reuses SadAnalytics_List_Sql::transactions_select_expressions() +
+ * build_transactions_where(), so the list's column and filter SQL is defined
+ * once, in SadAnalytics_List_Sql. The range is owned here (resolved via
+ * SadAnalytics_Report_Range), so the range params are stripped before
+ * delegating to the shared WHERE builder.
  *
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
@@ -43,7 +44,7 @@ class SadAnalytics_Report_Transactions extends SadAnalytics_Report {
 		return array(
 			'title'   => __( 'Transactions', 'sad-subscription-analytics' ),
 			'caption' => __( 'TRANSACTIONS', 'sad-subscription-analytics' ),
-			'sub'     => __( 'Every payment: recurring and one-off, card and manual.', 'sad-subscription-analytics' ),
+			'sub'     => __( 'Every payment: recurring and one-off.', 'sad-subscription-analytics' ),
 		);
 	}
 
@@ -79,7 +80,7 @@ class SadAnalytics_Report_Transactions extends SadAnalytics_Report {
 	 * @return array<string,string>
 	 */
 	public function select_expressions() {
-		$ex                = SadAnalytics_CSV_Export::transactions_select_expressions();
+		$ex                = SadAnalytics_List_Sql::transactions_select_expressions();
 		$ex['id']          = 'p.id';
 		$ex['customer_id'] = 'p.customer_id';
 		$ex['currency']    = 'p.currency';
@@ -91,9 +92,8 @@ class SadAnalytics_Report_Transactions extends SadAnalytics_Report {
 	 * Whitelisted user-sortable columns (Task 23, EXPLAIN-vetted on a realistic
 	 * dataset: payment_date is index-served via idx_payment_date; amount/status
 	 * each fall back to a bounded top-N filesort over the whole payments table,
-	 * accepted at current/near-term scale per the same rationale as the
-	 * documented grouped-CSV filesort -- revisit with a covering index if this
-	 * table grows into the tens of thousands of rows).
+	 * accepted at current/near-term scale -- revisit with a covering index if
+	 * this table grows into the tens of thousands of rows).
 	 *
 	 * Pulled directly from select_expressions() (not re-typed literals) so the
 	 * column sorted on can never drift from the column displayed -- caught in
@@ -128,12 +128,10 @@ class SadAnalytics_Report_Transactions extends SadAnalytics_Report {
 	 * `(customer_id, id)` already; MySQL can resolve MIN(id) WHERE
 	 * customer_id = X with a single index seek). This replaced a whole-table
 	 * `LEFT JOIN ( SELECT customer_id, MIN(id) ... GROUP BY customer_id ) fp`
-	 * derived table: the CSV export streams via a `while(true)` batched keyset
-	 * loop (SadAnalytics_Report_CSV::stream_select()), executing this SQL text once per
-	 * batch (~100 times for a large export), and the derived table had no
-	 * batch-scoped filter, so MySQL re-materialized the whole-table GROUP BY
-	 * aggregate on EVERY batch (O(batches x total_payments)). The correlated
-	 * subquery's cost is bounded to the current row's own customer instead.
+	 * derived table, which had no filter bounding it to the rows being read, so
+	 * MySQL materialized the whole-table GROUP BY aggregate on EVERY run of the
+	 * statement. The correlated subquery's cost is bounded to the current row's
+	 * own customer instead.
 	 *
 	 * @since 1.2.18
 	 * @return string
@@ -159,7 +157,7 @@ class SadAnalytics_Report_Transactions extends SadAnalytics_Report {
 
 	/**
 	 * FROM + the joins build_where() filters on (customer, provider, subscription).
-	 * Shared by from_sql() (the list/CSV path) and summary() -- the tenure_key
+	 * Shared by from_sql() (the list path) and summary() -- the tenure_key
 	 * classification (tenure_sql()) is a per-row correlated subquery in the
 	 * SELECT list, not a JOIN, so both paths can use the same FROM clause.
 	 *
@@ -267,7 +265,7 @@ class SadAnalytics_Report_Transactions extends SadAnalytics_Report {
 			$f[ SadAnalytics_Admin_Pages::URL_PARAM_START ],
 			$f[ SadAnalytics_Admin_Pages::URL_PARAM_END ]
 		);
-		list( $where, $args ) = SadAnalytics_CSV_Export::build_transactions_where( $f );
+		list( $where, $args ) = SadAnalytics_List_Sql::build_transactions_where( $f );
 
 		// Range on the payment date.
 		if ( '' !== (string) $start && '' !== (string) $end ) {

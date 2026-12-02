@@ -119,21 +119,21 @@ $sadanalytics_sb_sources_unit_default  = 'mrr';
 // Attempt 3 fixed the inversion by reasoning that STAGE_METRICS publishes
 // unconditionally, so a published row proves a sync completed. THAT PREMISE IS
 // FALSE, and this file's own sibling correction says so: publish_combined_dashboard_metrics()
-// is ALSO reached from SadAnalytics_Recalc::recalc(), on every manual-record
-// create, update, cancel, delete and mark-paid, and both detected-subscription
-// write-backs. A published row proves a METRICS RUN. It says nothing about a
-// sync. On a manual-only install -- explicitly supported; the dashboard's own
-// unconfigured empty state offers "or add manual payments" -- a reader who has
-// never synced and never will could be told their last sync found nothing.
+// is ALSO reached from SadAnalytics_Recalc::recalc(), on a settings save that
+// purges exempt accounts or adds an exchange-rate key, and on both
+// detected-subscription write-backs. A published row proves a METRICS RUN. It
+// says nothing about a sync. On a site whose only active provider is the
+// credential-free manual source, a reader who has never synced and never will
+// could be told their last sync found nothing.
 //
 // ⚠ THE RULE THAT SURVIVES: THIS PARTIAL MUST NOT MENTION A SYNC, because
-// on a manual-only install THERE IS NO SYNC and no signal can make a sentence
-// about one true. That ground is the whole argument and does not rest on cost.
+// on such a site THERE IS NO SYNC and no signal can make a sentence about one
+// true. That ground is the whole argument and does not rest on cost.
 //
 // (The cost sub-argument has now been wrong in BOTH directions, so here it is
 // settled once. sync_has_run_this_install() queries sync_jobs.
 // SadAnalytics_Admin::has_completed_sync() short-circuits on an autoloaded option -- but
-// only AFTER a sync has completed, so on the manual-only install this rule
+// only AFTER a sync has completed, so on the never-synced site this rule
 // exists for, it runs an uncached COUNT(*) every time. The dashboard warm path
 // is pinned at EXACTLY 4 by test-batch-b-dashboard-budget-db.php, not bounded
 // at 5, so there is no headroom for it. Cost was a real objection after all --

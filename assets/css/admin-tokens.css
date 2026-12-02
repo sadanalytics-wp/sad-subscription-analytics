@@ -127,7 +127,7 @@
 	   OMITTED #f9fafb. Its three RATIOS were each correct; its ENUMERATION was
 	   not, which is the harder error to see because every number checks out.
 	   No text-4 rule renders on bg-raised: the rules painting that token are
-	   .sadanalytics-subnav, .sadanalytics-manual-table thead th, .sadanalytics-report-table thead th, and
+	   .sadanalytics-subnav, .sadanalytics-report-table thead th, and
 	   the report subtotal and grand-total rows, and no text-4 rule shares a
 	   selector root with any of them. That is a SELECTOR-ROOT result, not a
 	   rendered one -- nesting could still put one inside another, so re-measure
@@ -262,11 +262,12 @@
      ⚠⚠ AND THE GROUND NAMED ABOVE IS NOT THE DARKEST ONE DECLARED IN THIS FILE.
      --sadanalytics-bg-section #f1f1f4 is darker than --sadanalytics-bg-page, and this value scores
      only 4.35:1 against it. It stands because ink-400 does not RENDER on that
-     ground: exactly four rules paint --sadanalytics-bg-section (.sadanalytics-tip-mark,
-     .sadanalytics-conn-note code, .sadanalytics-manual-explainer-note, .sadanalytics-group-panel > td) and
-     no ink-400 rule shares a selector root with any of them.
+     ground: the rules in assets/css/ that paint --sadanalytics-bg-section
+     (.sadanalytics-tip-mark, .sadanalytics-filter-multi-opt:hover,
+     .sadanalytics-group-panel > td; re-derive by searching for the token in a
+     background declaration) share no selector root with any ink-400 rule.
      ⚠ THAT IS A SCANNER RESULT, NOT A RENDERED ONE -- nesting could still put
-     ink-400 inside one of those four. Putting it there is a known hazard, not a
+     ink-400 inside one of them. Putting it there is a known hazard, not a
      new discovery: re-measure against #f1f1f4 before doing it. */
   --sadanalytics-ink-400: #707079;
   /* ⚠ DELIBERATELY NOT DARKENED -- THIS IS A RECORDED VERDICT, NOT AN OVERSIGHT.

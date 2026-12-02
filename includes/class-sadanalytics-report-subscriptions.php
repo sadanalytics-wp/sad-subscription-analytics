@@ -1,7 +1,7 @@
 <?php
 /**
- * Subscriptions report: every recurring subscription (native, detected, manual),
- * combining all active providers. Range basis is the subscription start date.
+ * Subscriptions report: every recurring subscription, combining all active
+ * providers. Range basis is the subscription start date.
  *
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
@@ -38,7 +38,7 @@ class SadAnalytics_Report_Subscriptions extends SadAnalytics_Report {
 		return array(
 			'title'   => __( 'Subscriptions', 'sad-subscription-analytics' ),
 			'caption' => __( 'SUBSCRIPTIONS', 'sad-subscription-analytics' ),
-			'sub'     => __( 'Every recurring subscription: native, detected, and manual.', 'sad-subscription-analytics' ),
+			'sub'     => __( 'Every recurring subscription.', 'sad-subscription-analytics' ),
 		);
 	}
 
@@ -397,9 +397,9 @@ class SadAnalytics_Report_Subscriptions extends SadAnalytics_Report {
 		// Convert per-currency MRR subtotals to the majority currency.
 		// The card uses convert_summary_rows(), which converts the per-currency
 		// GROUP subtotal once: round(SUM(native_cents) / rate). This is the more
-		// precise method. The table footer and CSV grand total each convert PER ROW
+		// precise method. The table footer converts PER ROW
 		// (round(cents/rate) per row, then SUM). On multi-currency sites with 2+
-		// rows in the same foreign currency the card may differ from the footer/CSV
+		// rows in the same foreign currency the card may differ from the footer
 		// by a sub-cent-per-group rounding epsilon. This difference is intentional
 		// and accepted (I1).
 		$money = $this->convert_summary_rows( (array) $rows, array( 'mrr' ) );

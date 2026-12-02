@@ -249,11 +249,10 @@ interface SadAnalytics_Provider_Interface {
 	 *   2. Free-text description (provider native field).
 	 *   3. null when nothing usable can be extracted.
 	 *
-	 * The returned label is stored in wp_sadanalytics_payments.product_label and surfaces
-	 * as the `one_off_product_breakdown` metric. That metric key is the stable
-	 * thing to name here: the grouping method behind it is PRIVATE to
-	 * SadAnalytics_Metrics_Calculator, and the name this block used to give it
-	 * ("calculate_..._breakdown()") has never existed in the tree.
+	 * The returned label is stored in wp_sadanalytics_payments.product_label. The
+	 * Transactions report shows it as a one-off payment's product, filters by it
+	 * and searches it (SadAnalytics_List_Sql, SadAnalytics_Report_Transactions);
+	 * the pattern detector reads it as a detected subscription's plan name.
 	 *
 	 * Implementations should trim whitespace, collapse internal whitespace runs,
 	 * and truncate to 255 characters (the column width).

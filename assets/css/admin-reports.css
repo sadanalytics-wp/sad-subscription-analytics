@@ -2,8 +2,8 @@
  * SadAnalytics shared reporting surface — Admin UI Redesign.
  *
  * Styles the shared report template used by every report page (Subscriptions,
- * Upcoming payments, Revenue, Customers, Transactions): toolbar (range picker +
- * filter chips + group-by + search + CSV), summary strip, grouped table.
+ * Revenue, Customers, Transactions and the rest): toolbar (range picker +
+ * filter chips + group-by + search + actions), summary strip, grouped table.
  *
  * The report toolbar/summary/table + the range picker are rendered by
  * sadanalytics-report-page.js / sadanalytics-range-picker.js against the .sadanalytics-report-* /
@@ -59,7 +59,7 @@
 	gap: 10px;
 	align-items: center;
 }
-.sadanalytics-report-export { margin-left: auto; }
+.sadanalytics-report-actions { margin-left: auto; }
 
 /* --- Range picker: the two leftover custom-date inputs (the popover shell,
    preset rows and Apply live in the .dr-* family in admin-components.css,
@@ -164,7 +164,7 @@
 	   --sadanalytics-report-thead-top is published by admin-shell.js (header height) --
 	   it is the ONLY writer, and it loads on every SadAnalytics page. Not by
 	   sadanalytics-report-page.js, which this comment used to credit and which says so
-	   itself. admin-manual.css's twin of this comment names admin-shell.js too. */
+	   itself. */
 	position: sticky;
 	top: var( --sadanalytics-report-thead-top, 191px );
 	z-index: 2;
@@ -269,10 +269,6 @@
 	padding: 30px 16px;
 }
 .sadanalytics-report-table .sadanalytics-empty { color: var(--sadanalytics-ink-300); }
-
-/* Overdue due date (Upcoming Payments chase list): a renewal whose expected
-   charge date has already passed but is not yet lapsed. */
-.sadanalytics-report-table .sadanalytics-overdue { color: var(--sadanalytics-error); font-weight: 600; }
 
 /* Customer cell (drawer trigger) */
 .sadanalytics-report-customer-link {

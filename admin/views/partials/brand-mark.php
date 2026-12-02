@@ -9,7 +9,7 @@
  * (integer pixels) before including this partial. Defaults to 20×20.
  *
  * The same glyph is also a file, assets/img/sadanalytics-icon.svg, for the Freemius
- * opt-in screen (SadAnalytics_Freemius::ICON_PATH); change both.
+ * opt-in screen (SadAnalytics_Freemius_Privacy::ICON_PATH); change both.
  *
  * @package Sad_Subscription_Analytics
  */

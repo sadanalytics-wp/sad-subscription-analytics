@@ -45,12 +45,6 @@ $sadanalytics_group_current = $sadanalytics_ctx['group'];
 $sadanalytics_report_q = isset( $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_QUERY ] ) ? $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_QUERY ] : '';
 $sadanalytics_page     = max( 1, (int) ( isset( $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_PAGED ] ) ? $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_PAGED ] : 1 ) );
 
-// The "Export CSV" button (and the nonce-signed export URL it used to build
-// here) moved to the SadAnalytics Pro add-on at Milestone 4b: CSV export is Pro (D3).
-// toolbar.php fires the sadanalytics_report_toolbar seam with the report id + filters, and
-// the add-on's SadAnalytics_Report_Export listener renders the button when active. The
-// free core registers no export route; toolbar.php shows a Pro button.
-
 // Single source of truth: first-render shares query_report() with the AJAX path,
 // and both hand their result through the SAME scope builder so the two paths
 // cannot drift in what they give the partials.
@@ -87,7 +81,7 @@ $sadanalytics_labels   = $sadanalytics_scope['sadanalytics_labels'];
 
 		<?php if ( ! $sadanalytics_is_configured ) : ?>
 			<div class="sadanalytics-empty-state">
-				<p><?php esc_html_e( 'Connect a payment provider or add manual payments to populate this report.', 'sad-subscription-analytics' ); ?></p>
+				<p><?php esc_html_e( 'Connect a payment provider in Settings to populate this report.', 'sad-subscription-analytics' ); ?></p>
 			</div>
 		<?php else : ?>
 			<?php include SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/report/toolbar.php'; ?>

@@ -1,9 +1,10 @@
 <?php
 /**
- * CSV export — column maps, injection escape, keyset-paginated batch fetchers.
+ * Shared SQL building blocks for the Customers and Transactions lists.
  *
  * @package Sad_Subscription_Analytics
  * @since 1.0.0
+ * @since 1.3.3 Renamed from SadAnalytics_CSV_Export (class-sadanalytics-csv-export.php).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -11,38 +12,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Class SadAnalytics_CSV_Export
+ * Class SadAnalytics_List_Sql
  *
- * Shared SQL building blocks + CSV cell escaping for the Customers and
- * Transactions report surfaces. The report framework (SadAnalytics_Report_Customers /
- * _Transactions / _Conversions / _Reactivation and SadAnalytics_Report_CSV) reuses
- * these so the interactive list, the report rows, and the CSV export always
- * agree on SELECT expressions and WHERE clauses.
+ * Shared SQL building blocks for the Customers and Transactions report
+ * surfaces. The report framework (SadAnalytics_Report_Customers /
+ * _Transactions / _Conversions / _Reactivation) reuses these so every list
+ * built on them agrees on SELECT expressions and WHERE clauses.
  *
  * Architecture:
  *   - customers_select_expressions() / transactions_select_expressions() —
  *     `sql_alias => SELECT expression` map. Unit-tested to prevent drift.
  *   - build_customers_where() / build_transactions_where() — filter WHERE
- *     clauses shared by the report list and the CSV export.
+ *     clauses shared by every caller.
  *   - last_payment_date_subquery() — indexed correlated subquery reused by the
  *     Customers report list.
- *   - escape_cell() — Excel/LibreOffice formula-injection mitigation.
  *
  * Filters supported (passed as the raw `$_GET` array; sanitised internally):
  *   Customers:    tab, status, plan, provider, q
  *   Transactions: range, type, status, currency, provider, q
  *
  * @since 1.0.0
+ * @since 1.3.3 Renamed from SadAnalytics_CSV_Export; it holds the list SQL only.
  */
-class SadAnalytics_CSV_Export {
-
-	/**
-	 * Batch size for the keyset-paginated CSV streaming reads (SadAnalytics_Report_CSV).
-	 * Tuned for constant memory at 50k+ row datasets on the acceptance stress test.
-	 *
-	 * @since 1.0.0
-	 */
-	const BATCH_SIZE = 500;
+class SadAnalytics_List_Sql {
 
 	/**
 	 * The single unmatched-customer predicate, shared by the Customers summary
@@ -58,8 +50,7 @@ class SadAnalytics_CSV_Export {
 	 * (`idx_customer_payment_date (customer_id, payment_date)`).
 	 *
 	 * Reused by the Customers report list (SadAnalytics_Report_Customers::select_expressions())
-	 * as a per-row indexed seek, so the report list and the CSV export stay
-	 * consistent with each other.
+	 * as a per-row indexed seek, so every list built on it reads the same date.
 	 *
 	 * @since 1.0.0
 	 * @param string $customer_alias Table alias for the customers table in the outer query. Default 'c'.
@@ -152,56 +143,6 @@ class SadAnalytics_CSV_Export {
 	}
 
 	/**
-	 * Escape a CSV cell value to prevent Excel / LibreOffice formula injection.
-	 *
-	 * If the value starts with =, +, -, @, tab, or carriage return, prepend an
-	 * apostrophe so the spreadsheet treats it as text. Returns non-string values
-	 * unchanged (fputcsv() handles them).
-	 *
-	 * A leading '-' is exempt when the WHOLE value is a plain signed number
-	 * (e.g. "-12.34"): that is a genuine negative amount, not a formula, and
-	 * Excel/LibreOffice render it as a number either way. Prefixing it with
-	 * an apostrophe would turn it into text and break SUM() on any export
-	 * containing a refund or other signed column. A '-' followed by
-	 * anything formula-shaped ("-1+1", "-cmd", ...) is not plain-numeric
-	 * and still falls through to the guard.
-	 *
-	 * @since 1.0.0
-	 * @since 1.2.33 Exempted plain negative numbers from the '-' branch so a
-	 *               signed amount's SUM() is not corrupted by the guard.
-	 * @param mixed $value Cell value.
-	 * @return mixed Escaped string, or original value when not a risky string.
-	 */
-	public static function escape_cell( $value ) {
-		if ( ! is_string( $value ) || '' === $value ) {
-			return $value;
-		}
-		$first = $value[0];
-		if ( '-' === $first && self::is_plain_negative_number( $value ) ) {
-			return $value;
-		}
-		if ( '=' === $first || '+' === $first || '-' === $first || '@' === $first || "\t" === $first || "\r" === $first ) {
-			return "'" . $value;
-		}
-		return $value;
-	}
-
-	/**
-	 * Whether $value is a plain signed decimal number: a leading '-', one or
-	 * more digits (optionally comma-grouped in threes), and an optional '.'
-	 * decimal fraction -- nothing else. Anything formula-shaped ("-1+1",
-	 * "-cmd", a leading '-' followed by other text) always fails this and
-	 * stays subject to escape_cell()'s formula-injection guard.
-	 *
-	 * @since 1.2.33
-	 * @param string $value Candidate cell value (already confirmed to start with '-').
-	 * @return bool
-	 */
-	private static function is_plain_negative_number( $value ) {
-		return 1 === preg_match( '/^-(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/', $value );
-	}
-
-	/**
 	 * Correlated subquery selecting one column of customer `c`'s CURRENT (latest)
 	 * subscription, ordered by started_at DESC, id DESC. The single source of the
 	 * "latest subscription" access path — shared by SadAnalytics_Report_Customers::from_sql()
@@ -260,9 +201,8 @@ class SadAnalytics_CSV_Export {
 		//
 		// @since 1.2.38 $filters[ status ] now carries a comma list (
 		// SadAnalytics_Report::STATUS_LIST_SEPARATOR). This method has exactly two
-		// callers, both in SadAnalytics_Report_Customers: build_where() (the on-screen
-		// row list, and the path SadAnalytics_Report_CSV::stream() also takes for the
-		// CSV download) and summary() (the KPI cards). Both now route through
+		// callers, both in SadAnalytics_Report_Customers: build_where() (the
+		// report's row filter) and summary() (the KPI cards). Both now route through
 		// SadAnalytics_Report_Customers::with_resolved_status() before delegating here,
 		// so the two can never disagree on any input, including the 'current'
 		// alias -- which this method's own per-slug resolve() call below
@@ -302,7 +242,7 @@ class SadAnalytics_CSV_Export {
 				// cancellation" here forever. SadAnalytics_Customer_Insights::risk_signals()
 				// (the drawer's cancel-scheduled signal, 1.2.31) carries the
 				// identical status guard, so the drawer and this filter -- which
-				// backs the list, the CSV and the summary cards -- now agree.
+				// backs the list and the summary cards -- now agree.
 				$parts[] = '(' . self::latest_subscription_column( 'cancel_at_period_end' ) . ' = 1'
 					. ' AND ' . self::latest_subscription_column( 'cancel_at' ) . ' >= UTC_TIMESTAMP()'
 					. ' AND ' . self::latest_subscription_column( 'status' ) . ' != %s)';
@@ -434,8 +374,8 @@ class SadAnalytics_CSV_Export {
 		// on refunded_amount instead of a status value that can no longer
 		// occur in the column.
 		//
-		// DEFAULT (no chip selected) is `= 'succeeded'` alone, never the
-		// review's `IN ('succeeded','refunded')` form -- 'refunded' can no
+		// DEFAULT (no chip selected) is `= 'succeeded'` alone, never
+		// `IN ('succeeded','refunded')` -- 'refunded' can no
 		// longer occur as a stored value. Without a default, a failed
 		// payment's full raw amount would be LISTED (and summed into the
 		// signed Amount column's grand total) while the summary's Gross

@@ -25,8 +25,8 @@ class SadAnalytics_Report_Registry {
 	private static $reports = null;
 
 	/**
-	 * Build (once per request) and return the report map. Filterable so addons
-	 * can register reports. Each class is guarded by class_exists() so the
+	 * Build (once per request) and return the report map. Filterable so another
+	 * plugin can register reports. Each class is guarded by class_exists() so the
 	 * registry is safe to ship before every report subclass lands.
 	 *
 	 * @since 1.1.0
@@ -37,9 +37,6 @@ class SadAnalytics_Report_Registry {
 			return self::$reports;
 		}
 		$map     = array();
-		// Upcoming Payments moved to the SadAnalytics Pro add-on (Milestone 4a / 1A.6): it
-		// registers SadAnalytics_Report_Upcoming_Payments through the sadanalytics_reports filter
-		// below, so it is absent from the free core's base list.
 		$classes = array(
 			'SadAnalytics_Report_Customers',
 			'SadAnalytics_Report_Conversions',

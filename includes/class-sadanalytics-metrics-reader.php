@@ -85,70 +85,6 @@ class SadAnalytics_Metrics_Reader {
 	}
 
 	/**
-	 * Get every dashboard metric in two queries (monthly + as-of-today).
-	 *
-	 * Monthly metrics use first-of-current-month period_start.
-	 * As-of-today metrics use MAX(period_start) per key so the most recent value
-	 * is returned regardless of which calendar day the last sync ran.
-	 *
-	 * @since 1.0.0
-	 * @param int    $provider_id Provider row ID.
-	 * @param string $currency    ISO 4217 code.
-	 * @return array<string, array{value: ?int, metadata: array}> Keyed by metric_key.
-	 */
-	public function get_snapshot( int $provider_id, string $currency ): array {
-		global $wpdb;
-		$currency = strtoupper( $currency );
-
-		$out = array();
-
-		// Query 1 — monthly metrics for the current month.
-		$monthly_keys = SadAnalytics_Metrics_Calculator::monthly_keys();
-		if ( ! empty( $monthly_keys ) ) {
-			$month_start = gmdate( 'Y-m-01' );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT metric_key, value, metadata FROM %i
-					 WHERE provider_id = %d
-					   AND currency = %s
-					   AND period_start = %s
-					   AND metric_key IN (" . implode( ', ', array_fill( 0, count( $monthly_keys ), '%s' ) ) . ')',
-					array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ), $provider_id, $currency, $month_start ), $monthly_keys ) )
-				),
-				ARRAY_A
-			);
-			$out = array_merge( $out, self::key_rows_by_metric( $rows ) );
-		}
-
-		// Query 2 — as-of-today metrics via MAX(period_start) per key.
-		$daily_keys = SadAnalytics_Metrics_Calculator::as_of_today_keys();
-		if ( ! empty( $daily_keys ) ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT m.metric_key, m.value, m.metadata
-					 FROM %i m
-					 WHERE m.provider_id = %d
-					   AND m.currency = %s
-					   AND m.metric_key IN (" . implode( ', ', array_fill( 0, count( $daily_keys ), '%s' ) ) . ")
-					   AND m.period_start = (
-					     SELECT MAX(m2.period_start) FROM %i m2
-					     WHERE m2.provider_id = m.provider_id
-					       AND m2.currency    = m.currency
-					       AND m2.metric_key  = m.metric_key
-					   )",
-					array_values( array_merge( array( SadAnalytics_DB_Helper::table( 'metrics' ), $provider_id, $currency ), $daily_keys, array( SadAnalytics_DB_Helper::table( 'metrics' ) ) ) )
-				),
-				ARRAY_A
-			);
-			$out = array_merge( $out, self::key_rows_by_metric( $rows ) );
-		}
-
-		return $out;
-	}
-
-	/**
 	 * One-query dashboard metric bundle (Stage 1.5.1 consolidation). Resolves the
 	 * active providers once, runs ONE "latest value per (provider, metric_key)"
 	 * query over the union of every dashboard stock key, plus ONE cohort base-count
@@ -649,9 +585,8 @@ class SadAnalytics_Metrics_Reader {
 	 * SadAnalytics_Metrics_Calculator::publish_combined_dashboard_metrics() under the
 	 * sentinel provider_id 0. Reads the LATEST row per key via MAX(period_start)
 	 * (not `= today`) so a render on any day before the next sync has run still
-	 * returns the most recently published value instead of nothing. Mirrors
-	 * get_snapshot()'s as-of-today query shape + reuses key_rows_by_metric() for
-	 * the row-to-map decoding (same value/metadata shape).
+	 * returns the most recently published value instead of nothing, and hands
+	 * the rows to key_rows_by_metric() for the row-to-map decoding.
 	 *
 	 * Cold-start fallback: on a site whose sentinel rows have never been published
 	 * (e.g. immediately after this feature deploys, before the next sync reaches
@@ -1011,12 +946,13 @@ class SadAnalytics_Metrics_Reader {
 	 * Key metric rows by metric_key: the value as an int (NULL kept as null) and the
 	 * metadata decoded.
 	 *
-	 * Its callers, get_snapshot() (twice) and get_combined_dashboard_extras(), run
-	 * their own prepared statements and hand it the rows. Until 1.3.2 it was
-	 * fetch_keyed_rows( $prepared_sql ) and ran the query itself; the wordpress.org
-	 * review flags SQL a method receives as a parameter.
+	 * Its caller, get_combined_dashboard_extras(), runs its own prepared
+	 * statement and hands it the rows. Until 1.3.2 it was
+	 * fetch_keyed_rows( $prepared_sql ) and ran the query itself, and a static SQL
+	 * check cannot read SQL a method receives as a parameter.
 	 *
 	 * @since 1.3.2
+	 * @since 1.3.3 One caller: the other, a reader nothing called, was removed.
 	 * @param array|null $rows Rows from $wpdb->get_results( …, ARRAY_A ), each with
 	 *                         metric_key, value and metadata.
 	 * @return array<string, array{value: ?int, metadata: array}>

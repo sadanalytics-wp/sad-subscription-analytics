@@ -29,14 +29,35 @@ class SadAnalytics_Report_Group {
 	const GROUP_SOURCE         = 'source';
 	const GROUP_INTERVAL       = 'interval';
 	const GROUP_MONTH          = 'month';
-	const GROUP_DUE_WEEK       = 'due_week';
-	const GROUP_DUE_MONTH      = 'due_month';
 	const GROUP_TYPE           = 'type';
 	const GROUP_TENURE         = 'tenure';
 	const GROUP_TENURE_BAND    = 'tenure_band';
 	const GROUP_PAYMENT_METHOD = 'payment_method';
 	const GROUP_TRIAL_SOURCE   = 'trial_source';
 	const GROUP_REFERRAL       = 'referral';
+
+	/**
+	 * The dimensions this class defines. A report may supply another dimension
+	 * through its group_* methods (SadAnalytics_Report::group_fragment() and
+	 * siblings); for these it is never asked, so no report can change a core
+	 * dimension.
+	 *
+	 * @since 1.3.3
+	 */
+	const CORE_DIMENSIONS = array(
+		self::GROUP_PLAN,
+		self::GROUP_STATUS,
+		self::GROUP_PROVIDER,
+		self::GROUP_SOURCE,
+		self::GROUP_INTERVAL,
+		self::GROUP_MONTH,
+		self::GROUP_TYPE,
+		self::GROUP_TENURE,
+		self::GROUP_TENURE_BAND,
+		self::GROUP_PAYMENT_METHOD,
+		self::GROUP_TRIAL_SOURCE,
+		self::GROUP_REFERRAL,
+	);
 
 	/**
 	 * Whitelist a requested dimension against a report's allowed list.
@@ -55,16 +76,40 @@ class SadAnalytics_Report_Group {
 	}
 
 	/**
+	 * Whether a report answers for a dimension: it is a SadAnalytics_Report and
+	 * the dimension is neither GROUP_NONE (an ungrouped list stays ungrouped)
+	 * nor one of CORE_DIMENSIONS.
+	 *
+	 * @since 1.3.3
+	 * @param string     $dimension Dimension slug.
+	 * @param mixed|null $report    The report asking, if any.
+	 * @return bool
+	 */
+	private static function report_answers( $dimension, $report ) {
+		$dimension = (string) $dimension;
+		return $report instanceof SadAnalytics_Report
+			&& self::GROUP_NONE !== $dimension
+			&& ! in_array( $dimension, self::CORE_DIMENSIONS, true );
+	}
+
+	/**
 	 * Fixed SQL fragment for a dimension. Contains NO user input.
 	 *
 	 * @since 1.1.0
-	 * @param string $dimension One of GROUP_* (already whitelisted).
-	 * @param string $date_col  Report-supplied date column for month grouping (code-defined).
+	 * @since 1.3.3 Accepts the report, which supplies the fragment of a
+	 *              dimension the core does not define (group_fragment()).
+	 * @param string                   $dimension One of GROUP_* (already whitelisted).
+	 * @param string                   $date_col  Report-supplied date column for month grouping (code-defined).
+	 * @param SadAnalytics_Report|null $report    The report grouping, or null.
 	 * @return array { select: string, group_by: string, order_by: string } where
 	 *               `select` exposes alias `grp_key` (and `grp_sort` for ordering).
 	 */
-	public static function sql_fragment( $dimension, $date_col = '' ) {
+	public static function sql_fragment( $dimension, $date_col = '', $report = null ) {
 		$empty = array( 'select' => '', 'group_by' => '', 'order_by' => '' );
+		if ( self::report_answers( $dimension, $report ) ) {
+			$fragment = $report->group_fragment( (string) $dimension, (string) $date_col );
+			return ( is_array( $fragment ) && isset( $fragment['select'], $fragment['group_by'], $fragment['order_by'] ) ) ? $fragment : $empty;
+		}
 		switch ( $dimension ) {
 			case self::GROUP_PLAN:
 				return array( 'select' => "COALESCE(s.plan_name,'') AS grp_key, COALESCE(s.plan_name,'') AS grp_sort", 'group_by' => 's.plan_name', 'order_by' => 's.plan_name ASC' );
@@ -85,10 +130,6 @@ class SadAnalytics_Report_Group {
 					return $empty;
 				}
 				return array( 'select' => "DATE_FORMAT({$date_col}, '%Y-%m') AS grp_key, DATE_FORMAT({$date_col}, '%Y-%m') AS grp_sort", 'group_by' => "DATE_FORMAT({$date_col}, '%Y-%m')", 'order_by' => 'grp_sort ASC' );
-			case self::GROUP_DUE_MONTH:
-				return array( 'select' => "DATE_FORMAT(s.current_period_end, '%Y-%m') AS grp_key, DATE_FORMAT(s.current_period_end, '%Y-%m') AS grp_sort", 'group_by' => "DATE_FORMAT(s.current_period_end, '%Y-%m')", 'order_by' => 'grp_sort ASC' );
-			case self::GROUP_DUE_WEEK:
-				return array( 'select' => "DATE_FORMAT(s.current_period_end, '%x-W%v') AS grp_key, DATE_FORMAT(s.current_period_end, '%x-W%v') AS grp_sort", 'group_by' => "DATE_FORMAT(s.current_period_end, '%x-W%v')", 'order_by' => 'grp_sort ASC' );
 			case self::GROUP_TENURE:
 				// "new" vs "returning" — shared expression
 				// (SadAnalytics_Report_Transactions::tenure_sql()) so it cannot drift from
@@ -101,9 +142,8 @@ class SadAnalytics_Report_Group {
 				return array( 'select' => "{$tenure} AS grp_key, {$tenure} AS grp_sort", 'group_by' => $tenure, 'order_by' => 'grp_sort ASC' );
 			case self::GROUP_TENURE_BAND:
 				// Churn-tenure distribution: bucket whole-day tenure into fixed bands.
-				// grp_key/grp_sort/group_by all use the single-char band index so the
-				// CSV keyset (which orders by group_by) and the on-screen order agree;
-				// display_label() maps the index to a localized label. Valid only where
+				// grp_key/grp_sort/group_by all use the single-char band index, so all
+				// three sort in the same band order; display_label() maps the index to a localized label. Valid only where
 				// the FROM exposes the `s` subscriptions alias (Subscriptions report).
 				// NOTE: the index set + boundaries here are paired with the label map
 				// in display_label()'s GROUP_TENURE_BAND branch -- keep the two in sync.
@@ -140,13 +180,21 @@ class SadAnalytics_Report_Group {
 	 * Display label for a group key value (WP-touching for interval / empty).
 	 *
 	 * @since 1.1.0
-	 * @param string $dimension Dimension slug.
-	 * @param string $key       Raw group key from the row.
+	 * @since 1.3.3 Accepts the report, which labels a key of a dimension the
+	 *              core does not define (group_label()); the empty key keeps
+	 *              the core label.
+	 * @param string                   $dimension Dimension slug.
+	 * @param string                   $key       Raw group key from the row.
+	 * @param SadAnalytics_Report|null $report    The report grouping, or null.
 	 * @return string
 	 */
-	public static function display_label( $dimension, $key ) {
+	public static function display_label( $dimension, $key, $report = null ) {
 		if ( '' === (string) $key ) {
 			return _x( '(none)', 'empty group label', 'sad-subscription-analytics' );
+		}
+		if ( self::report_answers( $dimension, $report ) ) {
+			$label = $report->group_label( (string) $dimension, (string) $key );
+			return is_string( $label ) ? $label : (string) $key;
 		}
 		if ( self::GROUP_INTERVAL === $dimension ) {
 			return SadAnalytics_Pattern_Detector::format_interval_label( (int) $key );
@@ -170,23 +218,10 @@ class SadAnalytics_Report_Group {
 		// Month groups store a 'YYYY-MM' key; show it as a localized "Mon YYYY"
 		// (e.g. "Oct 2025"). Parse mid-month so the site GMT offset can never
 		// shift the label into an adjacent month.
-		if ( self::GROUP_MONTH === $dimension || self::GROUP_DUE_MONTH === $dimension ) {
+		if ( self::GROUP_MONTH === $dimension ) {
 			$ts = strtotime( (string) $key . '-15 12:00:00' );
 			if ( $ts ) {
 				return date_i18n( 'M Y', $ts );
-			}
-		}
-		// Week groups store an ISO 'YYYY-Www' key; show "Week of M j" (Monday). Anchor
-		// on the Monday at noon (offsets beyond UTC+12 may shift the label a day —
-		// cosmetic only, accepted).
-		if ( self::GROUP_DUE_WEEK === $dimension ) {
-			$range = self::key_to_range( $dimension, (string) $key );
-			if ( '' !== $range['start'] ) {
-				$ts = strtotime( $range['start'] . ' 12:00:00' );
-				if ( $ts ) {
-					/* translators: %s: month + day, e.g. "Jul 27" */
-					return sprintf( __( 'Week of %s', 'sad-subscription-analytics' ), date_i18n( 'M j', $ts ) );
-				}
 			}
 		}
 		return (string) $key;
@@ -196,11 +231,17 @@ class SadAnalytics_Report_Group {
 	 * Whether a dimension is a date bucket the collapsible accordion applies to.
 	 *
 	 * @since 1.2.22
-	 * @param string $group Dimension slug.
+	 * @since 1.3.3 Accepts the report, which answers for a dimension the core
+	 *              does not define (group_is_date()).
+	 * @param string                   $group  Dimension slug.
+	 * @param SadAnalytics_Report|null $report The report grouping, or null.
 	 * @return bool
 	 */
-	public static function is_date_dimension( $group ) {
-		return in_array( (string) $group, array( self::GROUP_MONTH, self::GROUP_DUE_MONTH, self::GROUP_DUE_WEEK ), true );
+	public static function is_date_dimension( $group, $report = null ) {
+		if ( self::report_answers( $group, $report ) ) {
+			return true === $report->group_is_date( (string) $group );
+		}
+		return self::GROUP_MONTH === (string) $group;
 	}
 
 	/**
@@ -209,11 +250,13 @@ class SadAnalytics_Report_Group {
 	 * buckets and tenure bands qualify.
 	 *
 	 * @since 1.2.29
-	 * @param string $group Dimension slug.
+	 * @since 1.3.3 Accepts the report (see is_date_dimension()).
+	 * @param string                   $group  Dimension slug.
+	 * @param SadAnalytics_Report|null $report The report grouping, or null.
 	 * @return bool
 	 */
-	public static function is_collapsible_dimension( $group ) {
-		return self::is_date_dimension( $group ) || self::GROUP_TENURE_BAND === (string) $group;
+	public static function is_collapsible_dimension( $group, $report = null ) {
+		return self::is_date_dimension( $group, $report ) || self::GROUP_TENURE_BAND === (string) $group;
 	}
 
 	/**
@@ -236,15 +279,23 @@ class SadAnalytics_Report_Group {
 	 * treats as "not expandable".
 	 *
 	 * @since 1.2.22
-	 * @param string $group   Date dimension slug.
-	 * @param string $grp_key 'YYYY-MM' (month) or '%x-W%v' e.g. '2026-W31' (ISO week).
+	 * @since 1.3.3 Accepts the report, which maps a key of a dimension the core
+	 *              does not define (group_key_to_range()).
+	 * @param string                   $group   Date dimension slug.
+	 * @param string                   $grp_key 'YYYY-MM' (month).
+	 * @param SadAnalytics_Report|null $report  The report grouping, or null.
 	 * @return array{start:string,end:string}
 	 */
-	public static function key_to_range( $group, $grp_key ) {
+	public static function key_to_range( $group, $grp_key, $report = null ) {
 		$empty   = array( 'start' => '', 'end' => '' );
 		$grp_key = (string) $grp_key;
 
-		if ( self::GROUP_MONTH === $group || self::GROUP_DUE_MONTH === $group ) {
+		if ( self::report_answers( $group, $report ) ) {
+			$range = $report->group_key_to_range( (string) $group, $grp_key );
+			return ( is_array( $range ) && isset( $range['start'], $range['end'] ) ) ? array( 'start' => (string) $range['start'], 'end' => (string) $range['end'] ) : $empty;
+		}
+
+		if ( self::GROUP_MONTH === $group ) {
 			if ( ! preg_match( '/^(\d{4})-(\d{2})$/', $grp_key, $m ) ) {
 				return $empty;
 			}
@@ -255,26 +306,6 @@ class SadAnalytics_Report_Group {
 			}
 			$last = (int) gmdate( 't', gmmktime( 0, 0, 0, $month, 1, $year ) );
 			return array( 'start' => sprintf( '%04d-%02d-01', $year, $month ), 'end' => sprintf( '%04d-%02d-%02d', $year, $month, $last ) );
-		}
-
-		if ( self::GROUP_DUE_WEEK === $group ) {
-			if ( ! preg_match( '/^(\d{4})-W(\d{2})$/', $grp_key, $m ) ) {
-				return $empty;
-			}
-			$iso_year = (int) $m[1];
-			$iso_week = (int) $m[2];
-			if ( $iso_week < 1 || $iso_week > 53 ) {
-				return $empty;
-			}
-			try {
-				$mon = new DateTime( 'now', new DateTimeZone( 'UTC' ) );
-				$mon->setISODate( $iso_year, $iso_week );
-				$sun = clone $mon;
-				$sun->modify( '+6 days' );
-			} catch ( Exception $e ) {
-				return $empty;
-			}
-			return array( 'start' => $mon->format( 'Y-m-d' ), 'end' => $sun->format( 'Y-m-d' ) );
 		}
 
 		return $empty;

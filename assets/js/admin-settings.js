@@ -21,7 +21,7 @@
 	// could see them drift. Never re-type a member of it.
 	// Guarded even though sadanalytics-admin-shell is a declared dependency: a bare
 	// dereference turns a missing shell into a TypeError that kills this entire
-	// file, taking the connector toggle and the Access tab with it. The shell
+	// file, taking the panel switching with it. The shell
 	// owns the fallback shape; this only avoids throwing on the way to it.
 	var SYNC = ( window.sadanalyticsShell && window.sadanalyticsShell.syncStatus )
 		? window.sadanalyticsShell.syncStatus
@@ -735,7 +735,7 @@
 						// job on every tick -- cancelSync() reads sadanalyticsSettings.activeJobId
 						// directly (not this poll loop's own jobId closure), so if the
 						// tracked run finishes and a NEW one starts underneath (daily cron,
-						// a connector re-enable, another admin tab) without refreshing this,
+						// another admin tab) without refreshing this,
 						// Cancel keeps targeting the finished run and silently fails.
 						if (data.job_id) {
 							sadanalyticsSettings.activeJobId = parseInt(data.job_id, 10) || 0;
@@ -934,111 +934,6 @@
 
 	// renderSyncStatus + formatSyncDate were relocated to admin-shell.js in
 	// Phase 13 M2. Callers in this file now use window.sadanalyticsShell.renderSyncStatus(...).
-
-	// -------------------------------------------------------------------------
-	// Connectors tab: enable/disable toggle + preview.
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Toggle a connector on or off, update its On/Off label, and persist via AJAX.
-	 * Delegated so it works after dynamic DOM inserts. A failed request says why
-	 * in the save bar's status line, which every tab shows.
-	 */
-	$( document ).on( 'change', '.sadanalytics-connector-enable', function () {
-		var $cb    = $( this );
-		var on     = $cb.is( ':checked' );
-		var $state = $cb.closest( '.sadanalytics-conn-item' ).find( '.sadanalytics-conn-state' );
-		function paint( isOn ) {
-			$cb.prop( 'checked', isOn );
-			$state.text( isOn ? $state.data( 'on' ) : $state.data( 'off' ) ).toggleClass( 'sadanalytics-is-on', isOn );
-		}
-		paint( on );
-		// One request per switch at a time: the rollback below restores the
-		// state from before THIS change, which is the saved state only while
-		// no other change of this switch is in flight.
-		$cb.prop( 'disabled', true );
-		$saveStatus.text( '' ).removeClass( 'sadanalytics-success sadanalytics-error' );
-		$.post( sadanalyticsSettings.ajaxUrl, {
-			action:    'sadanalytics_connector_toggle',
-			nonce:     sadanalyticsSettings.nonce,
-			connector: $cb.data( 'connector-id' ),
-			enabled:   on ? 1 : 0
-		} ).fail( function ( jqXHR ) {
-			// Every 4xx comes before anything is saved: handle_connector_toggle()
-			// refuses an expired nonce, a lost capability or an unknown connector
-			// before set_enabled(), and admin-ajax.php refuses a logged-out
-			// session before the handler runs. So a 4xx puts the switch back. A
-			// 5xx can come after the save, and a request with no reply may have
-			// been saved, so for those the switch stays as set.
-			if ( jqXHR.status >= 400 && jqXHR.status < 500 ) {
-				paint( ! on );
-			}
-			$saveStatus.text( window.sadanalyticsShell.requestMessage( jqXHR, sadanalyticsSettings.i18n.genericError ) ).removeClass( 'sadanalytics-success' ).addClass( 'sadanalytics-error' );
-		} ).always( function () {
-			$cb.prop( 'disabled', false );
-		} );
-	} );
-
-	/**
-	 * Load the connector preview and fill each handling group's table. The group
-	 * shells (headings, tooltips, column headers) are server-rendered + translated;
-	 * JS only injects the data rows, hides empty groups, and reveals the panel.
-	 *
-	 * The panel now renders only for a connector whose descriptor declares a
-	 * preview (SadAnalytics_Connector_Registry::descriptors()'s has_preview), and
-	 * carries that connector's id in data-connector-id so the generic
-	 * handle_connector_preview() (class-sadanalytics-ajax-handler.php) knows which
-	 * connector's preview_cb to run -- see that method's own docblock.
-	 */
-	$( function () {
-		var $preview = $( '#sadanalytics-connector-preview' );
-		if ( ! $preview.length ) { return; }
-		var connectorId = $preview.attr( 'data-connector-id' ) || '';
-		if ( ! connectorId ) { return; }
-
-		$.post( sadanalyticsSettings.ajaxUrl, {
-			action:    'sadanalytics_connector_preview',
-			nonce:     sadanalyticsSettings.nonce,
-			connector: connectorId
-		}, function ( res ) {
-			if ( ! res || ! res.success || ! res.data ) { return; }
-
-			var buckets = res.data.buckets || res.data; // tolerate flat or wrapped payload.
-			var anyRows = false;
-
-			[ 'offline', 'external', 'unclassified' ].forEach( function ( key ) {
-				var rows   = ( buckets && buckets[ key ] ) || [];
-				var $group = $preview.find( '.sadanalytics-conn-group[data-bucket="' + key + '"]' );
-				var $tbody = $group.find( 'tbody' ).empty();
-				if ( ! rows.length ) { $group.prop( 'hidden', true ); return; }
-
-				// r.total arrives pre-formatted (currency symbol, locale separators,
-				// correct decimal places) from sadanalytics_format_currency() server-side --
-				// each connector's own preview_cb formats it before the generic
-				// handle_connector_preview() (class-sadanalytics-ajax-handler.php) returns it.
-				rows.forEach( function ( r ) {
-					var $tr = $( '<tr>' );
-					// PMPro's gateway column can be empty, so this placeholder is
-					// reachable and is therefore user-facing copy: it comes from
-					// sadanalyticsSettings.i18n like every other string in this file, with
-					// the same English fallback idiom. The fallback text is the
-					// literal this line used to hard-code, so an untranslated site
-					// renders exactly what it rendered before.
-					$tr.append( $( '<td>' ).addClass( 'sadanalytics-conn-gw' ).text( r.gateway || ( sadanalyticsSettings.i18n.noGateway || '(none)' ) ) );
-					$tr.append( $( '<td>' ).text( r.env || '' ) );
-					$tr.append( $( '<td>' ).text( r.status || '' ) );
-					$tr.append( $( '<td>' ).addClass( 'sadanalytics-conn-num' ).text( r.n ) );
-					$tr.append( $( '<td>' ).addClass( 'sadanalytics-conn-num' ).text( r.total ) );
-					$tbody.append( $tr );
-				} );
-				$group.prop( 'hidden', false );
-				anyRows = true;
-			} );
-
-			$preview.find( '.sadanalytics-conn-empty' ).prop( 'hidden', anyRows );
-			$preview.prop( 'hidden', false );
-		} );
-	} );
 
 	// Initialize when document is ready.
 	$(document).ready(init);

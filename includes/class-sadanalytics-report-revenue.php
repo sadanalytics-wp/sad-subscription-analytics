@@ -29,8 +29,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * which case columns() drops the Adjustments column entirely.
 	 *
 	 * Defaults to FALSE (show) so any caller that reaches columns() without
-	 * compute_rows() having run gets the full column set. SadAnalytics_Report_CSV does
-	 * exactly that, deliberately -- see the comment in columns().
+	 * compute_rows() having run gets the full column set.
 	 *
 	 * PROTECTED, not private, following the SadAnalytics_Report::$last_excluded
 	 * precedent, declared `protected $last_excluded = array();` on the base
@@ -292,9 +291,8 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		// partials with the same instance, and rows_html includes the <thead>,
 		// so a range change re-evaluates this in the same response.
 		//
-		// SadAnalytics_Report_CSV calls columns() BEFORE compute_rows(), so the flag is
-		// still false there and the column is always exported. That is
-		// deliberate, not an oversight: a data export is always complete.
+		// A caller that calls columns() BEFORE compute_rows() finds the flag still
+		// false, so it always gets the Adjustments column.
 		if ( $this->hide_adjustments ) {
 			unset( $cols['unattributed'] );
 		}
@@ -335,7 +333,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	}
 
 	/**
-	 * No filter chips in v1 (source/plan segmentation lands in M12).
+	 * No filter chips.
 	 *
 	 * @since 1.1.0
 	 * @return string[]
@@ -416,7 +414,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * Subscriptions / payments with an unrecognised currency are excluded and surfaced
 	 * via $this->last_excluded so excluded_note() can display a warning. Also sets
 	 * $this->hide_adjustments, read back by columns(), so an all-zero Adjustments
-	 * column is hidden on screen without being dropped from the CSV export.
+	 * column is hidden on screen.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.8 Converts all movement buckets to majority currency.
@@ -459,8 +457,8 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		// ONCE as expansion in Q4, never double-counted here.
 		// Reactivation requires the customer to have FULLY lapsed: a prior cancellation
 		// AND no other subscription still active at this sub's start (x.has_overlap = 0).
-		// A customer who merely cancels one add-on while keeping another active is NOT
-		// reactivating; that new sub is New.
+		// A customer who merely cancels one subscription while keeping another active
+		// is NOT reactivating; that new sub is New.
 		$new_react = array();
 		$rows1     = self::fetch_new_reactivation_rows( $events_tbl, $subs, $s_lo, $s_hi );
 		$new_react = self::fold_new_reactivation( $new_react, $rows1, $converter );
@@ -577,8 +575,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * @since 1.2.34 As new_reactivation_sql(), which returned this statement for
 	 *               compute_rows() to run.
 	 * @since 1.3.2  Runs the statement itself, so its SQL sits inside prepare(): the
-	 *               two tables and the value-change event types are placeholders
-	 *               (wordpress.org review).
+	 *               two tables and the value-change event types are placeholders.
 	 * @param string $events_tbl Subscription-events table name.
 	 * @param string $subs       Subscriptions table name.
 	 * @param string $s_lo       Range start, 'Y-m-d H:i:s'.
@@ -709,8 +706,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * @since 1.2.34 As expansion_contraction_sql(), which returned this statement
 	 *               for compute_rows() to run.
 	 * @since 1.3.2  Runs the statement itself, so its SQL sits inside prepare(): the
-	 *               two tables and the value-change event types are placeholders
-	 *               (wordpress.org review).
+	 *               two tables and the value-change event types are placeholders.
 	 * @param string $events_tbl Subscription-events table name.
 	 * @param string $subs       Subscriptions table name.
 	 * @param string $s_lo       Range start, 'Y-m-d H:i:s'.
@@ -782,9 +778,8 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	/**
 	 * Decide whether the Adjustments column is hidden on screen.
 	 *
-	 * Presentation only. The screen-versus-CSV rule is adjudicated in
-	 * compute_rows()'s docblock and again where columns() reads the flag; it is
-	 * not restated here.
+	 * Presentation only. When the flag takes effect is stated where columns()
+	 * reads it; it is not restated here.
 	 *
 	 * @since 1.2.34
 	 * @param array $rows The computed rows.
@@ -825,7 +820,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * @param array|null $rows    Pre-computed compute_rows() output, or null to compute it here.
 	 * @return array<int,array>
 	 */
-	public function summary( array $filters, $start, $end, array $rows = null ) {
+	public function summary( array $filters, $start, $end, ?array $rows = null ) {
 		if ( null === $rows ) {
 			$rows = $this->compute_rows( $filters, $start, $end, '' );
 		}

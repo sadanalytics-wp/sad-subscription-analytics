@@ -4,7 +4,7 @@
  * provider-modelled (native trial subscriptions) and WordPress-role populations,
  * deduplicated to one row per customer with a trial-source badge. Range basis is
  * the conversion date (first qualifying paid date). Built on SadAnalytics_Report so it
- * inherits the toolbar, range, pagination, CSV and caching.
+ * inherits the toolbar, range, pagination and caching.
  *
  * @package Sad_Subscription_Analytics
  * @since 1.1.0
@@ -49,7 +49,7 @@ class SadAnalytics_Report_Conversions extends SadAnalytics_Report {
 
 	/** @since 1.1.0 @return array<string,string> */
 	public function select_expressions() {
-		$ex = SadAnalytics_CSV_Export::customers_select_expressions();
+		$ex = SadAnalytics_List_Sql::customers_select_expressions();
 		// Drop the inherited last-payment correlated subquery: this report does
 		// not render that column, so paying for it per row is wasted work.
 		unset( $ex['last_payment_date'] );

@@ -1,7 +1,7 @@
 <?php
 /**
  * Dashboard flow band: cached live aggregates for the "What changed", "Churn and
- * retention", and "Upcoming payments" bands (Stage 1.5.1). All numbers combine
+ * retention", and "Renewals coming up" bands (Stage 1.5.1). All numbers combine
  * ALL active sources (no provider filter), so card + manual data are included.
  *
  * Each method is cached via SadAnalytics_Report_Cache (transient keyed by range + the
@@ -147,8 +147,7 @@ class SadAnalytics_Dashboard_Flow {
 		// Q2 — cash (new vs returning by first *successful*-payment date) + new
 		// customers, current + prior in one scan. `p.status = %s` restricts the
 		// whole scan to succeeded charges -- without it, a declined ('failed')
-		// charge counted as cash collected, disagreeing with cash_collected in
-		// the metrics calculator (which correctly filters). The `fp` derived
+		// charge counted as cash collected. The `fp` derived
 		// table gets the SAME filter so it means first *successful* payment,
 		// not first payment of any status -- otherwise a customer whose first
 		// charge declined is classified (new vs returning) by a payment that
@@ -330,8 +329,10 @@ class SadAnalytics_Dashboard_Flow {
 
 	/**
 	 * Upcoming renewal cash + count for a forward window: active renewing
-	 * subscriptions (active-set status AND not set to cancel at period end) whose
-	 * current_period_end falls in [$fwd_start,$fwd_end]. Combines all sources.
+	 * subscriptions (a status in SadAnalytics_Metrics_Calculator::ACTIVE_STATUSES,
+	 * paused included, AND not set to cancel at period end) whose current_period_end falls in
+	 * [$fwd_start,$fwd_end]. Combines all sources. The cash sums each charge in
+	 * the main currency only, unconverted; the count covers every currency.
 	 *
 	 * @since 1.1.0
 	 * @param string $fwd_start Forward window start 'Y-m-d'.
@@ -351,9 +352,8 @@ class SadAnalytics_Dashboard_Flow {
 
 		// Revenue sum filters to majority currency; COUNT is all-currency.
 		// Sum the actual per-renewal charge (s.amount), not the monthly-normalised
-		// figure, so "expected renewal cash" matches the Upcoming Payments report
-		// (which sums s.amount). Equal for monthly plans; for quarterly/annual plans
-		// s.amount is the real cash charged at the renewal.
+		// figure: equal for monthly plans, and for quarterly/annual plans s.amount
+		// is the real cash charged at the renewal.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(

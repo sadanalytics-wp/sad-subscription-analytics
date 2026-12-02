@@ -34,7 +34,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Stripe and most providers represent these without dividing by 100.
  * Single source of truth used by sadanalytics_format_currency() and any future
- * cents↔major-unit conversion (CSV exports, reports, JS).
+ * cents↔major-unit conversion.
  *
  * @since 1.0.0
  */
@@ -128,16 +128,7 @@ function sadanalytics_is_valid_amount_format( $raw ) {
 /**
  * Convert a raw, user-typed major-unit amount to integer cents.
  *
- * The single ingress rule for every amount typed into a FORM: the manual
- * add/edit modals and all three target-MRR editors.
- *
- * ⚠ The CSV importer is NOT a caller, and saying otherwise would be the kind of
- * unverified cross-file claim this codebase keeps shipping. SadAnalytics_Manual_CSV_Import
- * does the same three steps its own way -- it keeps the raw cell for its
- * row-level error message, validates in validate_row() rather than here, and
- * calls sadanalytics_to_cents() directly. Folding it in changes what an INVALID row's
- * `amount` holds, which the dry-run's own dedupe preview reads, so it belongs to
- * the CSV task scheduled after this one and not to a docblock sentence.
+ * The ingress rule for an amount typed into a FORM; the target-MRR saves use it.
  *
  * Three steps, in this order and for these reasons:
  *
@@ -147,12 +138,11 @@ function sadanalytics_is_valid_amount_format( $raw ) {
  *   2. Validate the FORMAT before touching the value.
  *   3. Strip thousands separators BEFORE the cast. Load-bearing, not cosmetic:
  *      `(float) '6,000.50'` is 6.0 in PHP, so casting first stores six dollars
- *      for a six-thousand-dollar subscription.
+ *      for a six-thousand-dollar target.
  *
  * @since 1.2.34
  * @param string|int|float $raw      Amount as typed, e.g. "6,000.50".
- * @param string           $currency ISO 4217 code (any case); '' converts as two-decimal,
- *                                   matching SadAnalytics_Manual_Entry's blank-currency normalisation.
+ * @param string           $currency ISO 4217 code (any case); '' converts as two-decimal.
  * @return int|null Integer cents, 0 for empty input, or null when the format is invalid.
  */
 function sadanalytics_amount_to_cents( $raw, $currency ) {
@@ -324,12 +314,12 @@ function sadanalytics_now_utc() {
  *
  * ⚠ THIS TAKES A STORED INSTANT, NOT A CALENDAR DATE. Do not point it at a
  * value written as 'Y-m-d' . ' 00:00:00' -- a user-typed date with a midnight
- * placeholder. Manual records are stored that way and so are the report range
- * labels; converting midnight lands on the PREVIOUS day for any negative-offset
- * site, turning a correct literal date into a wrong one.
+ * placeholder. The report range labels are stored that way; converting
+ * midnight lands on the PREVIOUS day for any negative-offset site, turning a
+ * correct literal date into a wrong one.
  *
- * ⚠ THE SWEEP IS NOT DONE, AND THAT IS DELIBERATE. SadAnalytics_Report_Cell::plain(),
- * the manual list and SadAnalytics_Ajax_Handler still print through date_i18n(). NO COUNT
+ * ⚠ THE SWEEP IS NOT DONE, AND THAT IS DELIBERATE. SadAnalytics_Report_Cell::plain()
+ * and SadAnalytics_Ajax_Handler still print through date_i18n(). NO COUNT
  * IS QUOTED HERE ON PURPOSE -- an earlier draft of this paragraph gave one and it
  * was wrong; re-derive the population at the tip instead of trusting a digit that
  * ages with every commit. Note that a date_i18n() call passing NO timestamp is
@@ -946,10 +936,9 @@ function sadanalytics_persist_target_mrr( $cents ) {
  * same sadanalytics_currency_decimals() rule, so the two cannot disagree: whatever this
  * renders, that function parses back to the identical cent value.
  *
- * Single source for every money input that is PREFILLED -- the two target-MRR
+ * Single source for the money inputs this plugin PREFILLS -- the two target-MRR
  * editors that show an existing value (Settings > General and the hero target
- * modal), the manual add/edit modals' prefill, and the plan/item picker's
- * auto-fill -- so they agree on formatting. ⚠ Not "every editable money input",
+ * modal) -- so they agree on formatting. ⚠ Not "every editable money input",
  * which this said and which over-reached: the THIRD target-MRR editor, the
  * onboarding step, renders its field with no `value` attribute by design and so
  * never reaches this function. sadanalytics_amount_to_cents() is the ingress rule for all
@@ -1005,15 +994,13 @@ function sadanalytics_asset_version( $relative_path ) {
 }
 
 /**
- * The canonical "Get SadAnalytics Pro" acquisition URL.
+ * The pricing page on sadanalytics.com.
  *
- * Single filterable source for the Pro upsell/acquisition target, so the link
- * lives in one place instead of being duplicated as a class constant in every
- * acquisition surface (the free gap detectors, and the SadAnalytics Pro add-on's
- * licence-refusal response). It is the pricing page on sadanalytics.com.
+ * Single filterable source for the link, so it lives in one place instead of
+ * being duplicated as a class constant wherever it is linked.
  *
  * @since 1.3.0
- * @return string Absolute URL to the Pro acquisition page.
+ * @return string Absolute URL to the pricing page.
  */
 function sadanalytics_pro_url() {
 	return (string) apply_filters( 'sadanalytics_pro_url', 'https://sadanalytics.com/pricing/' );

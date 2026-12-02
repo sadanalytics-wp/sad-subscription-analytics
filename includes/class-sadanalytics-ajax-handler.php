@@ -79,8 +79,7 @@ class SadAnalytics_Ajax_Handler {
 	const ACTION_SEND_TEST_DIGEST = 'sadanalytics_send_test_digest';
 	const ACTION_PREVIEW_DIGEST   = 'sadanalytics_preview_digest';
 
-	// Stage 1.5.1 — generic report data endpoint. The report CSV export action
-	// moved to the SadAnalytics Pro add-on (SadAnalytics_Report_Export) at Milestone 4b.
+	// Stage 1.5.1 — generic report data endpoint.
 	const ACTION_REPORT_DATA = 'sadanalytics_report_data';
 
 	// Stage 1.5.1 — three-tier dashboard flow band endpoints (cached aggregates).
@@ -88,17 +87,8 @@ class SadAnalytics_Ajax_Handler {
 	const ACTION_GET_CHURN    = 'sadanalytics_get_churn';
 	const ACTION_GET_UPCOMING = 'sadanalytics_get_upcoming';
 
-	// First-sync results panel (tracker 1A.23, spec section 13 surface 1):
-	// read-tier findings fragment + a persistent per-user dismiss (view-tier).
-	const ACTION_GET_FIRST_SYNC_GAPS     = 'sadanalytics_get_first_sync_gaps';
-	const ACTION_DISMISS_FIRST_SYNC_PANEL = 'sadanalytics_dismiss_first_sync_panel';
-
 	// Stage 2.4 — Diagnostics: clear the grouped error store.
 	const ACTION_CLEAR_ERRORS = 'sadanalytics_clear_errors';
-
-	// Connector — enable/disable toggle + dry-run preview (any registered connector).
-	const ACTION_CONNECTOR_TOGGLE  = 'sadanalytics_connector_toggle';
-	const ACTION_CONNECTOR_PREVIEW = 'sadanalytics_connector_preview';
 
 	// Self-healing sync — browser-driven advance tick.
 	const ACTION_SYNC_ADVANCE = 'sadanalytics_sync_advance';
@@ -121,14 +111,6 @@ class SadAnalytics_Ajax_Handler {
 	 * @since 1.2.30
 	 */
 	const ACTION_SAVE_TARGET_MRR = 'sadanalytics_save_target_mrr';
-
-	/**
-	 * Default page size for the Phase 14 list endpoints. Hard-coded at 25 per
-	 * the Phase 14 pagination decision; not user-configurable in v1.0.
-	 *
-	 * @since 1.0.0
-	 */
-	const LIST_PAGE_SIZE = 25;
 
 	/**
 	 * Machine-readable error code: the requested row does not exist.
@@ -194,18 +176,12 @@ class SadAnalytics_Ajax_Handler {
 				self::ACTION_GET_FLOW                 => 'handle_get_flow',
 				self::ACTION_GET_CHURN                => 'handle_get_churn',
 				self::ACTION_GET_UPCOMING             => 'handle_get_upcoming',
-				// First-sync results panel — findings fragment + persistent dismiss.
-				self::ACTION_GET_FIRST_SYNC_GAPS      => 'handle_get_first_sync_gaps',
-				self::ACTION_DISMISS_FIRST_SYNC_PANEL => 'handle_dismiss_first_sync_panel',
 				// Comparable periods — hero "Compare to" delta/sparkline fragment.
 				self::ACTION_GET_HERO_COMPARE         => 'handle_get_hero_compare',
 				// Target MRR — hero modal save (+ Task 18's onboarding delegation).
 				self::ACTION_SAVE_TARGET_MRR          => 'handle_save_target_mrr',
 				// Stage 2.4 — Diagnostics: clear the grouped error store.
 				self::ACTION_CLEAR_ERRORS             => 'handle_clear_errors',
-				// Connector — toggle + preview (any registered connector).
-				self::ACTION_CONNECTOR_TOGGLE         => 'handle_connector_toggle',
-				self::ACTION_CONNECTOR_PREVIEW        => 'handle_connector_preview',
 				// Self-healing sync — browser advance tick.
 				self::ACTION_SYNC_ADVANCE             => 'handle_sync_advance',
 			);
@@ -223,10 +199,6 @@ class SadAnalytics_Ajax_Handler {
 		foreach ( array_keys( self::action_map() ) as $action ) {
 			add_action( 'wp_ajax_' . $action, array( __CLASS__, 'dispatch' ) );
 		}
-
-		// The report CSV export route used to register here on admin_init. It
-		// moved to the SadAnalytics Pro add-on (SadAnalytics_Report_Export::init()) at Milestone 4b,
-		// so the free core no longer registers any CSV export endpoint.
 	}
 
 	/**
@@ -1167,157 +1139,6 @@ class SadAnalytics_Ajax_Handler {
 		wp_send_json_success( array( 'pref_key' => $pref_key, 'saved' => true ) );
 	}
 
-	// -------------------------------------------------------------------------
-	// Connector handlers. Both are generic -- any registered connector, not
-	// only one specific source. handle_connector_preview() dispatches to the
-	// requested connector's own `preview_cb` (see its own docblock). The
-	// built-in connector list ships empty, so every connector -- and its
-	// preview implementation -- is supplied through the sadanalytics_register_connectors
-	// filter (e.g. the SadAnalytics Pro add-on's PMPro connector).
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Toggle a connector on/off; (re)register + kick a sync for just that
-	 * connector's provider when enabling.
-	 *
-	 * Security: verify_request() → nonce + CAP_MANAGE (allowlisted admin). The
-	 * connector ID is validated against the registered connector list
-	 * (SadAnalytics_Connector_Registry::connectors(), built-ins plus anything added via
-	 * the sadanalytics_register_connectors filter) before any write occurs. The list is
-	 * filter-supplied rather than fixed; that is sound because a filter is code,
-	 * no less trusted than a plugin file.
-	 *
-	 * @since 1.1.0
-	 * @since 1.2.33 Scoped the kicked sync to the toggled connector's own provider
-	 *               instead of every active provider, and surface an
-	 *               already-running sync in the response instead of swallowing it.
-	 * @since 1.2.33 Accepts any connector in SadAnalytics_Connector_Registry::connectors(),
-	 *               not only the hard-coded PMPro type.
-	 * @return void
-	 */
-	public static function handle_connector_toggle(): void {
-		self::verify_request();
-		$id      = isset( $_POST['connector'] ) ? sanitize_key( wp_unslash( $_POST['connector'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verify_request() ran.
-		// rest_sanitize_boolean so the string "false"/"0" (common from JS/form posts)
-		// is not treated as true by ! empty().
-		$enabled = isset( $_POST['enabled'] ) ? rest_sanitize_boolean( wp_unslash( $_POST['enabled'] ) ) : false; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verify_request() ran.
-		$connectors = SadAnalytics_Connector_Registry::connectors();
-		if ( ! isset( $connectors[ $id ] ) ) {
-			self::send_error( 'unknown_connector', __( 'Unknown connector.', 'sad-subscription-analytics' ), 400 );
-			return;
-		}
-		SadAnalytics_Connector_Registry::set_enabled( $id, $enabled );
-		$sync_started         = false;
-		$sync_already_running = false;
-		// The connector was not registered at boot (it was disabled then), so the
-		// provider manager's in-memory registry does not know it yet. Registering
-		// the instance now is what lets get_provider_instance() -- used by the
-		// status poller to label this provider's progress -- resolve it at all: it
-		// falls back to $this->providers[ $type ], which only register() populates.
-		// Both that registration and the eager provider row are the registry's job,
-		// so this handler and the boot path cannot drift apart: boot_connector()
-		// is the single entry point both use, and it applies the detected +
-		// enabled gate itself, so there is no `if` here to forget.
-		// It returns 0 whenever the gate fails, which the $provider_id > 0 check
-		// below already reads as "do not kick a sync". provider_manager is
-		// assigned unconditionally in SadAnalytics_Core::init_hooks(), so the guard is a
-		// belt-and-braces null check, not a supported no-manager mode.
-		if ( $enabled && sadanalytics()->provider_manager ) {
-			$provider_id = SadAnalytics_Connector_Registry::boot_connector( $id, sadanalytics()->provider_manager );
-			if ( sadanalytics()->sync_manager && $provider_id > 0 ) {
-				// Sync only THIS connector's provider -- start_full_sync() would
-				// re-fetch every other active provider too, as a checkbox side effect
-				// (review §4.3, Fix 3). start_sync() surfaces an already-running sync
-				// as a WP_Error instead of the old silent no-op, so the UI can tell
-				// the admin their data is on its way via the next scheduled sync
-				// rather than looking like the toggle did nothing. A run id is
-				// generated even for this single-provider kick, matching every other
-				// start_sync() entry point (start_sync_for_all_active()) -- without
-				// one, the job falls back to the legacy no-run-token status path and
-				// the poller's restart detection (get_run_status()) never engages for it.
-				$result = sadanalytics()->sync_manager->start_sync( $provider_id, SadAnalytics_Sync_Job::TYPE_FULL, true, wp_generate_uuid4() );
-				if ( is_wp_error( $result ) ) {
-					$sync_already_running = ( 'sadanalytics_sync_already_running' === $result->get_error_code() );
-				} else {
-					$sync_started = true;
-				}
-			}
-		}
-		/**
-		 * Fires after a connector's enabled state is toggled.
-		 *
-		 * The key is `connector_id`, not `provider_type`, and that is deliberate
-		 * even though the two carry the same string today. This hook is about the
-		 * CONNECTOR — the Connectors settings-tab concept owned by
-		 * SadAnalytics_Connector_Registry — which merely happens to share its identifier
-		 * with the provider it registers. A connector that ever registered
-		 * something other than a same-named provider would make `provider_type`
-		 * a lie here.
-		 *
-		 * @since 1.1.0
-		 * @since 1.2.33 Payload reshaped from ( string, bool ) to an assoc array.
-		 * @param array $payload {
-		 *     @type string $connector_id Connector identifier, e.g. 'pmpro'.
-		 *     @type bool   $enabled      True when the connector was just enabled.
-		 * }
-		 */
-		do_action( 'sadanalytics_connector_toggled', array(
-			'connector_id' => $id,
-			'enabled'      => $enabled,
-		) );
-		wp_send_json_success( array(
-			'enabled'              => $enabled,
-			'sync_started'         => $sync_started,
-			'sync_already_running' => $sync_already_running,
-		) );
-	}
-
-	/**
-	 * Dry-run preview for the Connectors review panel: generic dispatch to
-	 * whichever connector the request names. Names no provider itself --
-	 * it calls that connector's own `preview_cb`
-	 * (SadAnalytics_Connector_Registry::connectors()) when the entry has one AND its
-	 * host is currently detected, exactly mirroring the gate the old
-	 * provider-specific version applied via its own host-detection check.
-	 * An unknown id, a connector with no preview_cb, or a not-currently-detected
-	 * host all fall back to the same empty envelope, so the JS never has to
-	 * special-case "no preview" from "not detected yet".
-	 *
-	 * Security: verify_request() -> nonce + CAP_MANAGE. The connector id is
-	 * read the same way handle_connector_toggle() reads its own --
-	 * sanitize_key( wp_unslash( ... ) ) -- then matched against
-	 * SadAnalytics_Connector_Registry::connectors() before anything in the entry is
-	 * trusted.
-	 *
-	 * @since 1.1.0
-	 * @since 1.2.33 Stopped reading PMPro tables directly, and dropped the
-	 *               "exclusions" claim: the payload is buckets only.
-	 * @since 1.3.0 Generalised: dispatches to the requested connector's own
-	 *              `preview_cb` instead of naming a specific provider class.
-	 * @return void
-	 */
-	public static function handle_connector_preview(): void {
-		self::verify_request();
-		$empty = array( 'buckets' => array() );
-		$id    = isset( $_POST['connector'] ) ? sanitize_key( wp_unslash( $_POST['connector'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verify_request() ran.
-
-		$connectors = SadAnalytics_Connector_Registry::connectors();
-		if ( '' === $id || ! isset( $connectors[ $id ] ) ) {
-			wp_send_json_success( $empty );
-			return;
-		}
-
-		$entry = $connectors[ $id ];
-		$cb    = isset( $entry['preview_cb'] ) ? $entry['preview_cb'] : null;
-		// empty() rather than a bare index read: connectors() does not run
-		// is_valid_connector_entry() on its raw output, so a malformed
-		// third-party entry reaching this far (a known id, but missing
-		// detect_cb) must not emit an undefined-index notice.
-		$detected = ! empty( $entry['detect_cb'] ) && is_callable( $entry['detect_cb'] ) && (bool) call_user_func( $entry['detect_cb'] );
-
-		wp_send_json_success( ( $detected && is_callable( $cb ) ) ? (array) call_user_func( $cb ) : $empty );
-	}
-
 	/**
 	 * AJAX: run ONE reconcile chunk and return progress. The single work endpoint
 	 * driven by the browser (via the heartbeat-tick listener).
@@ -1334,7 +1155,7 @@ class SadAnalytics_Ajax_Handler {
 	 * @return void
 	 */
 	public static function handle_sync_advance(): void {
-		self::verify_request(); // nonce + CAP_MANAGE (allowlisted admin).
+		self::verify_request(); // nonce + CAP_MANAGE.
 		$res = SadAnalytics_Sync_Reconciler::advance( 'poller' );
 		$out = array( 'active' => (bool) $res['active'] );
 		// Run-wide, monotonic totals (summed across providers) only while a run is
@@ -1361,15 +1182,15 @@ class SadAnalytics_Ajax_Handler {
 	 * JSON error on failure. Shared by verify_request() (manage tier) and
 	 * verify_view_request() (view tier).
 	 *
-	 * Published as the add-on security gate: a SadAnalytics Pro AJAX handler calls
-	 * this first, in this fixed order, instead of re-implementing it —
+	 * Public, so another plugin's AJAX handler can call this first, in this
+	 * fixed order, instead of re-implementing it —
 	 * check_ajax_referer( self::NONCE_ACTION, 'nonce' ) (NONCE_ACTION is
 	 * 'sadanalytics_admin_nonce') -> current_user_can( $cap ) -> wp_send_json_error()
 	 * on failure (via send_error()). Per-field wp_unslash()/sanitize_*() is
 	 * not this method's job and still belongs in each caller.
 	 *
 	 * @since 1.2.23
-	 * @since 1.3.0 Made public so the add-on can call the same gate.
+	 * @since 1.3.0 Made public.
 	 * @param string $cap Capability to require after the nonce passes.
 	 * @return void
 	 */
@@ -1392,8 +1213,9 @@ class SadAnalytics_Ajax_Handler {
 	}
 
 	/**
-	 * Verify nonce + the view-tier capability. Read endpoints use this so an
-	 * allowlisted view-only user can load reports without manage rights.
+	 * Verify nonce + the view-tier capability. Read endpoints use this so a
+	 * user who holds only the view capability can load reports without manage
+	 * rights.
 	 *
 	 * @since 1.2.23
 	 * @return void
@@ -1505,7 +1327,7 @@ class SadAnalytics_Ajax_Handler {
 	}
 
 	/**
-	 * AJAX: "Upcoming payments" band fragment for a forward window.
+	 * AJAX: "Renewals coming up" band fragment for a forward window.
 	 *
 	 * @since 1.1.0
 	 * @return void
@@ -1519,46 +1341,6 @@ class SadAnalytics_Ajax_Handler {
 			$flow_engine->upcoming( $range['start'], $range['end'] ),
 			$range
 		);
-	}
-
-	/**
-	 * First-sync results panel — the "what SadAnalytics Pro adds" findings fragment
-	 * (tracker 1A.23, spec section 13 surface 1).
-	 *
-	 * Renders admin/views/shared/first-sync-findings.php, which consumes the
-	 * generic SadAnalytics_Gap_Detectors registry — PROVIDER-AGNOSTIC, no provider is
-	 * named here. This is where the coarse detector count()s run, deferred off
-	 * the warm dashboard render into this AJAX request (within the section 9.5
-	 * budget). Read-tier: an allowlisted view-only user may load it.
-	 *
-	 * @since 1.3.0
-	 * @return void
-	 */
-	public static function handle_get_first_sync_gaps(): void {
-		self::verify_view_request();
-
-		ob_start();
-		include SADANALYTICS_PLUGIN_DIR . 'admin/views/shared/first-sync-findings.php';
-		wp_send_json_success( array( 'html' => (string) ob_get_clean() ) );
-	}
-
-	/**
-	 * First-sync results panel — persist the current user's dismissal
-	 * (tracker 1A.23).
-	 *
-	 * A view-tier write: the panel is a per-user acquisition surface, not a data
-	 * mutation, so any user who can see the dashboard may permanently dismiss
-	 * their own copy. Security order: verify( CAP_VIEW ) (nonce + capability) ->
-	 * write -> respond. The write is a persistent user-meta flag, never the
-	 * onboarding wizard's per-session skip.
-	 *
-	 * @since 1.3.0
-	 * @return void
-	 */
-	public static function handle_dismiss_first_sync_panel(): void {
-		self::verify( SadAnalytics_Access::CAP_VIEW );
-		SadAnalytics_First_Sync_Panel::dismiss( get_current_user_id() );
-		wp_send_json_success();
 	}
 
 	/**
@@ -1825,7 +1607,7 @@ class SadAnalytics_Ajax_Handler {
 	public static function query_report( SadAnalytics_Report $report, array $filters, int $page, bool $rows_only = false ): array {
 		global $wpdb;
 
-		// Shared resolver — same range/group/currency the CSV streamer + page use.
+		// Shared resolver — same range/group/currency the report page template uses.
 		$ctx      = $report->resolve_context( $filters );
 		$dates    = $ctx['dates'];
 		$group    = $ctx['group'];
@@ -1931,7 +1713,7 @@ class SadAnalytics_Ajax_Handler {
 		// table-collapsible.php). Assumes the report exposes a money `sum` column
 		// (all reports with a collapsible dimension do); a future one without would
 		// aggregate to an empty list.
-		if ( $report->produces_rows() && SadAnalytics_Report_Group::is_collapsible_dimension( $group ) ) {
+		if ( $report->produces_rows() && SadAnalytics_Report_Group::is_collapsible_dimension( $group, $report ) ) {
 			$agg_parts = array_merge( $scope, array( '_g' => $group, '_s' => $dates['start'], '_e' => $dates['end'] ) );
 			$agg       = SadAnalytics_Report_Cache::get( $report->id() . ':agg', $agg_parts );
 			if ( ! is_array( $agg ) ) {
@@ -1958,7 +1740,7 @@ class SadAnalytics_Ajax_Handler {
 		}
 
 		$exprs   = $report->select_expressions();
-		$grp_sql = SadAnalytics_Report_Group::sql_fragment( $group, $report->range_basis() );
+		$grp_sql = SadAnalytics_Report_Group::sql_fragment( $group, $report->range_basis(), $report );
 
 		$select = array();
 		foreach ( $exprs as $alias => $expr ) {
@@ -1972,7 +1754,7 @@ class SadAnalytics_Ajax_Handler {
 		list( $where, $args ) = $report->build_where( $filters, $dates['start'], $dates['end'] );
 		/**
 		 * Filters a report's WHERE clause + bound args before the list SELECT, so
-		 * addons can scope rows (e.g. a source/segment restriction). The clause is
+		 * another plugin can scope rows (e.g. a source/segment restriction). The clause is
 		 * appended after "WHERE 1=1"; args must stay aligned with its placeholders.
 		 *
 		 * @since 1.1.0
@@ -1987,9 +1769,7 @@ class SadAnalytics_Ajax_Handler {
 		// returns '' whenever a group is active, since $sort['key'] is already
 		// '' in that case), falling back to the report's primary date column
 		// (default_order) when no user sort applies, then id DESC as the stable
-		// pagination tiebreaker. The CSV export path keeps its own id-keyset
-		// order (see SadAnalytics_Report_CSV) for memory-safe streaming, so the list and
-		// export can differ in order by design; CSV never reads $sort.
+		// pagination tiebreaker.
 		$user_order = $report->resolve_order( $sort['key'], $sort['dir'] );
 		$order      = implode( ', ', array_filter( array(
 			$grp_sql['order_by'],
@@ -2043,7 +1823,7 @@ class SadAnalytics_Ajax_Handler {
 	 * characterization call varies only dimensions folded in under other keys.
 	 *
 	 * The currency and rate stamps exist because the cache version only bumps on
-	 * sync/activation/upgrade/manual mutation, so without them a
+	 * sync/activation/upgrade or a data-changing action, so without them a
 	 * majority-currency change or an out-of-sync rate refresh serves stale
 	 * CONVERTED totals.
 	 *
@@ -2065,8 +1845,8 @@ class SadAnalytics_Ajax_Handler {
 		}
 
 		// Money totals are converted to the majority currency using the cached rate
-		// table, but the cache version only bumps on sync/activation/upgrade/manual
-		// mutation. Fold the resolved majority currency + a stamp of the rate option
+		// table, but the cache version only bumps on sync/activation/upgrade or a
+		// data-changing action. Fold the resolved majority currency + a stamp of the rate option
 		// into every key so changing majority_currency or refreshing rates outside a
 		// sync never serves stale converted totals (A8).
 		$rates_opt         = get_option( SadAnalytics_Core::OPTION_EXCHANGE_RATES, array() );
@@ -2178,8 +1958,8 @@ class SadAnalytics_Ajax_Handler {
 		}
 
 		/**
-		 * Fires after a report fragment is rendered, before it is sent. Lets addons
-		 * observe the resolved result (rows/total/group/range/summary) for a report.
+		 * Fires after a report fragment is rendered, before it is sent. Another plugin
+		 * can observe the resolved result (rows/total/group/range/summary) for a report.
 		 *
 		 * @since 1.1.0
 		 * @since 1.2.33 Payload reshaped from ( string, array ) to an assoc array.
@@ -2205,12 +1985,11 @@ class SadAnalytics_Ajax_Handler {
 	 * Reads an integer from $_POST, returning 0 when the key is absent,
 	 * non-numeric, or negative.
 	 *
-	 * The core's callers read a row ID (customer_id, subscription_id, and
+	 * Its callers read a row ID (customer_id, subscription_id, and
 	 * job_id at the cancel-sync endpoint) that a validated request never sends
 	 * negative, so folding a negative into 0 (rather than absint()'s old fold
 	 * to its absolute value) lets a `<= 0` guard after the read catch a
-	 * negative input. (SadAnalytics Pro's manual endpoints, which read record_id, keep
-	 * their own copy of this reader.)
+	 * negative input.
 	 *
 	 * ONE caller gives 0 its own distinct legitimate meaning -- "no job id
 	 * supplied, use the current sync" at the sync-status endpoint -- so folding
@@ -2243,8 +2022,8 @@ class SadAnalytics_Ajax_Handler {
 	 * typed and nothing else: it validates the format so the error is immediate,
 	 * but it does no arithmetic, so the read and write directions cannot be
 	 * changed independently. Making one of them currency-aware on its own turns
-	 * a lossless round-trip into `2000 -> "20" -> 20`, destroying 99% of a
-	 * record's value on ANY save -- including one that only edited a name.
+	 * a lossless round-trip into `2000 -> "20" -> 20`, destroying 99% of the
+	 * value on ANY save.
 	 *
 	 * A negative amount needs no separate rejection here, unlike the integer
 	 * fields reject_negative_post_int() guards: the format rule has no sign
@@ -2532,6 +2311,11 @@ class SadAnalytics_Ajax_Handler {
 	 *               untouched int so a template-side singular/plural check
 	 *               has a type it can trust instead of comparing a number
 	 *               against a formatted string (fix round 1, task 35).
+	 * @since 1.3.3  Sends only the fields admin/views/partials/customers/drawer-body.php
+	 *               reads, so no longer the cancelled_subs list: the drawer lists no
+	 *               cancelled subscription, and their rows still feed the insights
+	 *               and the reasons rollup. q1 and q2 now select only the columns
+	 *               the payload is built from.
 	 * @return void
 	 */
 	public static function handle_get_customer_detail(): void {
@@ -2562,23 +2346,21 @@ class SadAnalytics_Ajax_Handler {
 			$wpdb->prepare(
 				"SELECT
 					c.id AS customer_id, c.email, c.name, c.provider_id, c.wp_user_id,
-					c.user_match_source, c.currency AS customer_currency,
-					c.provider_customer_id, c.created_at, c.referral_source,
+					c.currency AS customer_currency,
+					c.provider_customer_id, c.referral_source,
 					COALESCE(u.display_name, '') AS wp_display_name,
-					COALESCE(u.user_email, '')  AS wp_user_email,
 					COALESCE(pr.provider_type, '') AS provider_type,
 					(SELECT {$ltv_sum} FROM %i p2 WHERE p2.customer_id = c.id) AS ltv_cents,
 					(SELECT COUNT(*) FROM %i p4
 					  WHERE p4.customer_id = c.id AND p4.status = %s
 					    AND p4.payment_date >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 90 DAY)) AS failed_90d,
-					s.id AS sub_id,
-					s.provider_subscription_id, s.plan_name,
+					s.id AS sub_id, s.plan_name,
 					s.status AS sub_status, s.source AS sub_source,
 					s.amount AS sub_amount, s.monthly_amount, s.currency AS sub_currency,
-					s.interval_unit, s.interval_count,
-					s.started_at, s.ended_at, s.cancelled_at,
+					s.interval_count,
+					s.started_at, s.cancelled_at,
 					s.cancel_at_period_end, s.cancel_at,
-					s.cancellation_reason, s.metadata AS sub_metadata
+					s.cancellation_reason
 				FROM %i c
 				LEFT JOIN %i s ON s.customer_id = c.id
 				LEFT JOIN %i pr ON pr.id = c.provider_id
@@ -2603,25 +2385,26 @@ class SadAnalytics_Ajax_Handler {
 		}
 
 		$first    = $rows[0];
-		$customer = array(
-			'id'                   => (int) $first['customer_id'],
-			'email'                => (string) $first['email'],
-			'name'                 => (string) ( $first['name'] ?? '' ),
-			'provider_id'          => (int) $first['provider_id'],
-			'provider_type'        => (string) $first['provider_type'],
-			'provider_customer_id' => (string) $first['provider_customer_id'],
-			'wp_user_id'           => $first['wp_user_id'] ? (int) $first['wp_user_id'] : null,
-			'wp_display_name'      => (string) $first['wp_display_name'],
-			'wp_user_email'        => (string) $first['wp_user_email'],
-			'currency'             => (string) $first['customer_currency'],
-			'ltv_cents'            => (int) $first['ltv_cents'],
-			'created_at'           => (string) $first['created_at'],
-			'referral_source'      => (string) ( $first['referral_source'] ?? '' ),
+		$customer = self::add_customer_urls(
+			array(
+				'id'                   => (int) $first['customer_id'],
+				'email'                => (string) $first['email'],
+				'name'                 => (string) ( $first['name'] ?? '' ),
+				'provider_id'          => (int) $first['provider_id'],
+				'provider_type'        => (string) $first['provider_type'],
+				'provider_customer_id' => (string) $first['provider_customer_id'],
+				'wp_user_id'           => $first['wp_user_id'] ? (int) $first['wp_user_id'] : null,
+				'wp_display_name'      => (string) $first['wp_display_name'],
+				'referral_source'      => (string) ( $first['referral_source'] ?? '' ),
+				// Net LTV, formatted without the '+' the payment rows carry.
+				'ltv_display'          => sadanalytics_format_currency( (int) $first['ltv_cents'], (string) $first['customer_currency'] ?: 'USD' ),
+			)
 		);
+		// These three only build the two URLs; the drawer shows none of them.
+		unset( $customer['provider_id'], $customer['provider_customer_id'], $customer['wp_user_id'] );
 
-		$customer = self::add_customer_urls( $customer );
-
-		// Split subscriptions into active-rollup vs cancelled buckets.
+		// Every subscription feeds the insights and has_detected. Active ones are
+		// also listed; cancelled ones are not, and also feed the reasons rollup.
 		$active_subs    = array();
 		$cancelled_subs = array();
 		$has_detected   = false;
@@ -2630,53 +2413,41 @@ class SadAnalytics_Ajax_Handler {
 			if ( null === $r['sub_id'] ) {
 				continue; // LEFT JOIN sentinel — customer has no subs.
 			}
-			$sub_data = array(
-				'id'                       => (int) $r['sub_id'],
-				'provider_subscription_id' => (string) $r['provider_subscription_id'],
-				'plan_name'                => (string) $r['plan_name'],
-				'status'                   => (string) $r['sub_status'],
-				'status_label'             => SadAnalytics_Subscription_Status::label_for( $r['sub_status'] ),
-				'source'                   => (string) $r['sub_source'],
-				'is_detected'              => ( SadAnalytics_Subscription_Source::DETECTED === $r['sub_source'] ),
-				'amount_cents'             => (int) $r['sub_amount'],
-				'monthly_amount_cents'     => (int) $r['monthly_amount'],
-				'currency'                 => (string) $r['sub_currency'],
-				'monthly_amount_display'   => sadanalytics_format_currency( (int) $r['monthly_amount'], (string) $r['sub_currency'] ),
-				'interval_unit'            => (string) $r['interval_unit'],
-				'interval_count'           => (int) $r['interval_count'],
-				'interval_label'           => SadAnalytics_Subscription_Source::DETECTED === $r['sub_source']
-					? SadAnalytics_Pattern_Detector::format_interval_label( (int) $r['interval_count'] )
-					: '',
-				'amount_display'           => SadAnalytics_Subscription_Source::DETECTED === $r['sub_source']
-					? sadanalytics_format_currency( (int) $r['sub_amount'], (string) $r['sub_currency'] )
-					: '',
-				'started_at'               => (string) $r['started_at'],
-				'cancelled_at'             => $r['cancelled_at'] ? (string) $r['cancelled_at'] : null,
-				'cancel_at_period_end'     => ! empty( $r['cancel_at_period_end'] ),
-				'cancel_at'                => $r['cancel_at'] ? (string) $r['cancel_at'] : null,
-				'cancellation_reason'      => $r['cancellation_reason'] ? (string) $r['cancellation_reason'] : null,
-			);
-			if ( $sub_data['is_detected'] ) {
+			$is_detected = ( SadAnalytics_Subscription_Source::DETECTED === $r['sub_source'] );
+			if ( $is_detected ) {
 				$has_detected = true;
 			}
-			if ( SadAnalytics_Subscription_Status::CANCELLED === $r['sub_status'] ) {
-				$cancelled_subs[] = $sub_data;
-			} else {
-				// Every non-cancelled state — active, trialing, past_due,
-				// paused, and anything a provider adds later — surfaces in the
-				// active list. This used to test membership of a hand-listed
-				// $active_states set first, but that branch's body was
-				// character-identical to this one, so the set could never change
-				// the outcome: a fifth copy of ACTIVE_STATUSES, spelled with
-				// constants so no literal scan could see it, deciding nothing.
-				$active_subs[] = $sub_data;
-			}
+			$cancel_at      = $r['cancel_at'] ? (string) $r['cancel_at'] : null;
 			$all_sub_rows[] = array(
-				'started_at'           => $sub_data['started_at'],
-				'cancelled_at'         => $sub_data['cancelled_at'],
-				'status'               => $sub_data['status'],
-				'cancel_at_period_end' => $sub_data['cancel_at_period_end'],
-				'cancel_at'            => $sub_data['cancel_at'],
+				'started_at'           => (string) $r['started_at'],
+				'cancelled_at'         => $r['cancelled_at'] ? (string) $r['cancelled_at'] : null,
+				'status'               => (string) $r['sub_status'],
+				'cancel_at_period_end' => ! empty( $r['cancel_at_period_end'] ),
+				'cancel_at'            => $cancel_at,
+			);
+			if ( SadAnalytics_Subscription_Status::CANCELLED === $r['sub_status'] ) {
+				$cancelled_subs[] = $r;
+				continue;
+			}
+			// Every non-cancelled state — active, trialing, past_due,
+			// paused, and anything a provider adds later — surfaces in the
+			// active list. This used to test membership of a hand-listed
+			// $active_states set first, but that branch's body was
+			// character-identical to this one, so the set could never change
+			// the outcome: a fifth copy of ACTIVE_STATUSES, spelled with
+			// constants so no literal scan could see it, deciding nothing.
+			$active_subs[] = array(
+				'id'                     => (int) $r['sub_id'],
+				'plan_name'              => (string) $r['plan_name'],
+				'status'                 => (string) $r['sub_status'],
+				'status_label'           => SadAnalytics_Subscription_Status::label_for( $r['sub_status'] ),
+				'source'                 => (string) $r['sub_source'],
+				'is_detected'            => $is_detected,
+				'monthly_amount_display' => sadanalytics_format_currency( (int) $r['monthly_amount'], (string) $r['sub_currency'] ),
+				'interval_label'         => $is_detected ? SadAnalytics_Pattern_Detector::format_interval_label( (int) $r['interval_count'] ) : '',
+				'amount_display'         => $is_detected ? sadanalytics_format_currency( (int) $r['sub_amount'], (string) $r['sub_currency'] ) : '',
+				'started_at'             => (string) $r['started_at'],
+				'cancel_at'              => $cancel_at,
 			);
 		}
 
@@ -2686,17 +2457,13 @@ class SadAnalytics_Ajax_Handler {
 
 		$payments_out = self::collect_recent_payments( $customer_id, $payments_tbl );
 
-		// LTV display (signed format consistent with payments).
-		$customer['ltv_display'] = sadanalytics_format_currency( $customer['ltv_cents'], $customer['currency'] ?: 'USD' );
-
 		wp_send_json_success( array(
-			'customer'            => $customer,
-			'active_subs'         => $active_subs,
-			'cancelled_subs'      => $cancelled_subs,
-			'cancel_reasons'      => $cancel_reasons_list,
-			'payments'            => $payments_out,
-			'has_detected'        => $has_detected,
-			'insights'            => $insights,
+			'customer'       => $customer,
+			'active_subs'    => $active_subs,
+			'cancel_reasons' => $cancel_reasons_list,
+			'payments'       => $payments_out,
+			'has_detected'   => $has_detected,
+			'insights'       => $insights,
 		) );
 	}
 
@@ -2809,7 +2576,9 @@ class SadAnalytics_Ajax_Handler {
 	 * bucketed under an empty label.
 	 *
 	 * @since 1.2.34
-	 * @param array $cancelled_subs Cancelled subscription rows.
+	 * @since 1.3.3 Reads q1's own rows (its cancellation_reason column), not shaped
+	 *              rows: the response no longer carries the cancelled subscriptions.
+	 * @param array $cancelled_subs Cancelled subscription rows, as q1 returns them.
 	 * @return array List of array{reason:string,count:int}.
 	 */
 	private static function collect_cancellation_reasons( array $cancelled_subs ): array {
@@ -2843,6 +2612,10 @@ class SadAnalytics_Ajax_Handler {
 	 * marks a guarantee the code does not make is worse than no warning.
 	 *
 	 * @since 1.2.34
+	 * @since 1.3.3 Each row carries only what the drawer shows (no row id, provider
+	 *              payment id, currency or product label). q2 no longer selects the
+	 *              row id, provider payment id or product label; it still reads
+	 *              currency to format the amount.
 	 * @param int    $customer_id  Local customer id.
 	 * @param string $payments_tbl Prefixed payments table name.
 	 * @return array Shaped payment rows, newest first.
@@ -2854,8 +2627,8 @@ class SadAnalytics_Ajax_Handler {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$payments = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT id, provider_payment_id, amount, refunded_amount, currency, status,
-				        is_subscription_payment, payment_date, product_label
+				'SELECT amount, refunded_amount, currency, status,
+				        is_subscription_payment, payment_date
 				 FROM %i
 				 WHERE customer_id = %d
 				 ORDER BY payment_date DESC
@@ -2869,7 +2642,7 @@ class SadAnalytics_Ajax_Handler {
 		$payments_out = array();
 		foreach ( (array) $payments as $p ) {
 			$signed_cents = SadAnalytics_Payment_Status::signed_amount( $p['amount'], $p['refunded_amount'] );
-			// Derived display status, mirroring SadAnalytics_CSV_Export::transactions_select_expressions()'s
+			// Derived display status, mirroring SadAnalytics_List_Sql::transactions_select_expressions()'s
 			// 'status' expression: a partially/fully refunded row displays as
 			// 'refunded' even though status is stored as 'succeeded' (@since
 			// 1.2.33 -- refunded_amount is the single source of truth).
@@ -2877,19 +2650,15 @@ class SadAnalytics_Ajax_Handler {
 			// still read "Succeeded".
 			$display_status = ( (int) $p['refunded_amount'] > 0 ) ? SadAnalytics_Payment_Status::REFUNDED : (string) $p['status'];
 			$payments_out[] = array(
-				'id'                       => (int) $p['id'],
-				'provider_payment_id'      => (string) $p['provider_payment_id'],
-				'amount_cents'             => $signed_cents,
-				'amount_display'           => sadanalytics_format_signed_currency( $signed_cents, (string) $p['currency'] ),
-				'currency'                 => (string) $p['currency'],
-				'status'                   => $display_status,
-				'status_label'             => SadAnalytics_Payment_Status::label_for( $display_status ),
-				'is_subscription_payment'  => ! empty( $p['is_subscription_payment'] ),
-				'type_label'               => ! empty( $p['is_subscription_payment'] )
+				'amount_cents'            => $signed_cents,
+				'amount_display'          => sadanalytics_format_signed_currency( $signed_cents, (string) $p['currency'] ),
+				'status'                  => $display_status,
+				'status_label'            => SadAnalytics_Payment_Status::label_for( $display_status ),
+				'is_subscription_payment' => ! empty( $p['is_subscription_payment'] ),
+				'type_label'              => ! empty( $p['is_subscription_payment'] )
 					? SadAnalytics_Transaction_Type::label_for( SadAnalytics_Transaction_Type::TYPE_RECURRING )
 					: SadAnalytics_Transaction_Type::label_for( SadAnalytics_Transaction_Type::TYPE_SINGLE_PAYMENT ),
-				'payment_date'             => (string) $p['payment_date'],
-				'product_label'            => $p['product_label'] ? (string) $p['product_label'] : '',
+				'payment_date'            => (string) $p['payment_date'],
 			);
 		}
 
@@ -3035,7 +2804,7 @@ class SadAnalytics_Ajax_Handler {
 
 		// The detected -> native flip changes report lists, summary cards, and
 		// dashboard flow bands; invalidate the report cache so they never serve the
-		// pre-flip payload (matches SadAnalytics_Manual_Entry::after_mutation()).
+		// pre-flip payload.
 		SadAnalytics_Report_Cache::bump_version();
 
 		wp_send_json_success( array(
@@ -3191,8 +2960,8 @@ class SadAnalytics_Ajax_Handler {
 	 *
 	 * Strict allow-list — keys not in $allowed are dropped. Values are
 	 * sanitised with sanitize_text_field + wp_unslash; array values are
-	 * skipped. The report page and SadAnalytics Pro's CSV export read the URL through
-	 * it; collect_post_filters() is the same loop over $_POST, for the AJAX
+	 * skipped. The report page reads the URL through it;
+	 * collect_post_filters() is the same loop over $_POST, for the AJAX
 	 * report endpoint.
 	 *
 	 * @since 1.0.0
@@ -3345,9 +3114,11 @@ class SadAnalytics_Ajax_Handler {
 	/**
 	 * Send a test digest email immediately to the configured recipients.
 	 *
-	 * Max DB queries: 5 (builder path; +1 for the cached comparison-bundle read
-	 * added in 1.2.24, +1 for the gap-detector read added at 1A.22 -- see
-	 * SadAnalytics_Email_Digest_Builder::build()) — Phase 18 explicit AJAX budget exception.
+	 * Query cost: not budgeted (the Phase 18 explicit AJAX budget exception) and
+	 * not pinned by a test. SadAnalytics_Email_Digest_Builder::build() reads the
+	 * metrics snapshot and the cohorts directly, and the comparison bundle and the
+	 * churn band through the report cache, so a cold cache costs several times a
+	 * warm one.
 	 *
 	 * @since 1.0.0
 	 * @return void
@@ -3384,9 +3155,7 @@ class SadAnalytics_Ajax_Handler {
 	 * JS sets iframe.srcdoc = response.data.html (DOM property, not innerHTML) so
 	 * literal quotes in filtered HTML cannot break the srcdoc attribute.
 	 *
-	 * Max DB queries: 5 (builder path; +1 for the cached comparison-bundle read
-	 * added in 1.2.24, +1 for the gap-detector read added at 1A.22 -- see
-	 * SadAnalytics_Email_Digest_Builder::build()) — Phase 18 explicit AJAX budget exception.
+	 * Query cost: as handle_send_test_digest(), which builds the same digest.
 	 *
 	 * @since 1.0.0
 	 * @return void
