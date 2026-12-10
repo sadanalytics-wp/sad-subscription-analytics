@@ -536,7 +536,7 @@ class SadAnalytics_Sync_Reconciler {
 	 * own provider is not a legitimate transient state; it can never
 	 * advance again. Left alone, sync_is_active() would keep returning true
 	 * forever (nothing else clears OPTION_ACTIVE), so the minute tick and
-	 * every admin heartbeat would fire no-op advance() calls indefinitely
+	 * every heartbeat on a SadAnalytics page would fire no-op advance() calls indefinitely
 	 * and run_daily_sync() would skip every future daily sync.
 	 *
 	 * clear_pointer( $provider_id ) is deliberately NOT called here: it is a

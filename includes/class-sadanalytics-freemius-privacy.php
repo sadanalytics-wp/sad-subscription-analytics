@@ -1,9 +1,10 @@
 <?php
 /**
- * The Freemius SDK settings that decide what the SDK may contact.
+ * The Freemius SDK filters that, with the settings the plugin file writes in its
+ * fs_dynamic_init() call, decide what the SDK may contact.
  *
- * The plugin file loads this class before it starts the SDK, passes config() to
- * fs_dynamic_init() and hands the new instance to register(), so these settings hold
+ * The plugin file loads this class before it starts the SDK and hands the new
+ * instance to register(), so these filters hold
  * on every request where the SDK runs, including one where the rest of SadAnalytics
  * does not boot (a host missing a PHP extension, say). That is also why the class
  * uses nothing but WordPress itself: no SadAnalytics class, constant or function is
@@ -11,9 +12,10 @@
  * file declares it next). site_opted_in() calls that accessor later, guarded, at
  * admin_init.
  *
- * What the settings keep the SDK from doing before the site is connected to Freemius:
- * - has_addons false: the SDK never fetches its list of extensions from Freemius,
- *   so it adds no page for them and makes that request on no admin page.
+ * What the settings and these filters keep the SDK from doing before the site is
+ * connected to Freemius:
+ * - has_addons false (a setting): the SDK never fetches its list of extensions from
+ *   Freemius, so it adds no page for them and makes that request on no admin page.
  * - pricing_url: the SDK's own Pricing page is turned into a link to the product
  *   site.
  * - The SDK's link pages (keep_sdk_pages_on_site()): until the site is connected to
@@ -40,13 +42,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class SadAnalytics_Freemius_Privacy
  *
  * @since 1.3.3
+ * @since 1.3.4 No longer builds the SDK's settings: the plugin file writes them
+ *              in its fs_dynamic_init() call.
  */
 class SadAnalytics_Freemius_Privacy {
 
 	/**
 	 * The plugin's Freemius slug, which is also its menu slug, so the SDK slugs its
-	 * own pages from it (the Pricing page is SLUG-pricing).
-	 * SadAnalytics_Admin::PAGE_SLUG is defined from it.
+	 * own pages from it (the Pricing page is SLUG-pricing). The plugin file writes the
+	 * same value in its fs_dynamic_init() settings; tests/test-freemius-privacy.php
+	 * keeps the two equal. SadAnalytics_Admin::PAGE_SLUG is defined from it.
 	 *
 	 * @since 1.3.3
 	 * @var string
@@ -74,8 +79,8 @@ class SadAnalytics_Freemius_Privacy {
 	/**
 	 * The SDK's link pages for this plugin, as the page part of their slug
 	 * (SLUG-<page>). The SDK makes each a link item once the opt-in is answered (pricing
-	 * because of the pricing_url filter, contact because config() sets 'is_premium' to
-	 * false, and the support forum): it
+	 * because of the pricing_url filter, contact because the plugin file sets
+	 * 'is_premium' to false, and the support forum): it
 	 * registers a hidden page and, on admin_init, sends a visit to that page to the
 	 * item's address (Freemius::_redirect_on_clicked_menu_link()). The addresses: the
 	 * product site (pricing), the Freemius contact form, whose address carries the
@@ -90,42 +95,6 @@ class SadAnalytics_Freemius_Privacy {
 	 * @var string[]
 	 */
 	const SDK_LINK_PAGES = array( 'pricing', 'contact', 'wp-support-forum' );
-
-	/**
-	 * The settings passed to fs_dynamic_init().
-	 *
-	 * The SDK's menu entries are all off, so the SadAnalytics menu holds only
-	 * SadAnalytics' pages. The Account page stays reachable, unlisted, from Settings,
-	 * Diagnostics (SadAnalytics_Freemius::account_url()) once the site is connected to Freemius.
-	 * Contact is off because users are supported on the WordPress.org forum. After
-	 * the opt-in or a skip, the SDK lands on this top-level menu's page, the
-	 * SadAnalytics dashboard.
-	 *
-	 * @since 1.3.3
-	 * @return array
-	 */
-	public static function config() {
-		return array(
-			'id'               => '39878',
-			'slug'             => self::SLUG,
-			'premium_slug'     => 'sad-subscription-analytics-premium',
-			'type'             => 'plugin',
-			'public_key'       => 'pk_459e369bdadd9eb1d5a1cb321bc5b',
-			'is_premium'       => false,
-			'has_addons'       => false,
-			'has_paid_plans'   => false,
-			'is_org_compliant' => true,
-			'menu'             => array(
-				'slug'        => self::SLUG,
-				'account'     => false,
-				'contact'     => false,
-				'support'     => false,
-				'addons'      => false,
-				'pricing'     => false,
-				'affiliation' => false,
-			),
-		);
-	}
 
 	/**
 	 * Register the filters above on the plugin's SDK instance, and keep a visit to the

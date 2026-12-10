@@ -25,9 +25,14 @@ class SadAnalytics_Sentry_Reporter {
 	/**
 	 * Settings key for the opt-in toggle.
 	 *
+	 * Versions before 1.3.4 stored this setting under another key, which nothing
+	 * reads now, so every site, one where reporting was on under an earlier version
+	 * included, reports nothing until its owner turns reporting on again.
+	 *
 	 * @since 1.1.0
+	 * @since 1.3.4 'error_reporting_opt_in' (was 'error_reporting_enabled').
 	 */
-	const SETTING_KEY = 'error_reporting_enabled';
+	const SETTING_KEY = 'error_reporting_opt_in';
 
 	/**
 	 * Per-request cap on remote sends. An error storm captures the same error
@@ -223,23 +228,27 @@ class SadAnalytics_Sentry_Reporter {
 	}
 
 	/**
+	 * Pure: whether the site owner has turned reporting on, given the stored
+	 * settings. Only SETTING_KEY, saved on, counts; a setting never saved is off.
+	 *
+	 * @since 1.3.4
+	 * @param mixed $settings The stored SadAnalytics_Core::OPTION_SETTINGS value.
+	 * @return bool
+	 */
+	public static function opted_in( $settings ) {
+		return is_array( $settings ) && ! empty( $settings[ self::SETTING_KEY ] );
+	}
+
+	/**
 	 * Whether reporting is currently enabled (reads the live setting + DSN).
-	 * The toggle defaults to SADANALYTICS_BETA_MODE (ON in beta, OFF in stable).
-	 * Per-request static cache -- same pattern as sadanalytics_debug_log().
 	 *
 	 * @since 1.1.0
+	 * @since 1.3.4 Reads the opt-in through opted_in(), with no default but off and
+	 *              no per-request cache.
 	 * @return bool
 	 */
 	public static function is_enabled() {
-		static $cache = null;
-		if ( null !== $cache ) {
-			return $cache;
-		}
-		$settings = get_option( SadAnalytics_Core::OPTION_SETTINGS, array() );
-		$default  = defined( 'SADANALYTICS_BETA_MODE' ) ? (bool) SADANALYTICS_BETA_MODE : false;
-		$enabled  = isset( $settings[ self::SETTING_KEY ] ) ? (bool) $settings[ self::SETTING_KEY ] : $default;
-		$cache    = self::is_enabled_with( $enabled, self::dsn() );
-		return $cache;
+		return self::is_enabled_with( self::opted_in( get_option( SadAnalytics_Core::OPTION_SETTINGS, array() ) ), self::dsn() );
 	}
 
 	/**

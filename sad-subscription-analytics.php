@@ -3,7 +3,7 @@
  * Plugin Name:       Sad Subscription Analytics
  * Plugin URI:        https://sadanalytics.com
  * Description:       MRR, churn, LTV and cohorts for your subscription business, right inside WordPress.
- * Version:           1.3.3
+ * Version:           1.3.4
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Sadik Bhimani
@@ -22,17 +22,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The Freemius SDK settings that decide what the SDK may contact. Loaded before the
- * SDK starts, and before the requirement checks further down, so they hold even on a
- * request where the rest of the plugin does not boot.
+ * The filters that, with the settings below, decide what the Freemius SDK may
+ * contact. Loaded before the SDK starts, and before the requirement checks further
+ * down, so they hold even on a request where the rest of the plugin does not boot.
  */
 require_once __DIR__ . '/includes/class-sadanalytics-freemius-privacy.php';
 
 /**
  * Freemius SDK bootstrap. sadanalytics_fs() is the accessor for this plugin's SDK
  * instance, which runs the optional opt-in (install details and an email channel).
- * It runs early, before the rest of boot, so the SDK's hooks register first. Its
- * settings, and the filters registered the moment it starts, are
+ * It runs early, before the rest of boot, so the SDK's hooks register first.
+ *
+ * Its settings are written in the fs_dynamic_init() call itself, so they read in one
+ * place. Every SDK menu entry is off, so the SadAnalytics menu holds only
+ * SadAnalytics' pages (Contact is off because users are supported on the
+ * WordPress.org forum; once the site is connected to Freemius, Settings links the
+ * Account page). enable_anonymous is true (the SDK's default, written out), so the
+ * opt-in offers Skip. After the opt-in or a skip, the SDK lands on the SadAnalytics
+ * dashboard, the menu's top-level page.
+ * The filters registered the moment it starts are
  * SadAnalytics_Freemius_Privacy's; how the opt-in screen and the SDK's notices look,
  * and where those notices show, is SadAnalytics_Freemius's. A companion plugin with
  * its own Freemius module can wait on the sadanalytics_fs_loaded action below before
@@ -56,7 +64,29 @@ if ( ! defined( 'WP_TESTS_DOMAIN' ) && ! function_exists( 'sadanalytics_fs' ) ) 
 		if ( ! isset( $sadanalytics_fs ) ) {
 			require_once dirname( __FILE__ ) . '/vendor/freemius/start.php';
 
-			$sadanalytics_fs = fs_dynamic_init( SadAnalytics_Freemius_Privacy::config() );
+			$sadanalytics_fs = fs_dynamic_init(
+				array(
+					'id'               => '39878',
+					'slug'             => 'sad-subscription-analytics',
+					'premium_slug'     => 'sad-subscription-analytics-premium',
+					'type'             => 'plugin',
+					'public_key'       => 'pk_459e369bdadd9eb1d5a1cb321bc5b',
+					'is_premium'       => false,
+					'has_addons'       => false,
+					'has_paid_plans'   => false,
+					'is_org_compliant' => true,
+					'enable_anonymous' => true,
+					'menu'             => array(
+						'slug'        => 'sad-subscription-analytics',
+						'account'     => false,
+						'contact'     => false,
+						'support'     => false,
+						'addons'      => false,
+						'pricing'     => false,
+						'affiliation' => false,
+					),
+				)
+			);
 			SadAnalytics_Freemius_Privacy::register( $sadanalytics_fs );
 		}
 
@@ -169,23 +199,10 @@ define( 'SADANALYTICS_DB_VERSION', '1.19' );
 define( 'SADANALYTICS_PRICING_LOGIC_VERSION', 2 ); // bump whenever monthly_amount computation changes materially
 
 /**
- * Beta-build flag (Stage 2.5). The default for error reporting on an install
- * that has never saved the setting. False in the public build: a new install
- * reports nothing until the site owner turns it on (Settings, then Diagnostics),
- * as WordPress.org requires. An install activated during the beta keeps the value
- * the activator saved then.
- *
- * @since 1.1.0
- * @since 1.3.0 False (was true for the private beta).
- */
-if ( ! defined( 'SADANALYTICS_BETA_MODE' ) ) {
-	define( 'SADANALYTICS_BETA_MODE', false );
-}
-
-/**
  * Sentry DSN for the opt-in error feed (Stage 2.5). A Sentry DSN is send-only
- * and safe to embed in distributed code. Reporting still only fires when the
- * site owner has opted in (Settings, then Diagnostics) and PII is scrubbed.
+ * and safe to embed in distributed code. Reporting fires only once the site owner
+ * has turned it on (Settings, then Diagnostics; SadAnalytics_Sentry_Reporter::opted_in()),
+ * and PII is scrubbed.
  *
  * @since 1.1.0
  */
@@ -373,7 +390,7 @@ if ( file_exists( SADANALYTICS_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
  * plugin from loading. A plugin that extends this one can check it before using
  * this plugin's classes.
  */
-define( 'SADANALYTICS_VERSION', '1.3.3' );
+define( 'SADANALYTICS_VERSION', '1.3.4' );
 
 /**
  * Load the autoloader.

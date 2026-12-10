@@ -56,12 +56,20 @@ class SadAnalytics_Admin {
 
 	/**
 	 * One-shot transient set by SadAnalytics_Activator::activate() to trigger the
-	 * redirect to the SadAnalytics dashboard (which opens the onboarding wizard) on the
-	 * next admin page load.
+	 * redirect to the SadAnalytics dashboard on the next admin page load, except where
+	 * maybe_redirect_to_onboarding() says it does not redirect.
 	 *
 	 * @since 1.1.0
 	 */
 	const TRANSIENT_ACTIVATION_REDIRECT = 'sadanalytics_activation_redirect';
+
+	/**
+	 * The query argument WordPress adds to the Plugins screen's address after a bulk
+	 * activation (plugins.php?activate-multi=true).
+	 *
+	 * @since 1.3.4
+	 */
+	const BULK_ACTIVATION_ARG = 'activate-multi';
 
 	/**
 	 * The admin screens, outside SadAnalytics' own pages, that show its two
@@ -96,101 +104,21 @@ class SadAnalytics_Admin {
 	 * Initialize admin hooks.
 	 *
 	 * @since 1.0.0
+	 * @since 1.3.4 Leaves every other plugin's and WordPress's admin notices in
+	 *              place on SadAnalytics pages (the code that removed them is
+	 *              gone, with its filter). The sync driver loads on SadAnalytics
+	 *              pages only.
 	 * @return void
 	 */
 	private function init_hooks() {
 		// Menu registration (admin_menu) moved to SadAnalytics_Admin_Pages in Phase 13 M2.
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
-		// Self-healing sync driver: enqueued on ALL admin pages for admins (separate
-		// from the SadAnalytics-pages-only guard in enqueue_assets).
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_sync_driver' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_sync_driver' ) );
 		add_filter( 'plugin_action_links_' . SADANALYTICS_PLUGIN_BASENAME, array( $this, 'add_action_links' ) );
 		add_action( 'admin_notices', array( $this, 'admin_notices' ) );
 		add_action( 'admin_notices', array( $this, 'maybe_show_review_notice' ) );
 		add_action( 'admin_init', array( $this, 'handle_dismiss_review_get' ) );
 		add_action( 'admin_init', array( $this, 'maybe_redirect_to_onboarding' ) );
-
-		// Keep SadAnalytics pages clean: strip foreign (non-SadAnalytics) admin notices. Runs on
-		// in_admin_header, which fires before the admin-notice hooks are printed.
-		add_action( 'in_admin_header', array( $this, 'suppress_foreign_notices' ), 0 );
-	}
-
-	/**
-	 * Hide foreign (non-SadAnalytics) admin notices on SadAnalytics admin pages.
-	 *
-	 * SadAnalytics pages are an app-like surface; third-party and core notices clutter the
-	 * data view and can confuse users (e.g. a WooCommerce Apple Pay warning on the
-	 * Dashboard). On SadAnalytics pages only, this removes every callback registered on the
-	 * admin-notice hooks whose owner is not SadAnalytics, leaving SadAnalytics' own notices intact,
-	 * including the ones Freemius prints through SadAnalytics' own notice managers
-	 * (SadAnalytics_Freemius::own_notice_manager_ids()).
-	 * SadAnalytics' "not configured" banner renders inline from the page template (not via
-	 * these hooks), so it is unaffected.
-	 *
-	 * @since 1.0.0
-	 * @since 1.3.0 Keeps the notices Freemius prints through SadAnalytics' own notice managers.
-	 * @return void
-	 */
-	public function suppress_foreign_notices() {
-		if ( ! $this->is_sadanalytics_page() ) {
-			return;
-		}
-
-		/**
-		 * Filters whether SadAnalytics hides foreign (non-SadAnalytics) admin notices on its own pages.
-		 *
-		 * @since 1.0.0
-		 * @param bool $suppress Whether to strip non-SadAnalytics notices. Default true.
-		 */
-		if ( ! apply_filters( 'sadanalytics_suppress_foreign_notices', true ) ) {
-			return;
-		}
-
-		global $wp_filter;
-		foreach ( array( 'admin_notices', 'all_admin_notices', 'user_admin_notices' ) as $hook ) {
-			if ( empty( $wp_filter[ $hook ] ) || ! ( $wp_filter[ $hook ] instanceof WP_Hook ) ) {
-				continue;
-			}
-			$remove = array();
-			foreach ( $wp_filter[ $hook ]->callbacks as $priority => $callbacks ) {
-				foreach ( $callbacks as $cb ) {
-					if ( isset( $cb['function'] ) && ! self::is_sadanalytics_notice_callback( $cb['function'] ) ) {
-						$remove[] = array( $cb['function'], $priority );
-					}
-				}
-			}
-			// Remove after collecting so we never mutate the list mid-iteration.
-			foreach ( $remove as $item ) {
-				remove_action( $hook, $item[0], $item[1] );
-			}
-		}
-	}
-
-	/**
-	 * Whether a notice callback belongs to SadAnalytics (and should be preserved).
-	 *
-	 * SadAnalytics uses named callbacks only: sadanalytics_* functions or methods on SadAnalytics_* classes.
-	 * Freemius prints SadAnalytics' notices through its own notice-manager objects, which
-	 * SadAnalytics_Freemius::is_own_notice_callback() recognises.
-	 * Anything else (other plugins, core nags, anonymous functions) is foreign.
-	 *
-	 * @since 1.0.0
-	 * @since 1.3.0 Recognises SadAnalytics' own Freemius notice managers.
-	 * @param string|array $callback The registered callback.
-	 * @return bool
-	 */
-	private static function is_sadanalytics_notice_callback( $callback ) {
-		if ( SadAnalytics_Freemius::is_own_notice_callback( $callback ) ) {
-			return true;
-		}
-		if ( is_string( $callback ) ) {
-			return 0 === stripos( $callback, 'sadanalytics_' ) || 0 === stripos( $callback, 'sadanalytics\\' );
-		}
-		if ( is_array( $callback ) && isset( $callback[0] ) ) {
-			$class = is_object( $callback[0] ) ? get_class( $callback[0] ) : (string) $callback[0];
-			return 0 === stripos( $class, 'sadanalytics_' ) || 0 === stripos( $class, 'sadanalytics\\' );
-		}
-		return false;
 	}
 
 	/**
@@ -230,23 +158,23 @@ class SadAnalytics_Admin {
 	}
 
 	/**
-	 * Enqueue the sync driver on all admin pages for admins.
+	 * Enqueue the sync driver on SadAnalytics pages for admins.
 	 *
-	 * Runs on every admin page (not just SadAnalytics pages) so the browser keeps driving
-	 * a running sync even while the admin is on a different page. While the tab
-	 * is visible, the driver chains `sadanalytics_sync_advance` requests back to back for
-	 * the fastest safe foreground progress; while hidden, the WP heartbeat tick
-	 * drives one advance at a time as a background fallback. The script is tiny
-	 * and fires only when a sync is active, so the cost on idle pages is
-	 * effectively zero.
+	 * While a sync runs and the tab is visible, the driver chains
+	 * `sadanalytics_sync_advance` requests back to back for the fastest safe
+	 * foreground progress; while hidden, the WP heartbeat tick drives one advance
+	 * at a time as a background fallback. Away from SadAnalytics pages a sync goes
+	 * on through Action Scheduler and WP-Cron alone.
 	 *
 	 * @since 1.2.1
 	 * @since 1.2.26 Localizes `active` + `foregroundGapMs` for the chained
 	 *               foreground driver; drops the now-unused `intervalMs`.
+	 * @since 1.3.4 SadAnalytics pages only (was every admin page); no longer static.
+	 * @param string $hook_suffix The current admin page's hook suffix.
 	 * @return void
 	 */
-	public static function enqueue_sync_driver(): void {
-		if ( ! SadAnalytics_Access::current_user_can_manage() ) {
+	public function enqueue_sync_driver( $hook_suffix ): void {
+		if ( ! $this->is_sadanalytics_page( $hook_suffix ) || ! SadAnalytics_Access::current_user_can_manage() ) {
 			return;
 		}
 		wp_enqueue_script(
@@ -696,19 +624,30 @@ class SadAnalytics_Admin {
 	}
 
 	/**
-	 * Redirect to the SadAnalytics dashboard once, right after activation, so the
-	 * onboarding wizard opens immediately instead of requiring the admin to
-	 * find the menu.
+	 * Redirect to the SadAnalytics dashboard once, right after activation, instead of
+	 * leaving the admin to find the menu. The onboarding wizard opens there while setup
+	 * is unfinished, once the Freemius opt-in has been answered.
 	 *
 	 * Fires on admin_init. The one-shot transient is cleared once a capable admin
-	 * has seen it, so it fires at most once. Always lands on the dashboard: a clean
+	 * has seen it, so it fires at most once. Lands on the dashboard: a clean
 	 * header redirect when possible, otherwise a deferred client-side redirect
 	 * printed in <head> (admin_head) so it survives output buffering on busy sites.
 	 *
+	 * Two requests are left alone: an AJAX request (the heartbeat, say), where a
+	 * redirect would reach the script and not move the admin's page, so the flag
+	 * waits for the next page load; and the Plugins screen after a bulk activation
+	 * (BULK_ACTIVATION_ARG), where the admin stays and the flag is used up, as the
+	 * Freemius SDK does with its own redirect.
+	 *
 	 * @since 1.1.0
+	 * @since 1.3.4 No redirect on an AJAX request or after a bulk activation.
 	 * @return void
 	 */
 	public function maybe_redirect_to_onboarding(): void {
+		if ( wp_doing_ajax() ) {
+			return;
+		}
+
 		$flag_set = (bool) get_transient( self::TRANSIENT_ACTIVATION_REDIRECT );
 		$user_can = SadAnalytics_Access::current_user_can_manage();
 
@@ -722,6 +661,11 @@ class SadAnalytics_Admin {
 		}
 
 		delete_transient( self::TRANSIENT_ACTIVATION_REDIRECT );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reads whether WordPress just bulk-activated plugins; changes nothing.
+		if ( isset( $_GET[ self::BULK_ACTIVATION_ARG ] ) ) {
+			return;
+		}
 
 		$url = wp_validate_redirect( sadanalytics_dashboard_url(), admin_url() );
 
@@ -760,8 +704,9 @@ class SadAnalytics_Admin {
 	/**
 	 * Pure decision: whether to redirect to onboarding after activation.
 	 *
-	 * Fires for any capable admin with the one-shot flag set — no bulk/headers
-	 * exceptions (the redirect mechanism itself handles the headers-sent case).
+	 * Fires for any capable admin with the one-shot flag set, whether or not output
+	 * has started (the redirect mechanism itself handles the headers-sent case).
+	 * The AJAX and bulk-activation exceptions are maybe_redirect_to_onboarding()'s.
 	 * The manage-tier check only avoids sending a user to a page they cannot
 	 * access; it is not a reason to skip onboarding for an admin.
 	 *

@@ -4,7 +4,7 @@ Subscription analytics for WordPress. Connect your payment provider once and Sad
 
 SadAnalytics reads your data on a background schedule and stores pre calculated results, so your dashboards load instantly and your site's front end is never touched.
 
-- **Version:** 1.3.3
+- **Version:** 1.3.4
 - **Requires WordPress:** 6.9 or higher
 - **Requires PHP:** 7.4 or higher
 - **Database:** MySQL 5.7+ or MariaDB 10.2+
@@ -106,7 +106,7 @@ SadAnalytics talks to these outside services:
 
 Requests to freecurrencyapi.com and Sentry also carry your site's web address and WordPress version, which WordPress adds by default; requests to Freemius carry your site's web address, which the bundled Freemius code adds.
 
-**Diagnostic error reporting is off by default on a new install.** You can turn it on in Settings, on the Diagnostics tab, under Error reporting. While it is on, when an error occurs inside the plugin, a report is sent to Sentry so it can be fixed. A report describes the error and can quote an ID from your payment provider. Before it is sent, email addresses, Stripe secret and restricted keys, your Stripe account ID and your server's WordPress and plugin folder paths are removed from its text, and fields named for personal data or secrets (such as first, last and customer names, emails, phone numbers, addresses, passwords and API keys) are blanked. You can turn it off again at any time.
+**Diagnostic error reporting is off by default.** You can turn it on in Settings, on the Diagnostics tab, under Error reporting. While it is on, when an error occurs inside the plugin, a report is sent to Sentry so it can be fixed. A report describes the error and can quote an ID from your payment provider. Before it is sent, email addresses, Stripe secret and restricted keys, your Stripe account ID and your server's WordPress and plugin folder paths are removed from its text, and fields named for personal data or secrets (such as first, last and customer names, emails, phone numbers, addresses, passwords and API keys) are blanked. You can turn it off again at any time.
 
 The Diagnostics tab and a personal data exporter / eraser (under Tools, Export Personal Data and Erase Personal Data) help you meet GDPR requests.
 
@@ -114,7 +114,7 @@ The Diagnostics tab and a personal data exporter / eraser (under Tools, Export P
 
 ## For developers
 
-- **Architecture:** a provider abstraction (Stripe ships first) feeds an asynchronous sync pipeline. Its batches run as Action Scheduler actions. A once-a-minute WP-Cron tick, and SadAnalytics' own sync driver on admin pages while a sync is running, also run them directly, and when an admin starts a sync, the AJAX request that starts it normally runs each provider's first batch. None of this happens inside a page render. Fetched data is normalized into `wp_sadanalytics_*` tables, then derived metrics, cohorts, pattern detection, and user matching run as separate background stages. Reports and the Dashboard never query a provider directly; they read what SadAnalytics has synced and stored.
+- **Architecture:** a provider abstraction (Stripe ships first) feeds an asynchronous sync pipeline. Its batches run as Action Scheduler actions. A once-a-minute WP-Cron tick, and SadAnalytics' own sync driver on SadAnalytics' admin pages while a sync is running, also run them directly, and when an admin starts a sync, the AJAX request that starts it normally runs each provider's first batch. None of this happens inside a page render. Fetched data is normalized into `wp_sadanalytics_*` tables, then derived metrics, cohorts, pattern detection, and user matching run as separate background stages. Reports and the Dashboard never query a provider directly; they read what SadAnalytics has synced and stored.
 - **Extensibility:** meaningful actions and data transformations expose `do_action()` / `apply_filters()` hooks, all namespaced `sadanalytics_*`. New sources register through the provider interface, and **Stripe** ships with the plugin.
 - **Tech:** vanilla PHP admin partials, a small amount of jQuery and vanilla JS, Chart.js for charts. No build step, no React.
 - **Source:** each release is published on GitHub at https://sadanalytics.com/github. That repository holds only the released code and does not take issues or pull requests; report bugs at https://sadanalytics.com/support/.

@@ -511,7 +511,7 @@
 
 		return {
 			debug_mode:                $('#sadanalytics-debug-mode').is(':checked'),
-			error_reporting_enabled:   $('#sadanalytics-error-reporting').is(':checked'),
+			error_reporting_opt_in:    $('#sadanalytics-error-reporting').is(':checked'),
 			delete_data_on_uninstall:  $('#sadanalytics-delete-data-on-uninstall').is(':checked'),
 			// Scoped to the Settings panel on purpose. trial-roles-field.php is
 			// ALSO rendered into admin_footer by SadAnalytics_Onboarding_Wizard on any

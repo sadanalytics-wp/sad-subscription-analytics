@@ -181,9 +181,9 @@ class SadAnalytics_Activator {
 		// suppress the auto-open even though we redirect to the dashboard.
 		delete_metadata( 'user', 0, SadAnalytics_User_Pref::META_KEY_ONBOARDING_SKIPPED, '', true );
 
-		// Trigger a one-shot redirect to the SadAnalytics dashboard on the next admin load
-		// so the onboarding wizard opens immediately. Consumed in
-		// SadAnalytics_Admin::maybe_redirect_to_onboarding().
+		// Trigger a one-shot redirect to the SadAnalytics dashboard on the next admin page
+		// load. SadAnalytics_Admin::maybe_redirect_to_onboarding() reads the flag and says
+		// when it does not redirect.
 		set_transient( SadAnalytics_Admin::TRANSIENT_ACTIVATION_REDIRECT, 1, 5 * MINUTE_IN_SECONDS );
 	}
 
@@ -769,20 +769,20 @@ class SadAnalytics_Activator {
 	 */
 	private static function set_default_options() {
 		$default_settings = array(
-			'sync_frequency'                    => 'daily',
-			'historical_sync_months'            => SadAnalytics_Sync_Settings::DEFAULT_HISTORICAL_MONTHS,
-			'pattern_detection_enabled'         => true,
-			'digest_enabled'                    => false,
-			'digest_recipient'                  => get_option( 'admin_email' ),
-			'digest_day'                        => 1,
-			'digest_hour'                       => 8,
-			'debug_mode'                        => false,
-			'majority_currency'                 => '',
-			'trial_role'                        => SADANALYTICS_DEFAULT_TRIAL_ROLE,
-			'trial_roles'                       => array( SADANALYTICS_DEFAULT_TRIAL_ROLE ),
-			'error_reporting_enabled'           => defined( 'SADANALYTICS_BETA_MODE' ) ? (bool) SADANALYTICS_BETA_MODE : false,
-			'delete_data_on_uninstall'          => false,
-			'target_mrr'                        => 0,
+			'sync_frequency'                          => 'daily',
+			'historical_sync_months'                  => SadAnalytics_Sync_Settings::DEFAULT_HISTORICAL_MONTHS,
+			'pattern_detection_enabled'               => true,
+			'digest_enabled'                          => false,
+			'digest_recipient'                        => get_option( 'admin_email' ),
+			'digest_day'                              => 1,
+			'digest_hour'                             => 8,
+			'debug_mode'                              => false,
+			'majority_currency'                       => '',
+			'trial_role'                              => SADANALYTICS_DEFAULT_TRIAL_ROLE,
+			'trial_roles'                             => array( SADANALYTICS_DEFAULT_TRIAL_ROLE ),
+			SadAnalytics_Sentry_Reporter::SETTING_KEY => false,
+			'delete_data_on_uninstall'                => false,
+			'target_mrr'                              => 0,
 		);
 
 		/**

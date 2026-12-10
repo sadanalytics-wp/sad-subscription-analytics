@@ -3,21 +3,20 @@
  * SadAnalytics' presentation of the bundled Freemius SDK.
  *
  * The SDK itself is initialised at the top of the plugin file (sadanalytics_fs()), with
- * the settings and filters that decide what it may contact
- * (SadAnalytics_Freemius_Privacy). This class only changes how it looks and reads:
+ * the settings and filters that decide what it may contact (the settings written in
+ * its fs_dynamic_init() call, SadAnalytics_Freemius_Privacy's filters). This class
+ * only changes how it looks and reads:
  * SadAnalytics' copy on the opt-in screen, a stylesheet scoped to that screen, and the
  * account-page link the Settings page shows, since the SDK's Account entry is out of
- * the SadAnalytics menu. It also tells SadAnalytics' notice stripper which of
- * Freemius's notices are SadAnalytics' own (is_own_notice_callback()), keeps this
- * plugin's own Freemius notices to the screens where SadAnalytics shows its own
- * (show_admin_notice()), and turns off the SDK's affiliate-programme notice.
+ * the SadAnalytics menu. It also keeps this plugin's own Freemius notices to the
+ * screens where SadAnalytics shows its own (show_admin_notice()), and turns off the
+ * SDK's affiliate-programme notice.
  *
  * init() and account_url() return early when sadanalytics_fs() is not defined, which is
  * the case under the PHPUnit suite (the plugin file skips the SDK there), so
  * nothing else in this class is hooked there. is_optin_screen() is still
  * reached (the onboarding wizard calls it) and answers false unless a filter
- * says otherwise, and so is is_own_notice_callback() (the notice stripper calls
- * it), which answers false while the SDK's notice-manager class is absent.
+ * says otherwise.
  *
  * @package Sad_Subscription_Analytics
  * @since   1.3.0
@@ -31,6 +30,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class SadAnalytics_Freemius
  *
  * @since 1.3.0
+ * @since 1.3.4 The helpers that told the plugin's notice removal which Freemius
+ *              notices to keep are gone, with that removal and their filter.
  */
 class SadAnalytics_Freemius {
 
@@ -58,24 +59,6 @@ class SadAnalytics_Freemius {
 	 * @var string
 	 */
 	const SDK_PAGE_SCREEN_PATTERN = '/_page_' . SadAnalytics_Admin::PAGE_SLUG . '(?:-[a-z0-9-]+)?$/';
-
-	/**
-	 * The Freemius module slugs whose notices are always SadAnalytics' own: this
-	 * plugin's. Freemius gives each module its own notice manager, whose id is the
-	 * module slug, the 'slug' in SadAnalytics_Freemius_Privacy::config(). A companion
-	 * plugin with its own Freemius module adds its slug through
-	 * own_notice_manager_ids().
-	 *
-	 * Not SadAnalytics': other plugins' managers, and the SDK's three shared ones,
-	 * 'global', 'global_clone_resolution_notices' and 'all_admins'. They carry other
-	 * Freemius-powered plugins' messages, so they stay off SadAnalytics' pages and
-	 * show on every other admin screen (owner's decision, 2026-11-11).
-	 *
-	 * @since 1.3.0
-	 * @since 1.3.3 Holds this plugin's module only; other modules come from the filter.
-	 * @var string[]
-	 */
-	const OWN_NOTICE_MANAGER_IDS = array( SadAnalytics_Freemius_Privacy::SLUG );
 
 	/**
 	 * Register the SDK presentation filters and the opt-in stylesheet hook. Called
@@ -180,7 +163,7 @@ class SadAnalytics_Freemius {
 	 * like), which SadAnalytics_Admin::is_sadanalytics_page() does not count: the SDK
 	 * slugs them <menu slug>-<page> (FS_Admin_Menu_Manager::get_slug()), and WordPress
 	 * ids a page <parent>_page_<slug>, listed in a menu or not. The menu slug given to
-	 * fs_dynamic_init() is SadAnalytics_Freemius_Privacy::SLUG, which PAGE_SLUG is
+	 * fs_dynamic_init() equals SadAnalytics_Freemius_Privacy::SLUG, which PAGE_SLUG is
 	 * defined from. The pattern also matches SadAnalytics' dashboard and
 	 * Settings, whose slugs are PAGE_SLUG and PAGE_SLUG-settings. Anchored on "_page_"
 	 * and the end, so a page whose slug only contains PAGE_SLUG is not one.
@@ -263,91 +246,5 @@ class SadAnalytics_Freemius {
 			return '';
 		}
 		return (string) sadanalytics_fs()->get_account_url();
-	}
-
-	/**
-	 * The Freemius module slugs whose notices are SadAnalytics' own: this plugin's
-	 * (OWN_NOTICE_MANAGER_IDS), always, plus any slug a companion plugin names on the
-	 * sadanalytics_own_notice_manager_ids filter. Anything but a non-empty string, and
-	 * repeats, are dropped: notice_manager_id() answers '' for a manager it cannot
-	 * read, which must stay foreign.
-	 *
-	 * @since 1.3.3
-	 * @return string[]
-	 */
-	public static function own_notice_manager_ids(): array {
-		/**
-		 * Filters the Freemius module slugs whose notices SadAnalytics keeps on its own
-		 * pages when it strips other notices there. A companion plugin with its own
-		 * Freemius module adds its slug. This plugin's own slug is kept whatever a
-		 * listener returns.
-		 *
-		 * @since 1.3.3
-		 * @param string[] $ids The module slugs, this plugin's first.
-		 */
-		$ids = apply_filters( 'sadanalytics_own_notice_manager_ids', self::OWN_NOTICE_MANAGER_IDS );
-		$ids = is_array( $ids ) ? array_filter(
-			$ids,
-			static function ( $id ) {
-				return is_string( $id ) && '' !== $id;
-			}
-		) : array();
-		return array_values( array_unique( array_merge( self::OWN_NOTICE_MANAGER_IDS, $ids ) ) );
-	}
-
-	/**
-	 * Whether an admin-notice callback is Freemius printing SadAnalytics' notices:
-	 * a method of a notice manager whose module is SadAnalytics' own
-	 * (own_notice_manager_ids()). Freemius hooks each module's manager as
-	 * array( $manager, '_admin_notices_hook' ). SadAnalytics_Admin keeps these
-	 * callbacks when it strips other notices from SadAnalytics' pages.
-	 *
-	 * Reachable without the SDK: where FS_Admin_Notice_Manager is not declared (the
-	 * pure suite; the integration suite declares a stand-in,
-	 * tests/integration/fixtures/class-fs-admin-notice-manager-stand-in.php),
-	 * instanceof answers false without autoloading, and so does this.
-	 *
-	 * @since 1.3.0
-	 * @param mixed $callback A callback registered on an admin-notice hook.
-	 * @return bool
-	 */
-	public static function is_own_notice_callback( $callback ): bool {
-		if ( ! is_array( $callback ) || ! isset( $callback[0] ) || ! ( $callback[0] instanceof FS_Admin_Notice_Manager ) ) {
-			return false;
-		}
-		return in_array( self::notice_manager_id( $callback[0] ), self::own_notice_manager_ids(), true );
-	}
-
-	/**
-	 * The module slug a Freemius notice manager belongs to, read from the manager
-	 * itself, or '' when it cannot be read (which makes the caller treat the
-	 * manager as foreign).
-	 *
-	 * The SDK keeps the slug in the protected $_id and gives it no getter. Never
-	 * look a manager up with FS_Admin_Notice_Manager::instance() or
-	 * FS_Admin_Notices::instance() instead: each creates a manager with a blank
-	 * title and affix when none exists yet, and Freemius then reuses that one.
-	 *
-	 * The newest Freemius SDK among the active plugins is the one loaded, so the
-	 * class may come from another plugin's copy; any failure to read the slug
-	 * (a missing or typed-but-unset property) answers '' rather than a fatal on
-	 * a SadAnalytics page. setAccessible() is needed before PHP 8.1 only, and PHP
-	 * 8.5 deprecates it.
-	 *
-	 * @since 1.3.0
-	 * @param FS_Admin_Notice_Manager $manager A Freemius notice manager.
-	 * @return string
-	 */
-	private static function notice_manager_id( $manager ): string {
-		try {
-			$property = new ReflectionProperty( $manager, '_id' );
-			if ( PHP_VERSION_ID < 80100 ) {
-				$property->setAccessible( true );
-			}
-			$id = $property->getValue( $manager );
-		} catch ( Throwable $e ) {
-			return '';
-		}
-		return is_string( $id ) ? $id : '';
 	}
 }

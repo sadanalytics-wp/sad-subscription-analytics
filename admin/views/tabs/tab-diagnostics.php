@@ -19,12 +19,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 $sadanalytics_errors   = class_exists( 'SadAnalytics_Error_Store' ) ? SadAnalytics_Error_Store::get_grouped( 100 ) : array();
 $sadanalytics_date_fmt = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 
-// Stage 2.5 — error-reporting (Sentry) opt-in. Defaults to SADANALYTICS_BETA_MODE (false in
-// the public build) when the setting has never been saved. Persisted via the shared Settings save flow; the
+// Stage 2.5 — error-reporting (Sentry) opt-in, off until the site owner turns it on
+// (SadAnalytics_Sentry_Reporter::opted_in()). Persisted via the shared Settings save flow; the
 // save handler reads the checkbox state by id, so no hidden companion input is needed.
 $sadanalytics_settings_opt   = get_option( SadAnalytics_Core::OPTION_SETTINGS, array() );
-$sadanalytics_beta_default   = defined( 'SADANALYTICS_BETA_MODE' ) ? (bool) SADANALYTICS_BETA_MODE : false;
-$sadanalytics_report_enabled = isset( $sadanalytics_settings_opt[ SadAnalytics_Sentry_Reporter::SETTING_KEY ] ) ? (bool) $sadanalytics_settings_opt[ SadAnalytics_Sentry_Reporter::SETTING_KEY ] : $sadanalytics_beta_default;
+$sadanalytics_report_enabled = SadAnalytics_Sentry_Reporter::opted_in( $sadanalytics_settings_opt );
 ?>
 <div class="sadanalytics-set-wrap">
 	<div class="sadanalytics-set-section sadanalytics-set-card">
@@ -35,7 +34,7 @@ $sadanalytics_report_enabled = isset( $sadanalytics_settings_opt[ SadAnalytics_S
 			<div class="sadanalytics-set-divider" style="margin-top:20px;border-top:0;padding-top:0;">
 				<div style="display:flex; align-items:flex-start; gap:16px;">
 					<label class="sadanalytics-toggle">
-						<input type="checkbox" id="sadanalytics-error-reporting" name="error_reporting_enabled" value="1" <?php checked( $sadanalytics_report_enabled ); ?>>
+						<input type="checkbox" id="sadanalytics-error-reporting" name="<?php echo esc_attr( SadAnalytics_Sentry_Reporter::SETTING_KEY ); ?>" value="1" <?php checked( $sadanalytics_report_enabled ); ?>>
 						<span class="sadanalytics-toggle-track"></span>
 					</label>
 					<div>

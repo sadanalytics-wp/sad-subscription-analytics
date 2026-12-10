@@ -2,9 +2,9 @@
 Contributors: sadikb
 Tags: stripe, subscriptions, membership, mrr, churn
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.3
+Stable tag: 1.3.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -175,10 +175,10 @@ SadAnalytics' own code is not minified. Two bundled libraries ship compiled file
 
 == Changelog ==
 
-= 1.3.3 =
+= 1.3.4 =
 * First release on WordPress.org.
 
 == Upgrade Notice ==
 
-= 1.3.3 =
+= 1.3.4 =
 First release on WordPress.org.
