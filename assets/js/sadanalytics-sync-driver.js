@@ -26,7 +26,7 @@
 	var $ = window.jQuery;
 	var chaining   = false;            // foreground chain running
 	var hbInFlight = false;            // heartbeat fallback request in flight
-	var lastActive = !! cfg.active;    // best-known "a sync is running"
+	var lastActive = '1' === String( cfg.active ); // best-known "a sync is running"; localized as "0" or "1", and "0" is truthy
 	var gap        = cfg.foregroundGapMs || 500;
 	var fails      = 0;                 // consecutive foreground-advance failures
 	var MAX_FAILS  = 5;                 // give up the fast chain after this many; heartbeat + cron still advance

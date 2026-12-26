@@ -360,6 +360,15 @@ class SadAnalytics_Metrics_Calculator {
 	const METRIC_WP_SIGNUP_COMBINED = 'wp_signup_conversion_bps_combined';
 
 	/**
+	 * Metric key: a provider's MRR by month, the last twelve rebuilt by every calculation:
+	 * the end of each past month, and today for the current one. The Dashboard's MRR chart
+	 * plots it, and the Revenue report ends a past month on it. Nothing deletes older months.
+	 *
+	 * @since 1.3.5 The key itself is older.
+	 */
+	const METRIC_MRR_HISTORY_12M = 'mrr_history_12m';
+
+	/**
 	 * Metric key: total customer count across all active providers, stored under
 	 * the sentinel provider_id 0 by publish_combined_dashboard_metrics().
 	 *
@@ -496,9 +505,10 @@ class SadAnalytics_Metrics_Calculator {
 	 * call when AS is unavailable. Each click still enqueues its own background recalc
 	 * job; there is no dedup (see SadAnalytics_Recalc::enqueue_recalc()), but
 	 * recalc() is idempotent so duplicate jobs are a cost concern, not a
-	 * correctness one. recalc() is a superset of the old inline behavior
-	 * (match_all + calculate_all + cohorts + report-cache bump), which is
-	 * correct here: a source flip also changes cohort membership.
+	 * correctness one. recalc() is a superset of the old inline behavior: it
+	 * also matches users, rebuilds the cohorts, runs the comparison series'
+	 * stage and empties the report cache. That is correct here, because a source
+	 * flip changes cohort membership too.
 	 *
 	 * @since 1.0.0
 	 * @param array $payload     { subscription_id, from_source, to_source, customer_id }
@@ -637,10 +647,10 @@ class SadAnalytics_Metrics_Calculator {
 	 * Provider row IDs currently active, for pruning counter maps.
 	 *
 	 * ⚠ ACTIVE ROWS, read straight from the providers table. That is NOT the
-	 * population SadAnalytics_Ajax_Handler::active_provider_ids() returns under the same
-	 * name: this one includes an active row whose provider_type has no
-	 * registered class, and is blind to the `sadanalytics_active_providers` filter. Rows
-	 * are the right set here, because the maps being pruned are keyed by row id.
+	 * population SadAnalytics_Provider_Manager::get_active_provider_ids() returns: this
+	 * one includes an active row whose provider_type has no registered class, and is
+	 * blind to the `sadanalytics_active_providers` filter. Rows are the right set
+	 * here, because the maps being pruned are keyed by row id.
 	 *
 	 * @since 1.2.34
 	 * @return int[]
@@ -699,8 +709,8 @@ class SadAnalytics_Metrics_Calculator {
 	 * writes. (calculate_all() is also reached from the settings save,
 	 * SadAnalytics_Ajax_Handler::handle_save_settings(), after an exempt-accounts
 	 * purge or a new exchange-rate key; that path enqueues active providers only,
-	 * through SadAnalytics_Ajax_Handler::active_provider_ids(), not this class's
-	 * method of the same name.) Narrow and self-correcting, but stated rather than
+	 * through SadAnalytics_Provider_Manager::get_active_provider_ids(), not this class's
+	 * active_provider_ids().) Narrow and self-correcting, but stated rather than
 	 * implied: earlier drafts of this paragraph were wrong, one asserting
 	 * calculate_all() "only ever runs for a provider that still syncs", one
 	 * narrowing the exception to the manual provider alone, and one putting the
@@ -819,10 +829,14 @@ class SadAnalytics_Metrics_Calculator {
 	 * @since 1.3.3  Stops calculating the metrics nothing read, the per-provider
 	 *               conversion rates and their action included; docs/reference.md
 	 *               §1.23 lists them.
-	 * @param int $provider_id Provider row ID.
+	 * @since 1.3.5  Takes the optional $inputs.
+	 * @param int        $provider_id Provider row ID.
+	 * @param array|null $inputs      Optional pre-loaded load_history_inputs() bundle, so
+	 *                                a recalculation that also runs the comparison stage
+	 *                                shares one load; loaded here when null.
 	 * @return void
 	 */
-	public function calculate_all( int $provider_id ): void {
+	public function calculate_all( int $provider_id, ?array $inputs = null ): void {
 		if ( $provider_id <= 0 ) {
 			return;
 		}
@@ -942,7 +956,7 @@ class SadAnalytics_Metrics_Calculator {
 		$this->write_movement_metrics( $provider_id );
 
 		// 11. History series (12 monthly rows).
-		$this->compute_and_write_all_history( $provider_id );
+		$this->compute_and_write_all_history( $provider_id, $inputs );
 
 		// 12. Prune old as-of-today rows BEFORE family hooks fire so listeners
 		// observe a clean retention window.
@@ -2805,29 +2819,26 @@ class SadAnalytics_Metrics_Calculator {
 	 *               nothing read, went with Query 2, Query 3 and the plan-MRR
 	 *               month write, and the conversion that now guards nothing but
 	 *               its own sum goes through converted_or_zero().
-	 * @param int $provider_id
+	 * @since 1.3.5  Reads its event and payment maps through load_history_inputs(),
+	 *               or from the caller's $inputs, and no longer declares or passes
+	 *               $wpdb, which nothing here reads.
+	 * @param int        $provider_id Provider row ID.
+	 * @param array|null $inputs      Optional pre-loaded load_history_inputs() bundle.
 	 * @return void
 	 */
-	private function compute_and_write_all_history( int $provider_id ): void {
-		global $wpdb;
-
+	private function compute_and_write_all_history( int $provider_id, ?array $inputs = null ): void {
 		$months              = $this->trailing_12_months();
 		$first_month         = $months[0];
 		$last_month_end      = $months[ count( $months ) - 1 ]['end'];
 		$current_month_start = $months[ count( $months ) - 1 ]['start'];
 
-		$active_universe = self::fetch_history_active_universe( $wpdb, $provider_id, $first_month, $last_month_end );
+		$active_universe = self::fetch_history_active_universe( $provider_id, $first_month, $last_month_end );
 
-		// Change events (plan_changed + amount_changed) for point-in-time
-		// MRR reconstruction (B6). Loaded once per run; grouped in PHP by sub id.
-		$change_events = self::load_change_events_for_history( $provider_id );
-
-		// Status + payment maps for the uniform mrr_history_12m contribution rule
-		// (@since 1.2.27). Loaded once per run, mirroring $change_events above.
-		$status_events = self::load_status_events_for_history( $provider_id );
-		$paid_events   = self::load_succeeded_payments_for_history( $provider_id );
-		$grace         = self::trialing_paid_grace_seconds();
-		$now_ts        = strtotime( $this->run_now . ' UTC' );
+		// Loaded once per run, each map keyed by sub id: the change events for
+		// point-in-time MRR (B6), and the status + payment maps for the uniform
+		// mrr_history_12m contribution rule (@since 1.2.27).
+		$inputs = $inputs ?? self::load_history_inputs( $provider_id );
+		$now_ts = strtotime( $this->run_now . ' UTC' );
 
 		// Per-month buckets indexed by 'YYYY-MM-01'.
 		$mrr_by_month = array();
@@ -2838,9 +2849,9 @@ class SadAnalytics_Metrics_Calculator {
 		}
 
 		// Bucket the active universe into mrr_history.
-		foreach ( (array) $active_universe as $row ) {
+		foreach ( $active_universe as $row ) {
 			$sub_id  = (int) $row['id'];
-			$evs     = isset( $change_events[ $sub_id ] ) ? $change_events[ $sub_id ] : array();
+			$evs     = $inputs['amounts'][ $sub_id ] ?? array();
 			$current = (int) $row['monthly_amount'];
 
 			// Assembled once per SUBSCRIPTION, not per (subscription x month):
@@ -2848,9 +2859,9 @@ class SadAnalytics_Metrics_Calculator {
 			// runs up to twelve times per sub. Same shape as compute_live_nrr()'s
 			// $hist_ctx, and the same reason as $evs hoisted just above.
 			$hist_ctx = array(
-				'statuses' => isset( $status_events[ $sub_id ] ) ? $status_events[ $sub_id ] : array(),
-				'payments' => isset( $paid_events[ $sub_id ] ) ? $paid_events[ $sub_id ] : array(),
-				'grace'    => $grace,
+				'statuses' => $inputs['statuses'][ $sub_id ] ?? array(),
+				'payments' => $inputs['payments'][ $sub_id ] ?? array(),
+				'grace'    => $inputs['grace'],
 			);
 
 			foreach ( $months as $m ) {
@@ -2876,7 +2887,7 @@ class SadAnalytics_Metrics_Calculator {
 		}
 
 		foreach ( $months as $m ) {
-			$this->write_monthly( $provider_id, 'mrr_history_12m', $m['start'], $mrr_by_month[ $m['start'] ] );
+			$this->write_monthly( $provider_id, self::METRIC_MRR_HISTORY_12M, $m['start'], $mrr_by_month[ $m['start'] ] );
 		}
 
 		// B3.1: flush here so the headline + history rows buffered so far
@@ -2895,61 +2906,23 @@ class SadAnalytics_Metrics_Calculator {
 	 * ON PURPOSE. A count of the parent's queries copied into this block would be
 	 * stale on arrival, as the parent's own "3 queries" figure once was.
 	 *
-	 * ⚠ NO `: array` RETURN DECLARATION, DELIBERATELY. `$wpdb->get_results()`
-	 * returns NULL when its query is falsy -- which is what `prepare()` hands
-	 * back on a placeholder/argument mismatch. (A failed QUERY returns an empty
-	 * array, not null; an earlier draft of this line said otherwise.) Before
-	 * this extraction that null landed in the parent's
-	 * `foreach ( (array) $active_universe … )` and produced an empty universe
-	 * silently. A declaration would turn it into a TypeError -- arguably
-	 * better, but this task's contract is that nothing observable moves, and
-	 * the byte-identity proof compares BODIES, not SIGNATURES, so it is
-	 * structurally blind to that delta.
+	 * The query is SadAnalytics_Comparable_History::load_subs_window(), so the MRR chart
+	 * and the comparison series read the same subscriptions. A subscription that ended
+	 * before the first of the twelve months cannot pass sub_active_at() in any of them,
+	 * so leaving it out changes no figure.
 	 *
 	 * @since 1.2.34
 	 * @since 1.3.3  No longer selects plan_id and plan_name, which only the
 	 *               per-plan series read.
-	 * @param wpdb   $wpdb            WordPress database handle.
+	 * @since 1.3.5  Keeps a subscription that is set to cancel until it ends, and reads
+	 *               through load_subs_window(), so it no longer takes $wpdb.
 	 * @param int    $provider_id     Provider row ID.
 	 * @param array  $first_month     First trailing month, as trailing_12_months() shapes it.
 	 * @param string $last_month_end  Last month-end, 'Y-m-d'.
-	 * @return array|null Rows as associative arrays; get_results() can return
-	 *                    null, which the caller casts.
+	 * @return array Rows as associative arrays.
 	 */
-	private static function fetch_history_active_universe( $wpdb, int $provider_id, array $first_month, string $last_month_end ) {
-		// Query 1 — all subs that started on or before the latest month-end. Each
-		// row contributes to every month [max(started_month, $first), min(cancelled_month-1, $last)].
-		// id is required for point-in-time amount resolution (B6).
-		// B3.3: a sub cancelled before the FIRST history month even started can
-		// never satisfy sub_active_at()'s "cancelled_at IS NULL OR cancelled_at >
-		// month_end" test for ANY of the 12 months the PARENT buckets into
-		// (cancelled_at is a fixed past date < first_month.start <= every
-		// month's cutoff), so it always
-		// contributes zero to every bucket. Excluding it here is result-neutral
-		// and shrinks the parent's PHP-side bucketing loop on long-lived sites; a sub
-		// cancelled ON/AFTER the first month's start is still fetched (it may
-		// have been active for part of the window). The driving index stays
-		// idx_provider_started (provider_id, started_at) as before; the added
-		// cancelled_at bound is a row-count-reducing filter, not a claimed
-		// index-merge with idx_provider_cancelled — MySQL applies it as a
-		// post-filter over rows already narrowed by started_at.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$active_universe = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT id, status, monthly_amount, currency, interval_unit, interval_count, started_at, cancelled_at
-				 FROM %i
-				 WHERE provider_id = %d
-				   AND started_at <= %s
-				   AND ( cancelled_at IS NULL OR cancelled_at >= %s )",
-				SadAnalytics_DB_Helper::table( 'subscriptions' ),
-				$provider_id,
-				$last_month_end . ' 23:59:59',
-				$first_month['start'] . ' 00:00:00'
-			),
-			ARRAY_A
-		);
-
-		return $active_universe;
+	private static function fetch_history_active_universe( int $provider_id, array $first_month, string $last_month_end ): array {
+		return SadAnalytics_Comparable_History::load_subs_window( $provider_id, $last_month_end . ' 23:59:59', $first_month['start'] . ' 00:00:00' );
 	}
 
 	/**
@@ -2957,13 +2930,14 @@ class SadAnalytics_Metrics_Calculator {
 	 * a provider, keyed by subscription id (B6).
 	 *
 	 * Returns [ sub_id => [ ['occurred_ts'=>int,'from_amount'=>int,'to_amount'=>int], ... ] ]
-	 * ordered ascending by the SQL's own ORDER BY on occurred_at.
+	 * ordered ascending by the SQL's own ORDER BY on occurred_at, then by event id.
 	 * JSON_EXTRACT results arrive as strings (possibly null); cast to int (null → 0).
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.24 Promoted to public static for reuse by SadAnalytics_Comparable_History.
 	 * @since 1.2.34 Corrected the documented key: the rows carry `occurred_ts`, a
 	 *               pre-parsed Unix timestamp.
+	 * @since 1.3.5 Changes in the same second come back in the order they were stored.
 	 * @param int $provider_id
 	 * @return array<int,array<int,array{occurred_ts:int,from_amount:int,to_amount:int}>>
 	 */
@@ -2983,7 +2957,7 @@ class SadAnalytics_Metrics_Calculator {
 				 FROM %i se
 				 WHERE se.provider_id = %d
 				   AND se.event_type IN ( " . implode( ',', array_fill( 0, count( SadAnalytics_Event_Type::VALUE_CHANGE_TYPES ), '%s' ) ) . " )
-				 ORDER BY se.subscription_id, se.occurred_at ASC",
+				 ORDER BY se.subscription_id, se.occurred_at ASC, se.id ASC",
 				array_merge( array( $events_table, $provider_id ), SadAnalytics_Event_Type::VALUE_CHANGE_TYPES )
 			),
 			ARRAY_A
@@ -3011,14 +2985,21 @@ class SadAnalytics_Metrics_Calculator {
 	/**
 	 * Load the lifecycle events (SadAnalytics_Event_Type::LIFECYCLE_TYPES: created,
 	 * status_changed and cancelled) per subscription for point-in-time status
-	 * reconstruction, keyed by subscription id, ascending by occurred_at. to_status is
-	 * read from metadata.$.to_value.
+	 * reconstruction, keyed by subscription id, ascending by the returned occurred_ts:
+	 * the stored occurred_at, except for the cancellations the 1.3.5 note names.
+	 * from_status and to_status are read from metadata.$.from_value and
+	 * metadata.$.to_value.
 	 *
 	 * @since 1.2.27
 	 * @since 1.3.0 This docblock named only created + status_changed; the query
 	 *              reads cancelled events too.
+	 * @since 1.3.5 Returns from_status too, and dates a cancellation on the day the
+	 *              subscription ended. The stored event carries the day the customer
+	 *              asked for it, which can be months earlier (see sub_active_at()).
+	 *              Events in the same second come back in the order they were stored,
+	 *              so a subscription's first event is read before what followed it.
 	 * @param int $provider_id Provider id.
-	 * @return array<int,array<int,array{occurred_ts:int,to_status:string}>>
+	 * @return array<int,array<int,array{occurred_ts:int,from_status:string,to_status:string}>>
 	 */
 	public static function load_status_events_for_history( int $provider_id ): array {
 		global $wpdb;
@@ -3027,13 +3008,21 @@ class SadAnalytics_Metrics_Calculator {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT se.subscription_id, se.occurred_at,
+				"SELECT se.subscription_id,
+				        CASE WHEN s.ended_at > s.cancelled_at AND se.occurred_at = s.cancelled_at
+				                  AND JSON_UNQUOTE( JSON_EXTRACT( se.metadata, '$.to_value' ) ) = %s
+				             THEN s.ended_at ELSE se.occurred_at END AS effective_at,
+				        JSON_UNQUOTE( JSON_EXTRACT( se.metadata, '$.from_value' ) ) AS from_status,
 				        JSON_UNQUOTE( JSON_EXTRACT( se.metadata, '$.to_value' ) ) AS to_status
 				 FROM %i se
+				 LEFT JOIN %i s ON s.id = se.subscription_id
 				 WHERE se.provider_id = %d
 				   AND se.event_type IN ( " . implode( ',', array_fill( 0, count( SadAnalytics_Event_Type::LIFECYCLE_TYPES ), '%s' ) ) . " )
-				 ORDER BY se.subscription_id, se.occurred_at ASC",
-				array_merge( array( $events_table, $provider_id ), SadAnalytics_Event_Type::LIFECYCLE_TYPES )
+				 ORDER BY se.subscription_id, effective_at ASC, se.id ASC",
+				array_merge(
+					array( SadAnalytics_Subscription_Status::CANCELLED, $events_table, SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id ),
+					SadAnalytics_Event_Type::LIFECYCLE_TYPES
+				)
 			),
 			ARRAY_A
 		);
@@ -3044,11 +3033,122 @@ class SadAnalytics_Metrics_Calculator {
 				continue;
 			}
 			$grouped[ $sid ][] = array(
-				'occurred_ts' => (int) strtotime( (string) $r['occurred_at'] . ' UTC' ),
+				'occurred_ts' => (int) strtotime( (string) $r['effective_at'] . ' UTC' ),
+				'from_status' => (string) $r['from_status'],
 				'to_status'   => (string) $r['to_status'],
 			);
 		}
 		return $grouped;
+	}
+
+	/**
+	 * Add an estimated pause wherever a subscription was paused and no event says so.
+	 *
+	 * A subscription already paused at its first sync gets a birth event and no pause
+	 * event, because the provider gives no pause date. Read from its events alone, it
+	 * counts as active until its next event, or to this day. Such a pause shows as a
+	 * subscription that is paused now, or an event (a resume, a cancellation) that starts
+	 * from paused, straight after an event that ended in another status.
+	 *
+	 * The estimate is the end of the billing period covered by the last succeeded,
+	 * unrefunded payment made before the first sync stored the subscription, and more
+	 * than the grace (trialing_paid_grace_seconds()) before the event that ends the pause,
+	 * because the charge made on resuming can come just before the resume. It was paused
+	 * by the first sync, so a later payment, on the subscription or not, says nothing
+	 * about when that pause began. With no payment of its own before the first sync, the
+	 * customer's last one that names no subscription stands in. With none of those either,
+	 * or when its own all fall within that grace, the payment is taken to predate the
+	 * stored history, and the period is counted from the provider's oldest stored
+	 * subscription payment.
+	 *
+	 * The estimate is at most the event that ends the pause and the start of the month in
+	 * which the subscription was first stored. That second bound does not move with the
+	 * calendar, and it puts a subscription that is paused now out of the current month for
+	 * every reader, whichever moment that reader calls now. The event the pause follows
+	 * wins over both: when it is later, as for a subscription that began in the month it
+	 * was stored, the pause starts at that event. Nothing is stored, and a pause a sync
+	 * saw happen keeps its recorded date.
+	 *
+	 * @since 1.3.5
+	 * @param int   $provider_id Provider id.
+	 * @param array $statuses    load_status_events_for_history().
+	 * @param array $payments    load_succeeded_payments_for_history().
+	 * @return array $statuses with the estimated pauses added, still ascending.
+	 */
+	private static function add_unrecorded_pauses( int $provider_id, array $statuses, array $payments ): array {
+		global $wpdb;
+		$paused = SadAnalytics_Subscription_Status::PAUSED;
+
+		$left_a_pause = array( 0 ); // Never empty, because an empty IN () is a syntax error.
+		foreach ( $statuses as $sub_id => $events ) {
+			if ( in_array( $paused, array_column( $events, 'from_status' ), true ) ) {
+				$left_a_pause[] = $sub_id;
+			}
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT s.id, s.status, s.interval_unit, s.interval_count, s.created_at,
+				        ( SELECT MAX( p.payment_date ) FROM %i p
+				          WHERE p.customer_id = s.customer_id AND p.provider_id = s.provider_id
+				            AND ( p.subscription_id IS NULL OR p.subscription_id = 0 )
+				            AND p.status = %s AND p.is_refunded = 0 AND p.payment_date < s.created_at ) AS last_unlinked
+				 FROM %i s
+				 WHERE s.provider_id = %d
+				   AND ( s.status = %s OR s.id IN ( ' . implode( ',', array_fill( 0, count( $left_a_pause ), '%d' ) ) . ' ) )',
+				array_merge(
+					array( SadAnalytics_DB_Helper::table( 'payments' ), SadAnalytics_Payment_Status::SUCCEEDED, SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id, $paused ),
+					$left_a_pause
+				)
+			),
+			ARRAY_A
+		);
+
+		$oldest_paid = empty( $payments ) ? PHP_INT_MAX : min( array_map( 'min', $payments ) );
+		$grace       = self::trialing_paid_grace_seconds();
+
+		foreach ( (array) $rows as $row ) {
+			$sub_id = (int) $row['id'];
+			if ( empty( $statuses[ $sub_id ] ) ) {
+				continue; // No events at all: resolve_history_status() has its own fallback.
+			}
+			$period   = self::interval_days( (string) $row['interval_unit'], (int) $row['interval_count'] ) * DAY_IN_SECONDS;
+			$stored   = (int) strtotime( $row['created_at'] . ' UTC' );
+			$latest   = (int) strtotime( gmdate( 'Y-m-01 00:00:00', $stored ) . ' UTC' );
+			$own      = array();
+			foreach ( $payments[ $sub_id ] ?? array() as $paid_ts ) {
+				if ( $paid_ts < $stored ) {
+					$own[] = $paid_ts;
+				}
+			}
+			$fallback = $own || null === $row['last_unlinked'] ? $oldest_paid : (int) strtotime( $row['last_unlinked'] . ' UTC' );
+			$now      = array(
+				'occurred_ts' => PHP_INT_MAX,
+				'from_status' => $row['status'],
+			);
+			$rebuilt  = array();
+			foreach ( $statuses[ $sub_id ] as $i => $event ) {
+				$rebuilt[] = $event;
+				$next      = $statuses[ $sub_id ][ $i + 1 ] ?? $now;
+				if ( $paused !== $next['from_status'] || $paused === $event['to_status'] ) {
+					continue;
+				}
+				$last_paid = $fallback;
+				foreach ( $own as $paid_ts ) {
+					// The charge made on resuming can come just before the resume itself.
+					if ( $paid_ts < $next['occurred_ts'] - $grace ) {
+						$last_paid = max( $last_paid, $paid_ts );
+					}
+				}
+				$rebuilt[] = array(
+					'occurred_ts' => max( $event['occurred_ts'], min( $last_paid + $period, $next['occurred_ts'], $latest ) ),
+					'from_status' => $event['to_status'],
+					'to_status'   => $paused,
+				);
+			}
+			$statuses[ $sub_id ] = $rebuilt;
+		}
+		return $statuses;
 	}
 
 	/**
@@ -3186,18 +3286,22 @@ class SadAnalytics_Metrics_Calculator {
 	}
 
 	/**
-	 * Load the three per-provider history maps + the grace, once, so a single post-sync
-	 * request that needs them at more than one call site (the history stage runs both
-	 * reconstruct_range() and compute_live_nrr()) does not re-scan the same tables.
+	 * Load the three per-provider history maps + the grace, once, so a run that needs
+	 * them at more than one call site (the history stage runs both reconstruct_range()
+	 * and compute_live_nrr(), and SadAnalytics_Recalc::recalc() runs calculate_all()
+	 * before that stage) does not re-scan the same tables.
 	 *
 	 * @since 1.2.27
+	 * @since 1.3.5 `statuses` holds an estimated pause where a subscription was paused and
+	 *              no event says so (add_unrecorded_pauses()).
 	 * @param int $provider_id Provider id.
 	 * @return array{statuses:array,payments:array,amounts:array,grace:int}
 	 */
 	public static function load_history_inputs( int $provider_id ): array {
+		$payments = self::load_succeeded_payments_for_history( $provider_id );
 		return array(
-			'statuses' => self::load_status_events_for_history( $provider_id ),
-			'payments' => self::load_succeeded_payments_for_history( $provider_id ),
+			'statuses' => self::add_unrecorded_pauses( $provider_id, self::load_status_events_for_history( $provider_id ), $payments ),
+			'payments' => $payments,
 			'amounts'  => self::load_change_events_for_history( $provider_id ),
 			'grace'    => self::trialing_paid_grace_seconds(),
 		);
@@ -3246,25 +3350,30 @@ class SadAnalytics_Metrics_Calculator {
 	/**
 	 * Was this subscription row active at the given end-of-month (date-range logic).
 	 *
-	 * Mirrors the original SQL: started_at <= month_end AND (cancelled_at IS NULL OR cancelled_at > month_end).
+	 * A cancelled subscription is over at its ended_at when that is later than its
+	 * cancelled_at, which is the day the customer asked: a provider can keep a
+	 * subscription running until the paid period is over. One that is not cancelled yet
+	 * is running, whatever its cancelled_at says.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.24 Promoted to public static for reuse by SadAnalytics_Comparable_History.
-	 * @param array  $row       Sub row with started_at and cancelled_at.
+	 * @since 1.3.5  Reads status and ended_at too; it used to stop at cancelled_at.
+	 * @param array  $row       Sub row with status, started_at, cancelled_at and ended_at.
+	 *                          A row without a status is read as a cancelled one.
 	 * @param string $month_end Y-m-d.
 	 * @return bool
 	 */
 	public static function sub_active_at( array $row, string $month_end ): bool {
-		$cutoff   = $month_end . ' 23:59:59';
-		$started  = (string) ( $row['started_at']   ?? '' );
-		$cancelled = $row['cancelled_at'] ?? null;
+		$cutoff    = $month_end . ' 23:59:59';
+		$started   = (string) ( $row['started_at'] ?? '' );
+		$cancelled = (string) ( $row['cancelled_at'] ?? '' );
 		if ( '' === $started || $started > $cutoff ) {
 			return false;
 		}
-		if ( null === $cancelled || $cancelled > $cutoff ) {
+		if ( '' === $cancelled || SadAnalytics_Subscription_Status::CANCELLED !== ( $row['status'] ?? SadAnalytics_Subscription_Status::CANCELLED ) ) {
 			return true;
 		}
-		return false;
+		return max( $cancelled, (string) ( $row['ended_at'] ?? '' ) ) > $cutoff;
 	}
 
 	/**

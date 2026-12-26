@@ -31,7 +31,7 @@ if ( empty( $sadanalytics_settings['delete_data_on_uninstall'] ) ) {
  *
  * Listed explicitly (rather than via SadAnalytics_DB_Helper) because uninstall.php runs
  * standalone — class autoloading is not guaranteed. Includes:
- *  - All current v1.19 tables (v1.19 changed engine/column DDL only; it added none).
+ *  - All current v1.20 tables (v1.19 changed engine/column DDL only and v1.20 stored rows only; neither added one).
  *  - `wp_sadanalytics_sync_log` (legacy v1.4, dropped in v1.5; cleaned up here for older installs).
  *  - `wp_sadanalytics_cancellation_survey` (never shipped in v1.0; defensive drop for early dev installs).
  */

@@ -983,6 +983,7 @@ class SadAnalytics_Activator {
 		'1.17'  => 'migrate_1_17',
 		'1.18'  => 'migrate_1_18',
 		'1.19'  => 'migrate_1_19',
+		'1.20'  => 'migrate_1_20',
 	);
 
 	/**
@@ -1489,6 +1490,31 @@ class SadAnalytics_Activator {
 				);
 			}
 		}
+
+		return null;
+	}
+
+	/**
+	 * Migration step for DB version 1.20.
+	 *
+	 * Clears the stored cohorts. 1.3.5 changed who belongs to one, and a stored cohort
+	 * size is never overwritten, so the old sizes would stay for good. They are computed
+	 * figures: the next WP-Cron run queues a recalculation that rebuilds them, and so
+	 * does the next sync. WP-Cron rather than Action Scheduler, because this step runs
+	 * before init on an in-place update and after it on an activation, and Action
+	 * Scheduler may not be ready in either.
+	 *
+	 * @since 1.3.5
+	 * @return ?WP_Error Null on success, WP_Error on failure.
+	 */
+	private static function migrate_1_20(): ?WP_Error {
+		global $wpdb;
+
+		$result = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', SadAnalytics_DB_Helper::table( 'cohorts' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( false === $result ) {
+			return new WP_Error( 'sadanalytics_migration_1_20', __( 'SadAnalytics v1.20 migration failed clearing the stored cohorts.', 'sad-subscription-analytics' ) );
+		}
+		wp_schedule_single_event( time(), SadAnalytics_Recalc::RECALC_ALL_CRON_HOOK );
 
 		return null;
 	}

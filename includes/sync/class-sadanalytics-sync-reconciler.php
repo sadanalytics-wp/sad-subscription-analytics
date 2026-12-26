@@ -637,8 +637,8 @@ class SadAnalytics_Sync_Reconciler {
 	 * Run one step of the post-sync derived-work pipeline INLINE.
 	 *
 	 * Delegates to SadAnalytics_Post_Sync::run_next_inline(), which drives a single
-	 * derived stage (detect -> metrics -> cohorts -> match) with no Action
-	 * Scheduler and never throws. When it reports no stages remain (finalized,
+	 * derived stage (detect -> link -> match -> metrics -> cohorts -> history) with
+	 * no Action Scheduler and never throws. When it reports no stages remain (finalized,
 	 * or the job is no longer runnable), the resume pointer is dropped so the
 	 * reconciler stops ticking this provider.
 	 *

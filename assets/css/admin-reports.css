@@ -316,3 +316,11 @@
 /* The parent summary row already states this group's total; hide the nested one. */
 .sadanalytics-group-panel .sadanalytics-grand-total, .sadanalytics-group-panel .sadanalytics-total-note { display: none; }
 .sadanalytics-group-viewall { display: block; padding: 8px 12px; }
+
+/* Phones and narrow windows (WordPress's own breakpoint): the table scrolls sideways
+   inside its own area, so the page does not. Column headers cannot stay below the shell
+   header from inside a scrolling area, so here they scroll away with the table. */
+@media (max-width: 782px) {
+	[data-sadanalytics-report-rows] { overflow-x: auto; }
+	.sadanalytics-report-table thead th { position: static; }
+}

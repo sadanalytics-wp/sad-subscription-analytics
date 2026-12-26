@@ -10,8 +10,13 @@
  * dataset; tenure bands have no date range to expand into at all). The "Expand all"
  * action is only shown when at least one row is expandable. Collapsed by default.
  *
+ * The Grand total and the currency note come from $sadanalytics_totals, which converts each
+ * currency once over every row, as the cards do. Added up from the groups' own rounded
+ * totals, a foreign currency could be off by up to half a cent per group.
+ *
  * Expects in scope: $sadanalytics_report (SadAnalytics_Report), $sadanalytics_rows (aggregate rows),
- * $sadanalytics_group (collapsible dimension slug), $sadanalytics_currency (string).
+ * $sadanalytics_group (collapsible dimension slug), $sadanalytics_currency (string),
+ * $sadanalytics_totals (query_report()'s `totals`; without it no total row is printed).
  *
  * @package Sad_Subscription_Analytics
  */
@@ -45,16 +50,7 @@ foreach ( (array) $sadanalytics_rows as $sadanalytics_probe ) {
 	}
 }
 $sadanalytics_colspan  = 2 + count( $sadanalytics_sum_keys ); // period + count + one per sum column
-$sadanalytics_grand    = array_fill_keys( array_keys( $sadanalytics_sum_keys ), 0 );
-$sadanalytics_excluded = array();
-foreach ( (array) $sadanalytics_rows as $sadanalytics_g ) {
-	foreach ( $sadanalytics_sum_keys as $sadanalytics_k => $sadanalytics_lbl ) {
-		$sadanalytics_grand[ $sadanalytics_k ] += (int) ( isset( $sadanalytics_g['totals'][ $sadanalytics_k ] ) ? $sadanalytics_g['totals'][ $sadanalytics_k ] : 0 );
-	}
-	foreach ( (array) $sadanalytics_g['excluded'] as $sadanalytics_c ) {
-		$sadanalytics_excluded[ $sadanalytics_c ] = $sadanalytics_c;
-	}
-}
+$sadanalytics_totals   = isset( $sadanalytics_totals ) ? (array) $sadanalytics_totals : array();
 ?>
 <div class="sadanalytics-collapsible" data-sadanalytics-collapsible data-report="<?php echo esc_attr( $sadanalytics_report->id() ); ?>" data-group="<?php echo esc_attr( $sadanalytics_group ); ?>">
 	<?php if ( $sadanalytics_has_rows && $sadanalytics_any_expandable ) : ?>
@@ -111,17 +107,17 @@ foreach ( (array) $sadanalytics_rows as $sadanalytics_g ) {
 			<?php endforeach; ?>
 		<?php endif; ?>
 		</tbody>
-		<?php if ( $sadanalytics_has_rows ) : ?>
+		<?php if ( $sadanalytics_has_rows && ! empty( $sadanalytics_totals['sums'] ) ) : ?>
 		<tfoot>
 			<tr class="sadanalytics-grand-total">
 				<td><?php esc_html_e( 'Grand total', 'sad-subscription-analytics' ); ?></td>
 				<td class="sadanalytics-num"></td>
 				<?php foreach ( $sadanalytics_sum_keys as $sadanalytics_k => $sadanalytics_lbl ) : ?>
-					<td class="sadanalytics-num"><?php echo esc_html( sadanalytics_format_currency( (int) $sadanalytics_grand[ $sadanalytics_k ], $sadanalytics_currency ) ); ?></td>
+					<td class="sadanalytics-num"><?php echo esc_html( sadanalytics_format_currency( (int) $sadanalytics_totals['sums'][ $sadanalytics_k ], $sadanalytics_currency ) ); ?></td>
 				<?php endforeach; ?>
 			</tr>
 			<?php
-			$sadanalytics_note = SadAnalytics_Currency_Converter::excluded_note( array_values( $sadanalytics_excluded ) );
+			$sadanalytics_note = SadAnalytics_Currency_Converter::excluded_note( $sadanalytics_totals['excluded'] );
 			if ( '' !== $sadanalytics_note ) :
 				?>
 				<tr class="sadanalytics-total-note"><td colspan="<?php echo (int) $sadanalytics_colspan; ?>"><?php echo esc_html( $sadanalytics_note ); ?></td></tr>

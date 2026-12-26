@@ -396,6 +396,13 @@
 	border-radius: 0 0 var(--sadanalytics-radius-lg) var(--sadanalytics-radius-lg);
 }
 
+/* Narrow windows: one card under the other, and the buttons under a card wrap, so
+   neither makes the page wider than the screen. */
+@media (max-width: 760px) {
+	.sadanalytics-provider-grid { grid-template-columns: minmax(0, 1fr); }
+	.sadanalytics-card-foot { flex-wrap: wrap; }
+}
+
 /* Dynamically inserted connection messages */
 .sadanalytics-connection-message {
 	margin-top: 12px;
@@ -682,3 +689,10 @@
 	color: var(--sadanalytics-text-2);
 }
 .sadanalytics-inline-confirm-label { white-space: nowrap; }
+/* Up to here its buttons would be past the edge of the screen: it goes under the
+   card's buttons instead. */
+@media (max-width: 1160px) {
+	.sadanalytics-card-foot:has(.sadanalytics-inline-confirm),
+	.sadanalytics-inline-confirm { flex-wrap: wrap; }
+	.sadanalytics-inline-confirm-label { white-space: normal; }
+}

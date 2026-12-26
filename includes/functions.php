@@ -454,16 +454,24 @@ const SADANALYTICS_TRIAL_ROLE_BANNED_CAPS = array(
 /**
  * Build the allowlist of WordPress role slugs eligible to be the "trial role".
  *
- * Iterates every editable role and excludes any role whose capabilities include
+ * Iterates every role of the site and excludes any role whose capabilities include
  * at least one entry from SADANALYTICS_TRIAL_ROLE_BANNED_CAPS. The `sadanalytics_eligible_trial_roles`
  * filter lets integrations override the list (e.g., a future MemberPress adapter
  * that wants to expose its own free-member role specifically).
  *
- * Returns the raw allowlist; if get_editable_roles() ever returns empty, this
- * returns empty too — the broken state is visible in the UI rather than hidden
+ * The roles come from wp_roles(), not get_editable_roles(), so that Settings and
+ * a sync get the same list whoever asks. get_editable_roles() exists only once
+ * wp-admin/includes/user.php is loaded, which WP-Cron does not do; and its
+ * `editable_roles` filter answers another question, which roles the CURRENT USER
+ * may give to others, so it can differ by user, and a WP-Cron request has none.
+ * A trial role gives nobody anything: it only says which accounts to count.
+ *
+ * Returns the raw allowlist; if the site has no eligible role, this returns
+ * empty too — the broken state is visible in the UI rather than hidden
  * behind a synthetic subscriber row.
  *
  * @since 1.0.0
+ * @since 1.3.5 Reads wp_roles() instead of get_editable_roles().
  * @return array<string, string> Role slug => display name.
  */
 function sadanalytics_get_eligible_trial_roles() {
@@ -473,10 +481,9 @@ function sadanalytics_get_eligible_trial_roles() {
 		return $cached;
 	}
 
-	$editable = function_exists( 'get_editable_roles' ) ? get_editable_roles() : array();
-	$allowed  = array();
+	$allowed = array();
 
-	foreach ( (array) $editable as $slug => $info ) {
+	foreach ( (array) wp_roles()->roles as $slug => $info ) {
 		$caps          = ( is_array( $info ) && isset( $info['capabilities'] ) && is_array( $info['capabilities'] ) )
 			? $info['capabilities']
 			: array();
@@ -777,10 +784,14 @@ function sadanalytics_monthly_amount( $amount, $interval_unit, $interval_count =
  * @since 1.3.0 An empty basis_label adds nothing after the change (it used to
  *              leave a trailing space). The Dashboard passes none: it shows the
  *              comparison dates once, beside each "Compare to" dropdown.
+ * @since 1.3.5 `is_rate` prints the change of a rate in percentage points.
  * @param array $args {
- *     @type int|null $current     Current-period value (cents for currency, raw count otherwise).
+ *     @type int|null $current     Current-period value (cents for currency, basis points for a rate, raw count otherwise).
  *     @type int|null $baseline    Baseline-period value to compare against.
  *     @type bool     $is_currency Whether to format the absolute change via sadanalytics_format_currency().
+ *     @type bool     $is_rate     Whether the values are rates in basis points. The change then reads
+ *                                 "-3.0 percentage points", with no relative change after it: a second
+ *                                 percentage of something else would only confuse.
  *     @type bool     $good_up     Whether an increase is favorable (controls .up/.down class only).
  *     @type string   $currency    ISO 4217 currency code; defaults to sadanalytics_get_majority_currency().
  *     @type string   $basis_label Trailing caption, e.g. "vs last month".
@@ -792,6 +803,7 @@ function sadanalytics_render_delta( array $args ) {
 	$current     = isset( $args['current'] ) ? $args['current'] : null;
 	$baseline    = isset( $args['baseline'] ) ? $args['baseline'] : null;
 	$is_currency = ! empty( $args['is_currency'] );
+	$is_rate     = ! empty( $args['is_rate'] );
 	$good_up     = ! empty( $args['good_up'] );
 	$currency    = isset( $args['currency'] ) ? (string) $args['currency'] : sadanalytics_get_majority_currency();
 	$basis_label = isset( $args['basis_label'] ) ? (string) $args['basis_label'] : '';
@@ -806,23 +818,35 @@ function sadanalytics_render_delta( array $args ) {
 
 	$basis_html = '' === $basis_label ? '' : ' ' . esc_html( $basis_label );
 
-	$current    = (int) $current;
-	$baseline   = (int) $baseline;
-	$diff       = $current - $baseline;
-	$abs        = $is_currency ? sadanalytics_format_currency( abs( $diff ), $currency ) : number_format_i18n( abs( $diff ) );
-	$pct        = ( 0 === $baseline ) ? '' : number_format_i18n( abs( $diff ) / abs( $baseline ) * 100, 1 ) . '%';
-	$pct_suffix = '' !== $pct ? ' (' . esc_html( $pct ) . ')' : '';
+	$current  = (int) $current;
+	$baseline = (int) $baseline;
+	$diff     = $current - $baseline;
+	if ( $is_rate ) {
+		// To the tenth of a point that is printed, so a smaller change is shown
+		// as no change rather than as an arrow beside "-0.0".
+		$diff = (int) round( $diff / 10 ) * 10;
+	}
+	$up   = $diff > 0;
+	$sign = 0 === $diff ? '' : ( $up ? '+' : '-' );
+
+	if ( $is_rate ) {
+		$inner = esc_html( sprintf(
+			/* translators: %s: the change of a percentage, with its sign and one decimal, e.g. "-3.0" when 85.0% became 82.0%. */
+			__( '%s percentage points', 'sad-subscription-analytics' ),
+			$sign . number_format_i18n( abs( $diff ) / 100, 1 )
+		) );
+	} else {
+		$abs   = $is_currency ? sadanalytics_format_currency( abs( $diff ), $currency ) : number_format_i18n( abs( $diff ) );
+		$pct   = ( 0 === $baseline ) ? '' : number_format_i18n( abs( $diff ) / abs( $baseline ) * 100, 1 ) . '%';
+		$inner = $sign . esc_html( $abs ) . ( '' !== $pct ? ' (' . esc_html( $pct ) . ')' : '' );
+	}
 
 	if ( 0 === $diff ) {
-		$inner = esc_html( $abs ) . $pct_suffix;
 		return '<span class="sadanalytics-delta sadanalytics-flat"' . $hook . '>&middot; ' . $inner . $basis_html . '</span>';
 	}
-	$up        = $diff > 0;
 	$favorable = $good_up ? $up : ! $up;
 	$cls       = $favorable ? 'sadanalytics-up' : 'sadanalytics-down';
 	$arrow     = $up ? '&#9650;' : '&#9660;';
-	$sign      = $up ? '+' : '-';
-	$inner     = $sign . esc_html( $abs ) . $pct_suffix;
 	return '<span class="sadanalytics-delta ' . esc_attr( $cls ) . '"' . $hook . '><span class="sadanalytics-arw">' . $arrow . '</span> ' . $inner . $basis_html . '</span>';
 }
 
@@ -936,13 +960,10 @@ function sadanalytics_persist_target_mrr( $cents ) {
  * same sadanalytics_currency_decimals() rule, so the two cannot disagree: whatever this
  * renders, that function parses back to the identical cent value.
  *
- * Single source for the money inputs this plugin PREFILLS -- the two target-MRR
- * editors that show an existing value (Settings > General and the hero target
- * modal) -- so they agree on formatting. ⚠ Not "every editable money input",
- * which this said and which over-reached: the THIRD target-MRR editor, the
- * onboarding step, renders its field with no `value` attribute by design and so
- * never reaches this function. sadanalytics_amount_to_cents() is the ingress rule for all
- * three; this is the egress rule for the two that are prefilled.
+ * Single source for the money inputs this plugin PREFILLS -- the three target-MRR
+ * editors (Settings > General, the hero target modal and, since 1.3.5, the
+ * onboarding step) -- so they agree on formatting. sadanalytics_amount_to_cents() is
+ * their ingress rule; this is their egress rule.
  * NOT for read-only display: use sadanalytics_format_currency()
  * (locale-aware, symbol-prefixed) for anything the user does not edit.
  *

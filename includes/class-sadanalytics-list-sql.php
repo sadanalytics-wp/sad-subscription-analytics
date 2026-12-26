@@ -26,6 +26,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *     clauses shared by every caller.
  *   - last_payment_date_subquery() — indexed correlated subquery reused by the
  *     Customers report list.
+ *   - started_before_history_subquery() — who was a customer before the stored
+ *     history began, for the "new customers" figures.
  *
  * Filters supported (passed as the raw `$_GET` array; sanitised internally):
  *   Customers:    tab, status, plan, provider, q
@@ -58,6 +60,45 @@ class SadAnalytics_List_Sql {
 	 */
 	public static function last_payment_date_subquery( $customer_alias = 'c' ) {
 		return '(SELECT MAX(p_.payment_date) FROM ' . SadAnalytics_DB_Helper::table( 'payments' ) . ' p_ WHERE p_.customer_id = ' . $customer_alias . '.id)';
+	}
+
+	/**
+	 * Returns a derived table of the customers who subscribed before the stored history
+	 * began: customer_id, first_start (their earliest subscription start).
+	 *
+	 * A first sync fetches a limited number of months, so the first stored payment of
+	 * such a customer is not the first one they made, and a figure that asks who is new
+	 * must date them by first_start instead. Each provider has its own history start: its
+	 * connection date less the chosen window, or its oldest stored payment when that is
+	 * earlier. A trial begun before the history start whose first charge came after it
+	 * counts as already a customer.
+	 *
+	 * Raising the window after connecting makes this start earlier than the payments
+	 * really stored, so some long-standing customers then still look new.
+	 *
+	 * Shared by the Dashboard's New customers card, the Customers report's New in range
+	 * card and the monthly cohorts, so all three treat these customers the same way.
+	 *
+	 * @since 1.3.5
+	 * @return string Parenthesised SELECT (no user input, no placeholders: safe to embed in prepare()).
+	 */
+	public static function started_before_history_subquery(): string {
+		$months = (int) SadAnalytics_Sync_Settings::get_historical_months();
+
+		return '( SELECT s_.customer_id, MIN( s_.started_at ) AS first_start
+			FROM ' . SadAnalytics_DB_Helper::table( 'subscriptions' ) . ' s_
+			INNER JOIN (
+				SELECT pr_.id, LEAST(
+					DATE_SUB( pr_.created_at, INTERVAL ' . $months . ' MONTH ),
+					COALESCE( h_.oldest, pr_.created_at )
+				) AS history_start
+				FROM ' . SadAnalytics_DB_Helper::table( 'providers' ) . ' pr_
+				LEFT JOIN (
+					SELECT provider_id, MIN( payment_date ) AS oldest FROM ' . SadAnalytics_DB_Helper::table( 'payments' ) . ' GROUP BY provider_id
+				) h_ ON h_.provider_id = pr_.id
+			) w_ ON w_.id = s_.provider_id
+			WHERE s_.customer_id > 0 AND s_.started_at < w_.history_start
+			GROUP BY s_.customer_id )';
 	}
 
 	/**

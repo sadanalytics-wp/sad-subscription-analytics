@@ -62,6 +62,7 @@ class SadAnalytics_Deactivator {
             SadAnalytics_Email_Digest::CRON_HOOK,
             SadAnalytics_Email_Digest::RETRY_CRON_HOOK,
             SadAnalytics_Sync_Reconciler::TICK_HOOK,
+            SadAnalytics_Recalc::RECALC_ALL_CRON_HOOK,
         );
 
         foreach ( $cron_hooks as $hook ) {

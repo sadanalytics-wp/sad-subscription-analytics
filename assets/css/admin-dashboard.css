@@ -173,6 +173,12 @@
    (responsive + maintainAspectRatio:false) sizes the canvas to a definite
    box instead of growing on every resize loop. */
 .sadanalytics-spark-wrap { position: relative; height: 28px; margin-top: 8px; }
+/* The one beside the headline is out of the flow: Chart.js writes the drawn width on the
+   canvas, and in the flow that width keeps the hero column from getting narrower again
+   when the window changes. 300px is a canvas's width before it is drawn, the least room
+   the column has on load. */
+.sadanalytics-stock-hero .sadanalytics-spark-wrap { min-width: 300px; }
+.sadanalytics-stock-hero .sadanalytics-spark { position: absolute; top: 0; left: 0; }
 
 /* Target-MRR trigger (Task 19). One slot, two states: an unobtrusive "Set a
    target" link (unset) or the gap-to-target caption (set, sadanalytics_render_target_gap()
@@ -273,3 +279,15 @@
    box, which is taller than an empty legend column, so the panel is held open
    by the circle itself. */
 .sadanalytics-breakdown-mode[disabled] { cursor: default; opacity: 0.55; }
+
+/* Phones and narrow windows (WordPress's own breakpoint): nothing may be wider than the
+   screen. The section heads and their Compare to controls wrap, the stacked hero column
+   takes the width there is, and a sparkline with nothing to draw (a bare canvas, 300px
+   wide) shrinks with it. */
+@media (max-width: 782px) {
+	.sadanalytics-band-head, .sadanalytics-sec-head-l { flex-wrap: wrap; }
+	.sadanalytics-stock { align-items: stretch; }
+	.sadanalytics-stock-hero { padding-right: 0; border-right: 0; }
+	.sadanalytics-stock-hero .sadanalytics-spark-wrap { min-width: 0; }
+	.sadanalytics-spark { max-width: 100%; }
+}

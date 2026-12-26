@@ -4,8 +4,14 @@
  * When $sadanalytics_group is set, emits a group header + subtotal per group and a
  * grand-total footer for `sum` columns.
  *
+ * $sadanalytics_rows is one page of the list, so this file adds nothing up: the Grand
+ * total, each Subtotal and the currency note are printed from $sadanalytics_totals,
+ * which covers every row the filters match. A group split over two pages shows its
+ * whole subtotal on both.
+ *
  * Expects in scope: $sadanalytics_report (SadAnalytics_Report), $sadanalytics_rows (array), $sadanalytics_group
- * (dimension slug or ''), $sadanalytics_currency (string), $sadanalytics_sort_key/$sadanalytics_sort_dir
+ * (dimension slug or ''), $sadanalytics_currency (string), $sadanalytics_totals (query_report()'s
+ * `totals`; without it no total row is printed), $sadanalytics_sort_key/$sadanalytics_sort_dir
  * (Task 23 — the active user-sort state resolved by SadAnalytics_Report::active_sort();
  * both '' when none is active or a group dimension is in effect).
  *
@@ -25,32 +31,30 @@ $sadanalytics_sort_dir  = isset( $sadanalytics_sort_dir ) ? (string) $sadanalyti
 $sadanalytics_sort_cols = ( '' === $sadanalytics_group ) ? $sadanalytics_report->sortable_columns() : array();
 
 $sadanalytics_cols     = $sadanalytics_report->columns();
-$sadanalytics_sum_keys = array();
-foreach ( $sadanalytics_cols as $sadanalytics_k => $sadanalytics_def ) {
-	if ( ! empty( $sadanalytics_def['sum'] ) ) {
-		$sadanalytics_sum_keys[] = $sadanalytics_k;
-	}
-}
-$sadanalytics_grand    = array_fill_keys( $sadanalytics_sum_keys, 0 );
-$sadanalytics_sub      = array_fill_keys( $sadanalytics_sum_keys, 0 );
-$sadanalytics_conv     = new SadAnalytics_Currency_Converter( $sadanalytics_currency );
+$sadanalytics_totals   = isset( $sadanalytics_totals ) ? (array) $sadanalytics_totals : array();
 $sadanalytics_prev_grp = null;
 $sadanalytics_has_rows = ! empty( $sadanalytics_rows );
 
 /**
- * Emit a subtotal row for the current group. Closure kept local to the partial.
+ * Emit a total row's cells after its label: one per remaining column, empty where the
+ * column has no sum. Closure kept local to the partial.
  */
-$sadanalytics_emit_subtotal = static function ( $grp_label, $subs, $cols, $sum_keys, $currency ) {
-	echo '<tr class="sadanalytics-subtotal-row"><td class="sadanalytics-subtotal-label">' . esc_html( sprintf( /* translators: %s: group name */ __( 'Subtotal: %s', 'sad-subscription-analytics' ), $grp_label ) ) . '</td>';
-	$first = true;
-	foreach ( $cols as $k => $def ) {
-		if ( $first ) {
-			$first = false;
-			continue;
-		}
-		$val = in_array( $k, $sum_keys, true ) ? SadAnalytics_Report_Cell::render( $def['type'], $subs[ $k ], array(), $currency ) : '';
+$sadanalytics_emit_sums = static function ( $sums ) use ( $sadanalytics_cols, $sadanalytics_currency ) {
+	foreach ( array_slice( $sadanalytics_cols, 1, null, true ) as $k => $def ) {
+		$val = isset( $sums[ $k ] ) ? SadAnalytics_Report_Cell::render( $def['type'], $sums[ $k ], array(), $sadanalytics_currency ) : '';
 		echo '<td class="sadanalytics-num">' . wp_kses_post( $val ) . '</td>';
 	}
+};
+
+/**
+ * Emit the subtotal row of one group. Closure kept local to the partial.
+ */
+$sadanalytics_emit_subtotal = static function ( $key ) use ( $sadanalytics_totals, $sadanalytics_group, $sadanalytics_report, $sadanalytics_emit_sums ) {
+	if ( empty( $sadanalytics_totals['groups'][ $key ]['sums'] ) ) {
+		return;
+	}
+	echo '<tr class="sadanalytics-subtotal-row"><td class="sadanalytics-subtotal-label">' . esc_html( sprintf( /* translators: %s: group name */ __( 'Subtotal: %s', 'sad-subscription-analytics' ), SadAnalytics_Report_Group::display_label( $sadanalytics_group, $key, $sadanalytics_report ) ) ) . '</td>';
+	$sadanalytics_emit_sums( $sadanalytics_totals['groups'][ $key ]['sums'] );
 	echo '</tr>';
 };
 ?>
@@ -98,8 +102,7 @@ $sadanalytics_emit_subtotal = static function ( $grp_label, $subs, $cols, $sum_k
 		foreach ( $sadanalytics_rows as $sadanalytics_row ) :
 			$sadanalytics_grp_key = isset( $sadanalytics_row['grp_key'] ) ? (string) $sadanalytics_row['grp_key'] : '';
 			if ( '' !== $sadanalytics_group && null !== $sadanalytics_prev_grp && $sadanalytics_grp_key !== $sadanalytics_prev_grp ) {
-				$sadanalytics_emit_subtotal( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_prev_grp, $sadanalytics_report ), $sadanalytics_sub, $sadanalytics_cols, $sadanalytics_sum_keys, $sadanalytics_currency );
-				$sadanalytics_sub = array_fill_keys( $sadanalytics_sum_keys, 0 );
+				$sadanalytics_emit_subtotal( $sadanalytics_prev_grp );
 			}
 			if ( '' !== $sadanalytics_group && $sadanalytics_grp_key !== $sadanalytics_prev_grp ) :
 				?>
@@ -108,27 +111,6 @@ $sadanalytics_emit_subtotal = static function ( $grp_label, $subs, $cols, $sum_k
 			endif;
 			if ( '' !== $sadanalytics_group ) {
 				$sadanalytics_prev_grp = $sadanalytics_grp_key;
-			}
-			$sadanalytics_row_cur = isset( $sadanalytics_row['currency'] ) ? (string) $sadanalytics_row['currency'] : $sadanalytics_currency;
-			$sadanalytics_row_ok  = $sadanalytics_conv->has_rate( $sadanalytics_row_cur );
-			if ( ! $sadanalytics_row_ok ) {
-				$sadanalytics_conv->record_excluded( $sadanalytics_row_cur );
-			}
-			foreach ( $sadanalytics_sum_keys as $sadanalytics_sk ) {
-				if ( ! $sadanalytics_row_ok ) {
-					continue;
-				}
-				// Table-footer totals convert PER ROW (matching the Dashboard's
-				// per-subscription rounding: round(cents/rate) for each row, then
-				// SUM). The summary card converts per-currency-group once via
-				// sum_columns_by_currency() (round(SUM(cents)/rate)), which is more
-				// precise. On multi-currency pages with 2+ rows in the same foreign
-				// currency the two can differ by a sub-cent-per-group rounding
-				// epsilon. This difference is intentional and accepted (I1).
-				$sadanalytics_maj = $sadanalytics_conv->to_majority( (int) $sadanalytics_row[ $sadanalytics_sk ], $sadanalytics_row_cur );
-				$sadanalytics_add = ( null !== $sadanalytics_maj ) ? $sadanalytics_maj : 0;
-				$sadanalytics_sub[ $sadanalytics_sk ]   += $sadanalytics_add;
-				$sadanalytics_grand[ $sadanalytics_sk ] += $sadanalytics_add;
 			}
 			?>
 			<tr>
@@ -141,30 +123,20 @@ $sadanalytics_emit_subtotal = static function ( $grp_label, $subs, $cols, $sum_k
 		<?php endforeach; ?>
 		<?php
 		if ( '' !== $sadanalytics_group && null !== $sadanalytics_prev_grp ) {
-			$sadanalytics_emit_subtotal( SadAnalytics_Report_Group::display_label( $sadanalytics_group, $sadanalytics_prev_grp, $sadanalytics_report ), $sadanalytics_sub, $sadanalytics_cols, $sadanalytics_sum_keys, $sadanalytics_currency );
+			$sadanalytics_emit_subtotal( $sadanalytics_prev_grp );
 		}
 		?>
 	<?php endif; ?>
 	</tbody>
-	<?php if ( $sadanalytics_has_rows && ! empty( $sadanalytics_sum_keys ) ) : ?>
+	<?php if ( $sadanalytics_has_rows && ! empty( $sadanalytics_totals['sums'] ) ) : ?>
 	<tfoot>
 		<tr class="sadanalytics-grand-total">
 			<td><?php esc_html_e( 'Grand total', 'sad-subscription-analytics' ); ?></td>
-			<?php
-			$sadanalytics_first = true;
-			foreach ( $sadanalytics_cols as $sadanalytics_k => $sadanalytics_def ) {
-				if ( $sadanalytics_first ) {
-					$sadanalytics_first = false;
-					continue;
-				}
-				$sadanalytics_v = in_array( $sadanalytics_k, $sadanalytics_sum_keys, true ) ? SadAnalytics_Report_Cell::render( $sadanalytics_def['type'], $sadanalytics_grand[ $sadanalytics_k ], array(), $sadanalytics_currency ) : '';
-				echo '<td class="sadanalytics-num">' . wp_kses_post( $sadanalytics_v ) . '</td>';
-			}
-			?>
+			<?php $sadanalytics_emit_sums( $sadanalytics_totals['sums'] ); ?>
 		</tr>
 	</tfoot>
 	<?php
-	$sadanalytics_ex_note = SadAnalytics_Currency_Converter::excluded_note( $sadanalytics_conv->excluded_currencies() );
+	$sadanalytics_ex_note = SadAnalytics_Currency_Converter::excluded_note( $sadanalytics_totals['excluded'] );
 	if ( '' !== $sadanalytics_ex_note ) :
 		?>
 		<tfoot><tr class="sadanalytics-total-note"><td colspan="<?php echo (int) count( $sadanalytics_cols ); ?>"><?php echo esc_html( $sadanalytics_ex_note ); ?></td></tr></tfoot>

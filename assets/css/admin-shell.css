@@ -190,6 +190,18 @@
 	.sadanalytics-header-top, .sadanalytics-tabs, .sadanalytics-subnav { padding-left: 24px; padding-right: 24px; }
 }
 
+/* Phones and narrow windows (WordPress's own breakpoint): the header must not be
+   wider than the screen, because the whole page then moves sideways. The nav rows
+   scroll inside themselves (admin-shell.js brings the active item into view), the
+   top row wraps, and the shell breaks out by the 12px right margin .wrap has here. */
+@media (max-width: 782px) {
+	.sadanalytics-shell { margin-right: -12px; }
+	.sadanalytics-header-top, .sadanalytics-header-right { flex-wrap: wrap; }
+	.sadanalytics-tabs, .sadanalytics-subnav { overflow-x: auto; scrollbar-width: thin; }
+	/* A scrolling row clips whatever sticks out of it, so the focus ring goes inside. */
+	.sadanalytics-tab:focus, .sadanalytics-subnav-item:focus { box-shadow: none; outline: 2px solid var(--sadanalytics-primary); outline-offset: -2px; }
+}
+
 /* --- Unified page-header rhythm (eyebrow → title → subtitle) ---
    Every SadAnalytics page renders this exact pair/triple, so normalising the spacing
    here keeps the eyebrow, title, subtitle and first content block at the same

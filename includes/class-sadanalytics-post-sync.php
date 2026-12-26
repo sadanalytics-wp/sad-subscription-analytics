@@ -2,8 +2,8 @@
 /**
  * Post-sync pipeline orchestrator.
  *
- * Runs the derived post-fetch work (detect -> link -> metrics -> cohorts ->
- * history -> user-match) as a chain of independently-budgeted, retryable
+ * Runs the derived post-fetch work (detect -> link -> user-match -> metrics ->
+ * cohorts -> history) as a chain of independently-budgeted, retryable
  * Action Scheduler actions, so no single action blows shared-hosting
  * max_execution_time.
  *
@@ -69,8 +69,11 @@ class SadAnalytics_Post_Sync {
 	 * @since 1.2.27 STAGE_LINK inserted between STAGE_DETECT and STAGE_METRICS
 	 *               (the trial-payment-linkage repair must run before METRICS
 	 *               reads subscription_id).
+	 * @since 1.3.5  STAGE_MATCH moved from last to just before STAGE_METRICS: the
+	 *               WordPress signup rate METRICS stores finds customers through
+	 *               wp_user_id, which only MATCH fills, so a first sync stored 0%.
 	 */
-	const STAGES = array( self::STAGE_DETECT, self::STAGE_LINK, self::STAGE_METRICS, self::STAGE_COHORTS, self::STAGE_HISTORY, self::STAGE_MATCH );
+	const STAGES = array( self::STAGE_DETECT, self::STAGE_LINK, self::STAGE_MATCH, self::STAGE_METRICS, self::STAGE_COHORTS, self::STAGE_HISTORY );
 
 	/**
 	 * Attempt CAP per stage before the best-effort skip -- NOT a retry count.

@@ -18,4 +18,4 @@ Only the latest release receives security fixes.
 
 ## Scope
 
-This repository holds the free plugin, Sad Subscription Analytics. Report problems in SadAnalytics Pro, which is sold separately, to the same address.
+This repository holds the free plugin, Sad Subscription Analytics. Report problems in Sad Subscription Analytics Pro, which is sold separately, to the same address.

@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * This is the final fetch step in the sync chain. on_complete() calls the
  * base class behaviour: transitions the job to processing and fires
  * sadanalytics_sync_fetch_completed. The SadAnalytics_Post_Sync orchestrator takes over from
- * there (pattern detection, metrics, cohorts, user-matching as separate
+ * there (detect, link, match, metrics, cohorts and history, as separate
  * Action Scheduler stages). sadanalytics_sync_completed fires later, at true
  * completion, from SadAnalytics_Post_Sync::finalize().
  *
@@ -133,7 +133,7 @@ class SadAnalytics_Sync_Invoices extends SadAnalytics_Batch_Processor {
 	 *      Listeners may inspect the job row; it is still in 'running' status here.
 	 *   2. `sadanalytics_sync_fetch_completed` — fired by parent::on_complete(), which
 	 *      transitions the job to 'processing'. The SadAnalytics_Post_Sync orchestrator
-	 *      then runs the derived post-fetch work (detect→metrics→cohorts→match)
+	 *      then runs the derived post-fetch work (detect→link→match→metrics→cohorts→history)
 	 *      as a chain of Action Scheduler stages, and fires sadanalytics_sync_completed
 	 *      once that chain is fully complete.
 	 *

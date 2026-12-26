@@ -160,7 +160,7 @@ $sadanalytics_rate_delta = static function ( $sadanalytics_provider_type, $sadan
 	return sadanalytics_render_delta( array(
 		'current'     => isset( $sadanalytics_rate['current'] ) ? $sadanalytics_rate['current'] : null,
 		'baseline'    => isset( $sadanalytics_rate['baseline'] ) ? $sadanalytics_rate['baseline'] : null,
-		'is_currency' => false,
+		'is_rate'     => true,
 		'good_up'     => true,
 		// Composite key so SadAnalytics_Ajax_Handler::handle_get_hero_compare()'s single
 		// $deltas map (and the existing generic JS swap loop) can target this

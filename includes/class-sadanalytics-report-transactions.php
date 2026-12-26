@@ -343,7 +343,7 @@ class SadAnalytics_Report_Transactions extends SadAnalytics_Report {
 
 		$gross   = (int) $money['gross'];
 		$refunds = (int) $money['refunds'];
-
+		// Net subtracts two converted sums; the table's Grand total converts the net, so the two can be a cent per foreign currency apart.
 		return array(
 			array( 'label' => __( 'Gross', 'sad-subscription-analytics' ), 'tip' => 'gross-revenue', 'value' => sadanalytics_format_currency( $gross, $cur ) ),
 			array( 'label' => __( 'Refunds', 'sad-subscription-analytics' ), 'tip' => 'refunds', 'value' => sadanalytics_format_currency( $refunds, $cur ) ),

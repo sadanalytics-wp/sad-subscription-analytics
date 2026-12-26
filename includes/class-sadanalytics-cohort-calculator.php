@@ -23,9 +23,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   - Sticky denominator: `subscribers_start` is written once and never overwritten.
  *     The UPSERT updates only `subscribers_retained`, `retention_rate`, `updated_at`.
  *   - Cohort scope: only customers whose first successful payment is in month M AND
- *     who have at least one subscription whose `started_at` is on or before that
- *     first payment count. This excludes one-off product buyers who later
- *     subscribed; they are booked into the subscription-start month instead.
+ *     who have at least one subscription started by then count, FIRST_CHARGE_LEAD_DAYS
+ *     of slack included. This excludes one-off product buyers who later subscribed.
+ *   - A customer who subscribed before the stored history began is in no cohort: their
+ *     first stored payment is not their first (@since 1.3.5).
  *   - Native + detected subscriptions both count (matches Phase 11 active_subscribers).
  *   - M0 retention is 100% by definition.
  *   - Future-period rows are inserted with NULL `subscribers_retained` and become
@@ -62,6 +63,27 @@ class SadAnalytics_Cohort_Calculator {
 	 * @since 1.0.0
 	 */
 	const RETENTION_PERIODS = array( 0, 1, 3, 6, 12 );
+
+	/**
+	 * How long before the subscription starts its first charge may be recorded, in days.
+	 * Some membership plugins charge the card first and create the subscription next.
+	 *
+	 * @since 1.3.5
+	 */
+	const FIRST_CHARGE_LEAD_DAYS = 1;
+
+	/**
+	 * Which rule decides who is in a cohort: the plugin version that last changed it.
+	 *
+	 * A half-finished run stores its counts between slices (see cohort_batch()), and a
+	 * stored cohort size is never overwritten. Change this with the rule, so that a run
+	 * started before an update counts again instead of storing sizes by the old rule. That
+	 * is all it does: the sizes already stored need clearing too, as migrate_1_20() in
+	 * SadAnalytics_Activator does.
+	 *
+	 * @since 1.3.5
+	 */
+	const MEMBERSHIP_RULE = '1.3.5';
 
 	/**
 	 * Number of trailing months to compute cohorts for.
@@ -210,6 +232,8 @@ class SadAnalytics_Cohort_Calculator {
 	 * converges.
 	 *
 	 * @since 1.2.31
+	 * @since 1.3.5 A run whose carried counts were made by another MEMBERSHIP_RULE
+	 *               starts again from the first month.
 	 * @param int   $provider_id Provider row id.
 	 * @param int   $cursor      Index into the carried month list (0 to start).
 	 * @param float $deadline    microtime(true) wall-clock deadline.
@@ -217,11 +241,13 @@ class SadAnalytics_Cohort_Calculator {
 	 * @return array{done:bool,cursor:int,carry:array}
 	 */
 	public function cohort_batch( int $provider_id, int $cursor, $deadline, array $carry ): array {
-		// FIRST SLICE ONLY: resolve the matrix and freeze the run's clock.
+		// FIRST SLICE ONLY (or a run carried over from another MEMBERSHIP_RULE;
+		// 1.3.4 stored true here): resolve the matrix and freeze the run's clock.
 		// $today / $now must also be carried -- build_cohort_rows() takes
 		// them, and a run that straddled midnight would otherwise mature a
 		// period halfway through and produce rows a one-shot run never would.
-		if ( empty( $carry['captured'] ) ) {
+		if ( self::MEMBERSHIP_RULE !== ( $carry['captured'] ?? null ) ) {
+			$cursor      = 0;
 			$matrix_rows = $this->fetch_cohort_matrix( $provider_id );
 			// fetch_cohort_matrix() returns a plain, month-ORDERED list, NOT
 			// keyed by cohort_month (its docblock was corrected to say so --
@@ -232,7 +258,7 @@ class SadAnalytics_Cohort_Calculator {
 			$months = array_column( $matrix_rows, 'cohort_month' );
 			$matrix = array_combine( $months, $matrix_rows );
 			$carry  = array(
-				'captured' => true,
+				'captured' => self::MEMBERSHIP_RULE,
 				'matrix'   => $matrix,
 				'months'   => $months,
 				'today'    => gmdate( 'Y-m-d' ),
@@ -330,7 +356,8 @@ class SadAnalytics_Cohort_Calculator {
 	 * the retained-customer count at each of the four measured periods
 	 * (M1/M3/M6/M12). The inner derived table identifies cohort customers
 	 * via the locked rule — first successful payment in window AND a
-	 * subscription whose `started_at` is on or before that first payment.
+	 * subscription started by then (FIRST_CHARGE_LEAD_DAYS of slack included),
+	 * leaving out customers who subscribed before the stored history began.
 	 *
 	 * The EXISTS subquery lives inside HAVING so it can reference
 	 * MIN(p.payment_date) from the outer aggregation; MySQL evaluates HAVING
@@ -358,21 +385,25 @@ class SadAnalytics_Cohort_Calculator {
 	 *               time: it is what led cohort_batch()'s carry to be built on
 	 *               array_keys() instead, which silently zeroed
 	 *               revenue_retained until a pre-existing test caught it.
+	 * @since 1.3.5  Leaves out customers older than the stored history, and counts
+	 *               one whose first charge came just before their subscription.
 	 * @param int $provider_id Provider row ID.
 	 * @return array<int, array<string, string>> Sequential list of rows, ordered by cohort_month ascending. NOT keyed by cohort_month.
 	 */
 	private function fetch_cohort_matrix( int $provider_id ): array {
 		global $wpdb;
 
-		$earliest = $this->earliest_cohort_month();
+		$earliest       = $this->earliest_cohort_month();
+		$before_history = SadAnalytics_List_Sql::started_before_history_subquery();
 
 		// The derived table `a` (the cohort anchor, the rule in the docblock) came from
 		// cohort_anchor_derived_sql() until 1.3.2, which had this statement as its only
 		// caller (a static SQL check cannot see inside SQL a method returns). Its
 		// placeholders, in order: the payments table, the provider id, the succeeded
-		// status, the earliest month, the subscriptions table and the provider id; then
-		// the outer join's subscriptions table and provider id. Pinned by
+		// status, the earliest month, the subscriptions table, the provider id and the
+		// lead days; then the outer join's subscriptions table and provider id. Pinned by
 		// Test_SQL_Seams_Readers::test_the_cohort_matrix_binds_each_placeholder_to_its_value().
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$before_history} is SadAnalytics_List_Sql::started_before_history_subquery(), the shared rule for who was already a customer, kept as one definition; the statement's own tables and values are placeholders.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
@@ -398,12 +429,13 @@ class SadAnalytics_Cohort_Calculator {
 			     FROM %i p
 			     WHERE p.provider_id = %d AND p.customer_id IS NOT NULL
 			       AND p.is_refunded = 0 AND p.status = %s
+			       AND p.customer_id NOT IN ( SELECT bh.customer_id FROM {$before_history} bh )
 			     GROUP BY p.customer_id
 			     HAVING DATE_FORMAT( MIN( p.payment_date ), '%%Y-%%m' ) >= %s
 			        AND EXISTS (
 			            SELECT 1 FROM %i s
 			            WHERE s.customer_id = p.customer_id AND s.provider_id = %d
-			              AND s.started_at <= MIN( p.payment_date )
+			              AND s.started_at <= DATE_ADD( MIN( p.payment_date ), INTERVAL %d DAY )
 			        )
 			 ) a
 				 INNER JOIN %i s
@@ -417,11 +449,13 @@ class SadAnalytics_Cohort_Calculator {
 				$earliest,
 				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id,
+				self::FIRST_CHARGE_LEAD_DAYS,
 				SadAnalytics_DB_Helper::table( 'subscriptions' ),
 				$provider_id
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		// get_results() returns null on DB error; array_column() on null would
 		// TypeError under PHP 8, so coalesce to an empty array here.

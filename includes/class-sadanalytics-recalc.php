@@ -15,9 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Generic per-provider deferred-recalc engine. Any code that writes a
  * provider's rows outside a sync can enqueue it. SadAnalytics_Core::init_hooks()
- * registers self::RECALC_HOOK at boot; SadAnalytics_Metrics_Calculator's
- * detected-subscription write-backs and SadAnalytics_Ajax_Handler's settings
- * save enqueue it.
+ * registers self::RECALC_HOOK and self::RECALC_ALL_CRON_HOOK at boot;
+ * SadAnalytics_Metrics_Calculator's detected-subscription write-backs and
+ * SadAnalytics_Ajax_Handler's settings save enqueue it, and the activator's DB 1.20
+ * step does through the WP-Cron event.
  *
  * @since 1.3.0
  */
@@ -33,6 +34,16 @@ class SadAnalytics_Recalc {
 	 * @since 1.3.0
 	 */
 	const RECALC_HOOK = 'sadanalytics_manual_recalc';
+
+	/**
+	 * One-off WP-Cron hook that runs enqueue_active_providers().
+	 *
+	 * For code that runs where Action Scheduler may not be ready, as in a database
+	 * upgrade: WP-Cron can be scheduled at any point of a request.
+	 *
+	 * @since 1.3.5
+	 */
+	const RECALC_ALL_CRON_HOOK = 'sadanalytics_recalc_all';
 
 	/**
 	 * Schedule a provider's metrics/cohort recalc (async via Action Scheduler,
@@ -58,15 +69,34 @@ class SadAnalytics_Recalc {
 	}
 
 	/**
+	 * Schedule a recalc for every active provider, closed months of the comparison
+	 * series included: whatever calls this has moved every figure. Also the callback of
+	 * self::RECALC_ALL_CRON_HOOK.
+	 *
+	 * @since 1.3.5
+	 * @return void
+	 */
+	public static function enqueue_active_providers(): void {
+		$manager = sadanalytics()->provider_manager;
+		foreach ( $manager ? $manager->get_active_provider_ids() : array() as $provider_id ) {
+			SadAnalytics_Comparable_History::require_full_rebuild( $provider_id );
+			self::enqueue_recalc( $provider_id );
+		}
+	}
+
+	/**
 	 * Recompute metrics + cohorts for a provider. RECALC_HOOK runs it, or
 	 * enqueue_recalc() calls it inline when Action Scheduler is unavailable.
 	 * Cohorts are invoked explicitly via
 	 * SadAnalytics_Cohort_Calculator::on_metrics_calculated() right after the metrics
 	 * pass (the auto-listener was removed in the async post-sync migration).
-	 * Also republishes the stored combined dashboard values, so a recalc
-	 * refreshes the cross-provider figures the dashboard reads.
+	 * Also runs the comparison series' stage and republishes the stored combined
+	 * dashboard values. That stage rebuilds the current month only, unless its daily
+	 * rebuild of every month is due (require_full_rebuild() makes it due).
 	 *
 	 * @since 1.3.0
+	 * @since 1.3.5 Runs the comparison series' stage too, which waited for the next sync,
+	 *              and loads the history inputs once for both passes that read them.
 	 * @param int $provider_id Provider ID.
 	 * @return void
 	 */
@@ -76,8 +106,10 @@ class SadAnalytics_Recalc {
 			return;
 		}
 		( new SadAnalytics_User_Matcher() )->match_all( $provider_id );
-		( new SadAnalytics_Metrics_Calculator() )->calculate_all( $provider_id );
+		$inputs = SadAnalytics_Metrics_Calculator::load_history_inputs( $provider_id );
+		( new SadAnalytics_Metrics_Calculator() )->calculate_all( $provider_id, $inputs );
 		SadAnalytics_Cohort_Calculator::on_metrics_calculated( $provider_id );
+		SadAnalytics_Comparable_History::run_stage( $provider_id, $inputs );
 		SadAnalytics_Metrics_Calculator::publish_combined_dashboard_metrics( sadanalytics_get_majority_currency() );
 		SadAnalytics_Report_Cache::bump_version();
 	}

@@ -47,7 +47,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div class="sadanalytics-drawer-email"><%- data.customer.email %></div>
 			<div class="sadanalytics-drawer-provider-row">
 				<# if ( data.customer.provider_type ) { #>
-					<span class="sadanalytics-provider-mark sadanalytics-pv-<%- data.customer.provider_type %>" title="<%- data.customer.provider_type %>">
+					<span class="sadanalytics-provider-mark sadanalytics-pv-<%- data.customer.provider_type %>" title="<%- data.customer.provider_name %>">
 						<%- data.customer.provider_type.charAt(0).toUpperCase() %>
 					</span>
 				<# } #>
@@ -284,13 +284,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<# } #>
 		<# if ( data.customer.provider_customer_url ) { #>
 			<a class="sadanalytics-drawer-footer-link" href="<%- data.customer.provider_customer_url %>" target="_blank" rel="noopener noreferrer">
-				<?php
-				// The provider name is a client-side template token, so it must stay
-				// a literal <%- %> placeholder. Wrapping it in esc_html()/sprintf()
-				// would escape the `<` to &lt; at PHP render time and break the
-				// underscore escape delimiter, so keep the label static + the token raw.
-				echo esc_html__( 'Open in', 'sad-subscription-analytics' );
-				?> <%- data.customer.provider_type %> &#8599;
+				<?php /* translators: %1$s: the payment provider's name. */ ?>
+				<%- '<?php echo esc_js( __( 'Open in %1$s', 'sad-subscription-analytics' ) ); ?>'.replace( '%1$s', data.customer.provider_name ) %> &#8599;
 			</a>
 		<# } #>
 	</div>

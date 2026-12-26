@@ -511,9 +511,9 @@ class SadAnalytics_Admin {
 	 *
 	 * This exists because its caller re-ran the query on every SadAnalytics admin page load
 	 * FROM DAY 7 UNTIL THE NOTICE IS DISMISSED. (Not "the whole life of the
-	 * install" -- maybe_show_review_notice() has four cheap early returns in front
-	 * of it: not a SadAnalytics page, already dismissed, no activation stamp, and fewer
-	 * than 7 days active.)
+	 * install" -- maybe_show_review_notice() has cheap early returns in front of
+	 * it: not a SadAnalytics page, a person who cannot manage SadAnalytics, already
+	 * dismissed, no activation stamp, and fewer than 7 days active.)
 	 *
 	 * ⚠ THE FACT OUTLIVES ITS EVIDENCE, DELIBERATELY. SadAnalytics_Sync_Manager's
 	 * retention sweep deletes rows in TERMINAL_STATUSES, which includes
@@ -562,11 +562,18 @@ class SadAnalytics_Admin {
 	/**
 	 * Display the review notice once after 7 days of use and one completed sync.
 	 *
+	 * The dismissal is one option for the whole site, so only a person who can
+	 * manage SadAnalytics sees the notice, as with the notices in admin_notices().
+	 * admin-shell.js stores it for the Dismiss link and for the X that WordPress
+	 * adds; without JavaScript the link reaches handle_dismiss_review_get().
+	 *
 	 * @since 1.0.0
+	 * @since 1.3.5 Shown only to people who can manage SadAnalytics; the Dismiss link
+	 *              opens the current page instead of the WordPress Dashboard.
 	 * @return void
 	 */
 	public function maybe_show_review_notice(): void {
-		if ( ! $this->is_sadanalytics_page() ) {
+		if ( ! $this->is_sadanalytics_page() || ! SadAnalytics_Access::current_user_can_manage() ) {
 			return;
 		}
 
@@ -589,7 +596,7 @@ class SadAnalytics_Admin {
 		}
 
 		$dismiss_url = wp_nonce_url(
-			add_query_arg( 'sadanalytics_dismiss_review', '1', admin_url() ),
+			add_query_arg( 'sadanalytics_dismiss_review', '1' ),
 			'sadanalytics_dismiss_review'
 		);
 		?>
@@ -608,6 +615,7 @@ class SadAnalytics_Admin {
 	 * Handle GET-based review notice dismissal for JS-disabled browsers.
 	 *
 	 * @since 1.0.0
+	 * @since 1.3.5 Returns to the page the link was on, without the leftover nonce.
 	 * @return void
 	 */
 	public function handle_dismiss_review_get(): void {
@@ -619,7 +627,7 @@ class SadAnalytics_Admin {
 			return;
 		}
 		update_option( self::OPTION_REVIEW_DISMISSED, 1 );
-		wp_safe_redirect( remove_query_arg( 'sadanalytics_dismiss_review' ) );
+		wp_safe_redirect( remove_query_arg( array( 'sadanalytics_dismiss_review', '_wpnonce' ) ) );
 		exit;
 	}
 

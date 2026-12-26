@@ -138,12 +138,10 @@ $sadanalytics_report_url = add_query_arg(
 		</div>
 		<p class="sadanalytics-flow-formula sadanalytics-u-muted"><?php esc_html_e( 'Net new MRR = New Customers MRR + Reactivation + Expansion − Contraction − Churn', 'sad-subscription-analytics' ); ?></p>
 		<?php
-		// The snapshot-vs-movement reconciliation residual ("Unattributed") is shown
-		// on the Revenue report, where the monthly table gives it context. On this
-		// single-period dashboard band it is mostly the basis difference between the
-		// raw monthly-amount opening and the official MRR snapshot (trials, paused,
-		// discounts), so it is intentionally not surfaced here. The value is still in
-		// the cached flow payload ('mv_unattributed') for anyone who needs it.
+		// The part of the MRR change these movements do not show ("Adjustments") is on
+		// the Revenue report, where each month's Ending MRR gives it context, so it is
+		// intentionally not surfaced here. The value is still in the cached flow payload
+		// ('mv_unattributed') for anyone who needs it.
 		?>
 	</div>
 </section>

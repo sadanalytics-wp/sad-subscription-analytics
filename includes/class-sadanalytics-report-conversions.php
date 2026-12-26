@@ -278,13 +278,13 @@ class SadAnalytics_Report_Conversions extends SadAnalytics_Report {
 	 * Summary strip: the two conversion-rate cards (recomputed cross-provider over
 	 * the selected range, matching the dashboard panel) + the in-range count.
 	 *
-	 * $precomputed_total lets a caller that already ran the base class's
-	 * count_in_range() (e.g. SadAnalytics_Ajax_Handler::query_report(), which needs the
-	 * same in-range count for the list's own total via needs_total_for_summary())
-	 * pass it straight in, so the UNION-ALL derived table in from_sql() is not
-	 * materialized a second time for this one card (B4.2). When omitted,
-	 * count_in_range() still runs internally so every other caller (unit tests,
-	 * a report rendered standalone) is unaffected.
+	 * $precomputed_total lets a caller that already holds column_totals() (e.g.
+	 * SadAnalytics_Ajax_Handler::query_report(), which reads them before the summary
+	 * because of needs_total_for_summary() and prints them under the table) pass
+	 * their count straight in, so the UNION-ALL derived table in from_sql() is not
+	 * materialized a second time for this one card (B4.2). When omitted, the count
+	 * is read here, for every other caller (unit tests, a report rendered
+	 * standalone).
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.16 Accepts optional $precomputed_total (B4.2).
@@ -293,7 +293,7 @@ class SadAnalytics_Report_Conversions extends SadAnalytics_Report {
 	 * @param string   $end               'Y-m-d'.
 	 * @param mixed    $unused_rows       Unused; positional slot shared with
 	 *                                    reports whose summary() takes precomputed rows.
-	 * @param int|null $precomputed_total Pre-computed count_in_range() result, or null to compute it here.
+	 * @param int|null $precomputed_total column_totals()' count for the same filters and range, or null to read it here.
 	 * @return array<int,array>
 	 */
 	public function summary( array $filters, $start, $end, $unused_rows = null, $precomputed_total = null ) {
@@ -324,12 +324,10 @@ class SadAnalytics_Report_Conversions extends SadAnalytics_Report {
 	}
 
 	/**
-	 * Fold the list's own in-range COUNT into this report's summary card
-	 * instead of running a second COUNT against the UNION-ALL derived table
-	 * (B4.2). Filters + range are identical to the list's WHERE, and from_sql()
-	 * ignores its $group_dimension argument entirely (see its docblock), so
-	 * the base class's group-independent count_in_range() is exactly the same
-	 * query the list's total-rows COUNT would run.
+	 * The "Trial conversions in range" card shows how many rows the table has, so it
+	 * takes the count of the table's totals (SadAnalytics_Report::column_totals())
+	 * instead of reading the UNION-ALL derived table once more (B4.2). They cover
+	 * the same filters and range, and the count is the same whatever the grouping.
 	 *
 	 * @since 1.2.16
 	 * @return bool
@@ -441,9 +439,4 @@ class SadAnalytics_Report_Conversions extends SadAnalytics_Report {
 		}
 		return $card;
 	}
-
-	// count_in_range() is inherited from SadAnalytics_Report: build_where() + from_sql()
-	// + count_expression() (default COUNT(*)) is exactly the query this report
-	// used to define locally, now shared so query_report() can precompute it
-	// once and reuse it for the list's own total (B4.2, needs_total_for_summary()).
 }

@@ -4,7 +4,7 @@ Subscription analytics for WordPress. Connect your payment provider once and Sad
 
 SadAnalytics reads your data on a background schedule and stores pre calculated results, so your dashboards load instantly and your site's front end is never touched.
 
-- **Version:** 1.3.4
+- **Version:** 1.3.5
 - **Requires WordPress:** 6.9 or higher
 - **Requires PHP:** 7.4 or higher
 - **Database:** MySQL 5.7+ or MariaDB 10.2+
@@ -51,18 +51,18 @@ SadAnalytics reads your data on a background schedule and stores pre calculated 
 
 ---
 
-## SadAnalytics Pro
+## Sad Subscription Analytics Pro
 
-SadAnalytics Pro is a separate paid plugin. It adds CSV export, an upcoming payments report, manual payments, access control and membership-plugin connectors:
+Sad Subscription Analytics Pro is a separate paid plugin. It adds CSV export, an upcoming payments report, manual payments, access control and membership-plugin connectors:
 
 - **CSV export** on the Customers, Subscriptions and Transactions lists and on every report except Cohorts, so you can open your numbers in a spreadsheet.
 - **Upcoming payments report:** what's due, what's overdue and what's coming, across all your sources.
-- **Access control:** choose who can see SadAnalytics, with view-only access for people who aren't administrators. Without SadAnalytics Pro, every administrator can see SadAnalytics.
+- **Access control:** choose who can see SadAnalytics, with view-only access for people who aren't administrators. Without Sad Subscription Analytics Pro, every administrator can see SadAnalytics.
 - **Paid Memberships Pro connector:** brings in members who pay offline, by check or by bank transfer, so that revenue counts alongside your Stripe data. Orders paid by card through Stripe are left out, because they already arrive through your Stripe connection, so nothing is counted twice. Imported members show up under their own source, PMPro Offline, with its own option in the Source filter on the Customers, Subscriptions and Transactions lists and on Upcoming Payments.
-- **WooCommerce Subscriptions connector (coming soon):** next in line after Paid Memberships Pro. It will read your subscriptions straight from WooCommerce, so a new subscriber counts from their first payment instead of their third.
+- **WooCommerce Subscriptions connector (planned, no date yet):** it would read your subscriptions straight from WooCommerce, so a new subscriber would count from their first payment instead of their third.
 - **Manual payments:** record subscriptions and one-off sales by hand, mark renewals paid, or import many at once from a CSV file, so bank transfers and invoices count too.
 
-SadAnalytics Pro comes with a 30-day money-back guarantee. Buy it at https://sadanalytics.com/pricing/, then download it and upload it under Plugins, Add New Plugin. When you activate your SadAnalytics Pro licence, Freemius, which handles the licence, connects this plugin to your Freemius account too (see Privacy and data below). If a licence lapses, your numbers stay live and the sync keeps running. SadAnalytics Pro users also get email support.
+Sad Subscription Analytics Pro comes with a 30-day money-back guarantee. Buy it at https://sadanalytics.com/pricing/, then download it and upload it under Plugins, Add Plugin. When you activate your Sad Subscription Analytics Pro license, Freemius, which handles the license, connects this plugin to your Freemius account too (see Privacy and data below). If a license lapses, your numbers stay live and the sync keeps running. Sad Subscription Analytics Pro users also get email support.
 
 ---
 
@@ -79,7 +79,7 @@ The bundled Stripe SDK is namespace isolated, so SadAnalytics can run alongside 
 
 ## Installation
 
-1. Download the release ZIP from https://sadanalytics.com/download/ and upload it under Plugins, Add New Plugin, Upload Plugin, or unpack it into `wp-content/plugins/`, which creates the `sad-subscription-analytics` folder. Use that release ZIP rather than the ZIP from GitHub's "Download ZIP" button, which unpacks into a folder with a different name.
+1. Download the release ZIP from https://sadanalytics.com/download/ and upload it under Plugins, Add Plugin, Upload Plugin, or unpack it into `wp-content/plugins/`, which creates the `sad-subscription-analytics` folder. Use that release ZIP rather than the ZIP from GitHub's "Download ZIP" button, which unpacks into a folder with a different name.
 2. Activate it. SadAnalytics creates its database tables on activation and keeps their **structure** up to date automatically on later updates. Provider data already synced (customers, subscriptions, payments, invoices) is not re-derived, so an accuracy fix in a later version applies to newly synced data. A few upgrades backfill internal bookkeeping columns.
 3. Open **SadAnalytics** in the admin menu. On first run, Freemius's opt-in screen appears first; opt in or skip it (SadAnalytics works the same either way), and the onboarding wizard opens.
 
@@ -102,7 +102,7 @@ SadAnalytics talks to these outside services:
 - **Stripe**, your payment provider, to read your billing data with the key you enter. [Terms](https://stripe.com/legal/ssa), [Privacy Policy](https://stripe.com/privacy).
 - **freecurrencyapi.com**, only if your site bills in more than one currency and you add a key in Settings: SadAnalytics sends the key and your primary currency code, and gets exchange rates back. [Terms](https://freecurrencyapi.com/terms-of-service/), [Privacy Policy](https://freecurrencyapi.com/privacy-policy/).
 - **Sentry**, the plugin developer's error tracker, for diagnostic error reports (below). [Terms](https://sentry.io/terms/), [Privacy Policy](https://sentry.io/privacy/).
-- **Freemius**, which powers an opt-in screen. If you skip it, Freemius receives nothing from this plugin until you opt in later or activate SadAnalytics Pro with the key from your purchase. That connects this plugin to Freemius under the account you bought it with: Freemius then receives this plugin's version, the Freemius code's version and whether the plugin is active, with your site's web address, title, language and WordPress and PHP versions. If you had not yet answered the opt-in screen, it also receives what an opt-in sends, including the list of your plugins and themes. If you opt in, Freemius receives your site's basic details (web address and title, WordPress and PHP versions, language), SadAnalytics' version, the Freemius code's version, whether SadAnalytics is active, your WordPress user's name and email, and, unless you switch it off, the list of your plugins and themes. It never receives the billing data SadAnalytics stores. You can skip the opt-in, and SadAnalytics works the same. Once this plugin is connected, you can change what it shares with the Opt Out or Opt In link under Sad Subscription Analytics on the Plugins page, or disconnect the site from your account page, which Settings, Diagnostics links to. [Terms](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/).
+- **Freemius**, which powers an opt-in screen. If you skip it, Freemius receives nothing from this plugin until you opt in later or activate Sad Subscription Analytics Pro with the key from your purchase. That connects this plugin to Freemius under the account you bought it with: Freemius then receives this plugin's version, the Freemius code's version and whether the plugin is active, with your site's web address, title, language and WordPress and PHP versions. If you had not yet answered the opt-in screen, it also receives what an opt-in sends, including the list of your plugins and themes. If you opt in, Freemius receives your site's basic details (web address and title, WordPress and PHP versions, language), SadAnalytics' version, the Freemius code's version, whether SadAnalytics is active, your WordPress user's name and email, and, unless you switch it off, the list of your plugins and themes. It never receives the billing data SadAnalytics stores. You can skip the opt-in, and SadAnalytics works the same. Once this plugin is connected, you can change what it shares with the Opt Out or Opt In link under Sad Subscription Analytics on the Plugins page, or disconnect the site from your account page, which Settings, Diagnostics links to. [Terms](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/).
 
 Requests to freecurrencyapi.com and Sentry also carry your site's web address and WordPress version, which WordPress adds by default; requests to Freemius carry your site's web address, which the bundled Freemius code adds.
 

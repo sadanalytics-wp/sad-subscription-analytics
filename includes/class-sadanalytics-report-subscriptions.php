@@ -394,14 +394,8 @@ class SadAnalytics_Report_Subscriptions extends SadAnalytics_Report {
 			$cancelled_count += (int) $r['cancelled_count'];
 		}
 
-		// Convert per-currency MRR subtotals to the majority currency.
-		// The card uses convert_summary_rows(), which converts the per-currency
-		// GROUP subtotal once: round(SUM(native_cents) / rate). This is the more
-		// precise method. The table footer converts PER ROW
-		// (round(cents/rate) per row, then SUM). On multi-currency sites with 2+
-		// rows in the same foreign currency the card may differ from the footer
-		// by a sub-cent-per-group rounding epsilon. This difference is intentional
-		// and accepted (I1).
+		// Per-currency MRR subtotals, each converted once, as the table's totals are
+		// (SadAnalytics_Report::column_totals()).
 		$money = $this->convert_summary_rows( (array) $rows, array( 'mrr' ) );
 
 		return array(

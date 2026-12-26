@@ -3,7 +3,7 @@
  * Plugin Name:       Sad Subscription Analytics
  * Plugin URI:        https://sadanalytics.com
  * Description:       MRR, churn, LTV and cohorts for your subscription business, right inside WordPress.
- * Version:           1.3.4
+ * Version:           1.3.5
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Sadik Bhimani
@@ -175,13 +175,18 @@ if ( ! defined( 'WP_TESTS_DOMAIN' ) && ! function_exists( 'sadanalytics_fs' ) ) 
  * than being read as "nothing to do", so the stored version stays unbumped
  * and the step retries. See SadAnalytics_Activator::migrate_1_19().
  *
+ * v1.20 (cohort membership, 1.3.5): no schema change. 1.3.5 changed which
+ * customers belong to a cohort, and a stored cohort size is never overwritten,
+ * so this step deletes the stored cohorts once and queues the recalculation
+ * that rebuilds them. See SadAnalytics_Activator::migrate_1_20().
+ *
  * ⚠ THIS LIST IS A SECOND COPY. docs/reference.md carries the same account and
  * is the stated authority on technical facts -- but it is NOT tracked in this
  * repository, so it cannot simply be pointed at from here. Whichever is edited,
  * edit both: this list silently stopped at v1.18 while the constant below read
  * 1.19, and that is what two copies cost.
  */
-define( 'SADANALYTICS_DB_VERSION', '1.19' );
+define( 'SADANALYTICS_DB_VERSION', '1.20' );
 
 /**
  * Pricing-logic version (Part 2 — launch correctness hardening).
@@ -390,7 +395,7 @@ if ( file_exists( SADANALYTICS_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
  * plugin from loading. A plugin that extends this one can check it before using
  * this plugin's classes.
  */
-define( 'SADANALYTICS_VERSION', '1.3.4' );
+define( 'SADANALYTICS_VERSION', '1.3.5' );
 
 /**
  * Load the autoloader.

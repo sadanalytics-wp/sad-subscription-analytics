@@ -366,14 +366,17 @@ final class SadAnalytics_Core {
 
         // Stage 1.5.1 — bump the report cache version after every completed sync
         // so all report transients invalidate at once (the version is folded into
-        // every cache key). Priority 30: after metrics (10) and user-matching (20),
-        // so caches rebuild against fresh snapshots.
+        // every cache key). The hook fires after the last post-sync stage, so
+        // caches rebuild against fresh snapshots.
         add_action( 'sadanalytics_sync_completed', array( 'SadAnalytics_Report_Cache', 'bump_version' ), 30, 2 );
 
-        // Stage 1.5.2 — async recalc of a provider's metrics + cohorts, queued by
-        // SadAnalytics_Recalc::enqueue_recalc(). Registered
+        // Stage 1.5.2 — async recalc of a provider's metrics, cohorts and comparison
+        // series, queued by SadAnalytics_Recalc::enqueue_recalc(). Registered
         // unconditionally (Action Scheduler runs without admin context).
         add_action( SadAnalytics_Recalc::RECALC_HOOK, array( 'SadAnalytics_Recalc', 'recalc' ), 10, 1 );
+        // WP-Cron: the one-off that queues it for every active provider after a
+        // database upgrade.
+        add_action( SadAnalytics_Recalc::RECALC_ALL_CRON_HOOK, array( 'SadAnalytics_Recalc', 'enqueue_active_providers' ), 10, 0 );
 
         // Register AJAX handlers (checks permissions internally; safe to hook unconditionally).
         SadAnalytics_Ajax_Handler::init();

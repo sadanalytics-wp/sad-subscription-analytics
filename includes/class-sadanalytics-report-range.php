@@ -408,19 +408,53 @@ class SadAnalytics_Report_Range {
 	 * order still follows the site ("Oct 16, 2024 – Oct 16, 2025", or
 	 * "16 Oct 2024 – 16 Oct 2025").
 	 *
+	 * A range from the "All time" floor, or from before it, as the comparison window of
+	 * "All time" is, names only its end ("Up to Oct 16, 2025"): nobody chose the floor,
+	 * and nothing happened on it.
+	 *
 	 * @since 1.3.0
+	 * @since 1.3.5 "Up to" for a range from the "All time" floor.
 	 * @param string $start 'Y-m-d'.
 	 * @param string $end   'Y-m-d'.
 	 * @return string
 	 */
 	public static function short_label( $start, $end ) {
 		$fmt = self::short_date_format();
+		if ( self::starts_at_floor( $start ) ) {
+			/* translators: %s: range end date, with a short month name. The range is "All time", so it has no start date. */
+			return sprintf( _x( 'Up to %s', 'short date range label', 'sad-subscription-analytics' ), date_i18n( $fmt, strtotime( $end . ' UTC' ) ) );
+		}
 		return sprintf(
 			/* translators: 1: range start date 2: range end date, both with short month names */
 			_x( '%1$s – %2$s', 'short date range label', 'sad-subscription-analytics' ),
 			date_i18n( $fmt, strtotime( $start . ' UTC' ) ),
 			date_i18n( $fmt, strtotime( $end . ' UTC' ) )
 		);
+	}
+
+	/**
+	 * Whether a range starts at the "All time" floor, or before it: a start that is no
+	 * date of its own, only "from the first data".
+	 *
+	 * @since 1.3.5
+	 * @param string $start 'Y-m-d'.
+	 * @return bool
+	 */
+	public static function starts_at_floor( $start ) {
+		return $start <= self::ALL_TIME_START;
+	}
+
+	/**
+	 * The start date a page shows or links to for a range: none for "All time", whose
+	 * start is the floor and not a date.
+	 *
+	 * @since 1.3.5
+	 * @param string $preset One of PRESET_*.
+	 * @param string $start  'Y-m-d', or ''.
+	 * @return string
+	 */
+	public static function shown_start( $preset, $start ) {
+		return self::PRESET_ALL_TIME === $preset ? '' : $start;
 	}
 
 	/**

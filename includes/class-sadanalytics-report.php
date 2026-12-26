@@ -80,10 +80,11 @@ abstract class SadAnalytics_Report {
 	 * Table-alias contract (so SadAnalytics_Report_Group fragments line up): use `s` for
 	 * subscriptions, `p` for payments, `pr` for providers, `c` for customers.
 	 *
-	 * Fan-out warning: if a JOIN here is 1:N relative to the row entity (e.g.
-	 * joining payments onto a customer/subscription row), the default
-	 * `count_expression()` of COUNT(*) will over-count. Such reports MUST
-	 * override count_expression() (e.g. "COUNT(DISTINCT s.id)").
+	 * Fan-out warning: every JOIN here MUST give at most one row per row entity.
+	 * A 1:N join (e.g. payments onto a customer/subscription row) lists the entity
+	 * once per joined row, and column_totals() counts it and adds its amounts up
+	 * as many times. Overriding count_expression() corrects the count, not the
+	 * list or the sums: join a derived table that holds one row per entity.
 	 *
 	 * @since 1.1.0
 	 * @param string $group_dimension Resolved group dimension (may inform a join).
@@ -397,9 +398,10 @@ abstract class SadAnalytics_Report {
 	}
 
 	/**
-	 * SQL count expression for the total-rows query. Defaults to COUNT(*).
-	 * Reports whose from_sql() contains a 1:N join MUST override this with a
-	 * distinct count (e.g. "COUNT(DISTINCT s.id)") so pagination totals are right.
+	 * SQL count expression for column_totals(). Defaults to COUNT(*), which is
+	 * right for a from_sql() that gives one row per row entity (see its fan-out
+	 * warning). A distinct count (e.g. "COUNT(DISTINCT s.id)") changes the row
+	 * count only, never the listed rows or their sums.
 	 *
 	 * @since 1.1.0
 	 * @return string
@@ -409,39 +411,30 @@ abstract class SadAnalytics_Report {
 	}
 
 	/**
-	 * COUNT of rows matching $filters + range, built from this report's own
-	 * build_where() + from_sql() + count_expression() -- the exact same query
-	 * the list SELECT's total-rows COUNT runs. SadAnalytics_Ajax_Handler::query_report()
-	 * calls this ONCE per cold render (when needs_total_for_summary() is true)
-	 * and reuses the result for both summary()'s in-range count and the list's
-	 * own total, instead of materializing the FROM a second/third time (B4.2).
-	 * The GROUP_NONE dimension is passed to from_sql() because a plain COUNT
-	 * never needs a group-by SELECT fragment; override this method if a
-	 * report's from_sql() output actually varies by group dimension.
+	 * How many rows match $filters + range: column_totals()' count. For a summary()
+	 * that shows it and was not handed one; SadAnalytics_Ajax_Handler::query_report()
+	 * hands over the count of the totals it has read.
 	 *
 	 * @since 1.2.16
+	 * @since 1.3.5 Reads column_totals(), so the `sadanalytics_report_query_args`
+	 *              filter applies here too.
 	 * @param array  $filters Sanitised filters.
 	 * @param string $start   'Y-m-d' or ''.
 	 * @param string $end     'Y-m-d' or ''.
 	 * @return int
 	 */
 	public function count_in_range( array $filters, $start, $end ) {
-		global $wpdb;
-		list( $where, $args ) = $this->build_where( $filters, $start, $end );
-		$from                 = $this->from_sql( SadAnalytics_Report_Group::GROUP_NONE );
-		$sql                  = 'SELECT ' . $this->count_expression() . " {$from} WHERE 1=1 {$where}";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is this report's count_expression(), from_sql() and build_where() (the report framework): table names (SadAnalytics_DB_Helper::table() and core tables) and fixed fragments built from class constants, every value a placeholder bound by $args, except that Conversions' FROM inlines trial-role slugs from saved settings (each esc_sql( esc_like() )'d) and the capabilities meta key (esc_sql()'d) inside quotes.
-		return empty( $args ) ? (int) $wpdb->get_var( $sql ) : (int) $wpdb->get_var( $wpdb->prepare( $sql, $args ) );
+		return $this->column_totals( $filters, $start, $end, SadAnalytics_Report_Group::GROUP_NONE )['count'];
 	}
 
 	/**
 	 * Whether summary() needs the exact in-range row-count total (e.g. a
-	 * "records in range" card) that duplicates what the list query already
-	 * computes. When true, query_report() precomputes count_in_range() once
-	 * per cold render and passes it to summary() as its $precomputed_total
-	 * argument, then reuses the same value for the list's own total instead of
-	 * running a second COUNT (B4.2). Default false: most reports' summary()
-	 * cards read stored metrics/snapshots, not a live in-range COUNT.
+	 * "records in range" card) that duplicates what the table's totals already
+	 * hold. When true, query_report() reads column_totals() before summary(),
+	 * passes its count as the $precomputed_total argument, and reuses the same
+	 * totals for the table instead of running a second statement (B4.2). Default
+	 * false: most reports' summary() cards read stored metrics/snapshots, not a
+	 * live in-range COUNT.
 	 *
 	 * @since 1.2.16
 	 * @return bool
@@ -664,8 +657,8 @@ abstract class SadAnalytics_Report {
 
 	/**
 	 * Column keys flagged `sum => true` in columns(), in display order. Single source
-	 * of the "which columns are money totals" concept shared by the grouped table, the
-	 * collapsible accordion, and group_aggregates().
+	 * of the "which columns are money totals" concept shared by column_totals(),
+	 * row_totals() and the collapsible accordion.
 	 *
 	 * @since 1.2.22
 	 * @return string[]
@@ -681,120 +674,206 @@ abstract class SadAnalytics_Report {
 	}
 
 	/**
-	 * Per-group summary rows for a collapsible grouping (date buckets and tenure
-	 * bands): label, row count, and the true majority-currency total for EACH money
-	 * `sum` column across the whole group (not a page slice). Reuses the report's own
-	 * from/where + `sum` column expressions, so totals reconcile with the flat view
-	 * (signed refunds net identically). Applies the `sadanalytics_report_query_args` filter
-	 * (same as the flat list path) so a plugin scoping rows can't make the collapsed
-	 * total disagree with the expanded rows. Date groups are ordered by report
-	 * direction; other collapsible dimensions (e.g. tenure bands) use the dimension's
-	 * own fixed order. Capped at MAX_GROUPS. Powers the accordion only.
+	 * How many rows match $filters + range, and what each money `sum` column adds
+	 * up to over ALL of them, whichever page of the table is on screen: the figures
+	 * of the "Grand total" and "Subtotal" rows, and the count behind the page links.
 	 *
-	 * @since 1.2.22
+	 * One statement, over the report's own from/where and column expressions (the
+	 * ones the listed rows come from) and the `sadanalytics_report_query_args` filter
+	 * the list applies, so the totals always describe the rows the pages list.
+	 * count_expression() is evaluated per group and currency here and the parts
+	 * added up. Groups come in the order the collapsed accordion shows them.
+	 *
+	 * For a report that queries its rows (produces_rows()); row_totals() adds up
+	 * rows already at hand.
+	 *
+	 * @since 1.3.5
 	 * @param array  $filters Sanitised filters.
 	 * @param string $start   Range start 'Y-m-d' (or '').
 	 * @param string $end     Range end 'Y-m-d' (or '').
-	 * @param string $group   Dimension slug (is_collapsible_dimension() true).
-	 * @return array<int,array{grp_key:string,label:string,count:int,totals:array<string,int>,excluded:string[]}>
+	 * @param string $group   Resolved dimension slug ('' for none).
+	 * @return array See fold_totals().
 	 */
-	public function group_aggregates( array $filters, $start, $end, $group ) {
+	public function column_totals( array $filters, $start, $end, $group ) {
 		global $wpdb;
 
-		// Self-enforce the precondition: only collapsible dimensions are meaningful here.
-		if ( ! SadAnalytics_Report_Group::is_collapsible_dimension( $group, $this ) ) {
-			return array();
-		}
-
-		$grp = SadAnalytics_Report_Group::sql_fragment( $group, $this->range_basis(), $this );
-		if ( '' === $grp['select'] ) {
-			return array();
-		}
-
-		// EVERY money `sum` column + its select expression (Recovery has two).
-		$exprs    = $this->select_expressions();
-		$sum_keys = array();
-		foreach ( $this->sum_column_keys() as $k ) {
-			if ( isset( $exprs[ $k ] ) ) {
-				$sum_keys[ $k ] = $exprs[ $k ];
-			}
-		}
-		if ( empty( $sum_keys ) ) {
-			return array();
-		}
+		$exprs  = $this->select_expressions();
+		$grp    = SadAnalytics_Report_Group::sql_fragment( $group, $this->range_basis(), $this );
+		$select = ( '' !== $grp['select'] ) ? array( $grp['select'] ) : array();
 
 		// Per-row currency: reports exposing a 'currency' select expression fold per
-		// currency (all current date-grouping reports do). The `%s` branch is a
-		// defensive fallback for a hypothetical future report without one — it treats
-		// all amounts as majority, the SAME fallback table-grouped.php uses. The
-		// majority code is BOUND as a %s placeholder (never interpolated), since
-		// sadanalytics_get_majority_currency() passes through a public filter.
-		$currency = sadanalytics_get_majority_currency();
+		// currency (all current reports do). The `%s` branch is a defensive fallback
+		// for a hypothetical future report without one — it treats all amounts as
+		// majority, as row_totals() does. The majority code is BOUND as a %s
+		// placeholder (never interpolated), since sadanalytics_get_majority_currency()
+		// passes through a public filter.
 		$has_cur  = isset( $exprs['currency'] );
-		$cur_sql  = $has_cur ? '(' . $exprs['currency'] . ')' : '%s';
-
-		$sum_selects = array();
-		foreach ( $sum_keys as $k => $expr ) {
-			$sum_selects[] = 'SUM(' . $expr . ') AS sum_' . $k;  // $k is a code-defined column key (alnum/underscore).
+		$select[] = ( $has_cur ? '(' . $exprs['currency'] . ')' : '%s' ) . ' AS row_currency';
+		$select[] = $this->count_expression() . ' AS cnt';
+		foreach ( $this->sum_column_keys() as $k ) {
+			$select[] = 'SUM(' . $exprs[ $k ] . ') AS sum_' . $k;  // $k is a code-defined column key (alnum/underscore).
 		}
 
 		list( $where, $args ) = $this->build_where( $filters, $start, $end );
-		// Same extension point the flat list path applies (ajax-handler query_report).
+		// Same extension point the list applies (ajax-handler query_report).
 		list( $where, $args ) = apply_filters( 'sadanalytics_report_query_args', array( $where, $args ), $this->id(), $filters );
-		$from     = $this->from_sql( $group );
-		$order_by = SadAnalytics_Report_Group::is_date_dimension( $group, $this )
-			? SadAnalytics_Report_Group::group_order_by( $this->is_forward() )
-			: $grp['order_by'];
+		$from                 = $this->from_sql( $group );
 
-		$sql = "SELECT {$grp['select']}, {$cur_sql} AS row_currency, COUNT(*) AS cnt, " . implode( ', ', $sum_selects ) . "
+		$sql = 'SELECT ' . implode( ', ', $select ) . "
 			{$from} WHERE 1=1 {$where}
-			GROUP BY grp_key, grp_sort, row_currency
-			ORDER BY {$order_by}";
+			GROUP BY ";
+		if ( '' !== $grp['select'] ) {
+			// HEX(): the database's collation takes 'Gold' and 'gold' for one key;
+			// the table, which compares them in PHP, lists two groups.
+			$sql .= 'grp_key, HEX(grp_key), grp_sort, row_currency
+			ORDER BY ' . SadAnalytics_Report_Group::group_order_by( $this->is_forward() || ! SadAnalytics_Report_Group::is_date_dimension( $group, $this ) );
+		} else {
+			$sql .= 'row_currency';
+		}
 
 		// Placeholder order: the SELECT's %s (currency, when used) precedes the WHERE
 		// placeholders in the SQL string, so it binds first.
-		$prep_args = $has_cur ? $args : array_merge( array( $currency ), $args );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is SadAnalytics_Report_Group's sql_fragment() and group_order_by() and this report's select_expressions(), from_sql() and the WHERE the sadanalytics_report_query_args filter returns from build_where() (the report framework): table names and fixed fragments built from class constants, every value a placeholder bound by $prep_args, except that a select expression can carry mrr_contributing_sql()'s grace in days (an (int) cast) and Conversions' FROM inlines trial-role slugs from saved settings (each esc_sql( esc_like() )'d) and the capabilities meta key (esc_sql()'d) inside quotes.
+		$prep_args = $has_cur ? $args : array_merge( array( sadanalytics_get_majority_currency() ), $args );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is SadAnalytics_Report_Group's sql_fragment() and group_order_by() and this report's select_expressions(), count_expression(), from_sql() and the WHERE the sadanalytics_report_query_args filter returns from build_where() (the report framework): table names and fixed fragments built from class constants, every value a placeholder bound by $prep_args, except that a select expression can carry mrr_contributing_sql()'s grace in days (an (int) cast) and Conversions' FROM inlines trial-role slugs from saved settings (each esc_sql( esc_like() )'d) and the capabilities meta key (esc_sql()'d) inside quotes.
 		$rows = $wpdb->get_results( empty( $prep_args ) ? $sql : $wpdb->prepare( $sql, $prep_args ), ARRAY_A );
-		$rows = is_array( $rows ) ? $rows : array();
 
-		// Fold per grp_key across currencies (manual, matching table-grouped.php's own
-		// per-row fold), preserving SQL order (first-seen).
-		$conv = new SadAnalytics_Currency_Converter( $currency );
-		$acc  = array();
-		$out  = array();
-		foreach ( $rows as $r ) {
-			$key = (string) $r['grp_key'];
-			if ( ! isset( $acc[ $key ] ) ) {
-				if ( count( $out ) >= self::MAX_GROUPS ) {
-					break;  // defensive cap; abusive/degenerate ranges only.
-				}
-				$acc[ $key ] = count( $out );
-				$out[]       = array(
-					'grp_key'  => $key,
-					'label'    => SadAnalytics_Report_Group::display_label( $group, $key, $this ),
-					'count'    => 0,
-					'totals'   => array_fill_keys( array_keys( $sum_keys ), 0 ),
-					'excluded' => array(),
-				);
+		return $this->fold_totals( is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * column_totals() of rows already at hand, with no query: the list when one page
+	 * holds all of it, or compute_rows()' rows.
+	 *
+	 * @since 1.3.5
+	 * @param array $rows Every row the filters match, as the table lists them.
+	 * @return array See fold_totals().
+	 */
+	public function row_totals( array $rows ) {
+		$majority = sadanalytics_get_majority_currency();
+		$sum_keys = $this->sum_column_keys();
+		$units    = array();
+		foreach ( $rows as $row ) {
+			$unit = array(
+				'grp_key'      => isset( $row['grp_key'] ) ? $row['grp_key'] : '',
+				'row_currency' => isset( $row['currency'] ) ? $row['currency'] : $majority,
+				'cnt'          => 1,
+			);
+			foreach ( $sum_keys as $k ) {
+				$unit[ 'sum_' . $k ] = isset( $row[ $k ] ) ? $row[ $k ] : 0;
 			}
-			$i       = $acc[ $key ];
-			$row_cur = sadanalytics_normalize_currency( (string) $r['row_currency'] );
-			$out[ $i ]['count'] += (int) $r['cnt'];
-			foreach ( $sum_keys as $k => $expr ) {
-				$maj = $conv->to_majority( (int) $r[ 'sum_' . $k ], $row_cur );
-				if ( null === $maj ) {
-					$out[ $i ]['excluded'][ $row_cur ] = $row_cur;
-				} else {
-					$out[ $i ]['totals'][ $k ] += $maj;
-				}
+			$units[] = $unit;
+		}
+		return $this->fold_totals( $units );
+	}
+
+	/**
+	 * Total rows for the whole set and for each group in it.
+	 *
+	 * @since 1.3.5
+	 * @param array $rows Rows carrying row_currency, cnt, a sum_<key> in native cents
+	 *                    per money `sum` column and, when grouped, grp_key.
+	 * @return array {
+	 *     @type int                $count    Rows counted.
+	 *     @type array<string,int>  $sums     Column key => majority cents.
+	 *     @type string[]           $excluded Currencies with no exchange rate, left out of $sums.
+	 *     @type array<string,array> $groups  Group key ('' when not grouped) => the same
+	 *                                        three, for that group. In the rows' order.
+	 * }
+	 */
+	private function fold_totals( array $rows ) {
+		$rates  = SadAnalytics_Currency_Converter::load_rates();
+		$groups = array();
+		foreach ( $rows as $row ) {
+			$groups[ isset( $row['grp_key'] ) ? (string) $row['grp_key'] : '' ][] = $row;
+		}
+
+		$totals = $this->total_of( $rows, $rates );
+		foreach ( $groups as $key => $group_rows ) {
+			$groups[ $key ] = $this->total_of( $group_rows, $rates );
+		}
+		$totals['groups'] = $groups;
+		return $totals;
+	}
+
+	/**
+	 * Add rows up in their own currencies, then convert each currency's total once
+	 * (SadAnalytics_Currency_Converter::sum_columns_by_currency()) -- what
+	 * convert_summary_rows() does for the cards, so that a card adding up the same
+	 * column over the same rows shows the same number. Each group's total is rounded
+	 * on its own, by up to half a cent per foreign currency, so over many groups they
+	 * can add up to a few cents more or less than the whole. No rows give no sums
+	 * rather than zeros, so that a failed statement prints no "Grand total $0.00"
+	 * under a page of money.
+	 *
+	 * @since 1.3.5
+	 * @param array $rows  Rows as fold_totals() takes them.
+	 * @param array $rates SadAnalytics_Currency_Converter::load_rates().
+	 * @return array { count:int, sums:array<string,int>, excluded:string[] }
+	 */
+	private function total_of( array $rows, array $rates ) {
+		if ( empty( $rows ) ) {
+			return array( 'count' => 0, 'sums' => array(), 'excluded' => array() );
+		}
+
+		$sum_keys = $this->sum_column_keys();
+		$count    = 0;
+		$native   = array();
+		foreach ( $rows as $row ) {
+			$count += (int) $row['cnt'];
+			$cur    = strtoupper( (string) $row['row_currency'] );
+			if ( ! isset( $native[ $cur ] ) ) {
+				$native[ $cur ] = array( 'cur' => $cur ) + array_fill_keys( $sum_keys, 0 );
+			}
+			foreach ( $sum_keys as $k ) {
+				$native[ $cur ][ $k ] += (int) $row[ 'sum_' . $k ];
 			}
 		}
-		foreach ( $out as &$g ) {
-			$g['excluded'] = array_values( $g['excluded'] );
-		}
-		unset( $g );
 
+		$converter = new SadAnalytics_Currency_Converter( sadanalytics_get_majority_currency(), $rates );
+		$sums      = $converter->sum_columns_by_currency( $native, $sum_keys );
+		$excluded  = $sums['_excluded_currencies'];
+		unset( $sums['_excluded_currencies'] );
+		return array( 'count' => $count, 'sums' => $sums, 'excluded' => $excluded );
+	}
+
+	/**
+	 * Per-group summary rows for a collapsible grouping (date buckets and tenure
+	 * bands): label, row count, and the true majority-currency total for EACH money
+	 * `sum` column across the whole group (not a page slice), from column_totals()'
+	 * groups and in their order: date groups by report direction, tenure bands in
+	 * their own fixed order. Capped at MAX_GROUPS. Powers the accordion only.
+	 *
+	 * @since 1.2.22
+	 * @since 1.3.5 Built from column_totals(); accepts totals the caller already holds.
+	 * @param array      $filters Sanitised filters.
+	 * @param string     $start   Range start 'Y-m-d' (or '').
+	 * @param string     $end     Range end 'Y-m-d' (or '').
+	 * @param string     $group   Dimension slug (is_collapsible_dimension() true).
+	 * @param array|null $totals  column_totals() for the same arguments, or null to read them here.
+	 * @return array<int,array{grp_key:string,label:string,count:int,totals:array<string,int>,excluded:string[]}>
+	 */
+	public function group_aggregates( array $filters, $start, $end, $group, $totals = null ) {
+		// Self-enforce the precondition: only a collapsible dimension with a SQL
+		// fragment, on a report with a money column, is meaningful here.
+		if ( ! SadAnalytics_Report_Group::is_collapsible_dimension( $group, $this )
+			|| '' === SadAnalytics_Report_Group::sql_fragment( $group, $this->range_basis(), $this )['select']
+			|| empty( $this->sum_column_keys() ) ) {
+			return array();
+		}
+
+		if ( null === $totals ) {
+			$totals = $this->column_totals( $filters, $start, $end, $group );
+		}
+		$out = array();
+		foreach ( array_slice( $totals['groups'], 0, self::MAX_GROUPS, true ) as $key => $total ) {
+			$out[] = array(
+				'grp_key'  => (string) $key,
+				'label'    => SadAnalytics_Report_Group::display_label( $group, (string) $key, $this ),
+				'count'    => $total['count'],
+				'totals'   => $total['sums'],
+				'excluded' => $total['excluded'],
+			);
+		}
 		return $out;
 	}
 

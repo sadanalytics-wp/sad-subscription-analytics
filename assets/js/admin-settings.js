@@ -187,15 +187,6 @@
 			window.location.reload();
 		} );
 
-		$( document ).on( 'click', '#sadanalytics-dismiss-review', function( e ) {
-			e.preventDefault();
-			$.post( sadanalyticsSettings.ajaxUrl, {
-				action: 'sadanalytics_dismiss_review',
-				nonce:  sadanalyticsSettings.nonce
-			} );
-			$( '#sadanalytics-review-notice' ).fadeOut();
-		} );
-
 		// Stage 2.4 — Diagnostics: clear stored errors.
 		$( document ).on( 'click', '#sadanalytics-clear-errors', function( e ) {
 			e.preventDefault();
@@ -485,6 +476,12 @@
 			$modeRadios.prop('disabled', false);
 			$manualSyncButton.prop('disabled', true);
 		}
+
+		// The switch shows the connection's environment, and Test when nothing is
+		// connected (the page prints it on Test).
+		$modeRadios.filter(connected && mode !== 'test' ? '[value="live"]' : '[value="test"]').prop('checked', true);
+		updatePlaceholder();
+		validateKeyMode();
 	}
 
 	/**
@@ -610,6 +607,10 @@
 					// Re-baseline so a second save in the same tab diffs against
 					// what was just persisted, not the original page-load state.
 					settingsSnapshot = current;
+					// The setup wizard's target box was printed at page load.
+					if (settings.hasOwnProperty('target_mrr')) {
+						$('#sadanalytics-onboarding-target-mrr').val($('#sadanalytics-target-mrr').val());
+					}
 				} else {
 					$saveStatus.text(respMessage(response, sadanalyticsSettings.i18n.saveFailed)).addClass('sadanalytics-error');
 				}

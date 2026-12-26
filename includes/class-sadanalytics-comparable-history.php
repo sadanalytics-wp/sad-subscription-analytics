@@ -219,25 +219,30 @@ class SadAnalytics_Comparable_History {
 
 	/**
 	 * Load the subscription rows in a reconstruction window: started on or before
-	 * $started_at_max and not cancelled before $cancelled_at_min (long-dead subs
-	 * pruned in SQL). Single source for reconstruct_range() and compute_live_nrr().
+	 * $started_at_max and not over before $ended_at_min (long-dead subs pruned in SQL;
+	 * when a sub is over is sub_active_at()'s rule). Single source for
+	 * reconstruct_range(), compute_live_nrr() and
+	 * SadAnalytics_Metrics_Calculator::fetch_history_active_universe().
 	 *
 	 * @since 1.2.27
-	 * @param int    $provider_id     Provider row id.
-	 * @param string $started_at_max  'Y-m-d H:i:s' upper bound for started_at.
-	 * @param string $cancelled_at_min 'Y-m-d H:i:s' lower bound for cancelled_at.
+	 * @since 1.3.5  Keeps a sub that is set to cancel until it ends. Public, for the
+	 *               calculator.
+	 * @param int    $provider_id    Provider row id.
+	 * @param string $started_at_max 'Y-m-d H:i:s' upper bound for started_at.
+	 * @param string $ended_at_min   'Y-m-d H:i:s' lower bound for the end of a cancelled sub.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function load_subs_window( int $provider_id, string $started_at_max, string $cancelled_at_min ): array {
+	public static function load_subs_window( int $provider_id, string $started_at_max, string $ended_at_min ): array {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		return (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, status, monthly_amount, currency, interval_unit, interval_count, started_at, cancelled_at
+				"SELECT id, status, monthly_amount, currency, interval_unit, interval_count, started_at, cancelled_at, ended_at
 				 FROM %i
 				 WHERE provider_id = %d AND started_at <= %s
-				   AND ( cancelled_at IS NULL OR cancelled_at >= %s )",
-				SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id, $started_at_max, $cancelled_at_min
+				   AND ( status <> %s OR cancelled_at IS NULL OR cancelled_at >= %s OR ended_at >= %s )",
+				SadAnalytics_DB_Helper::table( 'subscriptions' ), $provider_id, $started_at_max,
+				SadAnalytics_Subscription_Status::CANCELLED, $ended_at_min, $ended_at_min
 			),
 			ARRAY_A
 		);
@@ -393,7 +398,7 @@ class SadAnalytics_Comparable_History {
 		$current_month   = $months[1]['start'];
 
 		// Candidate base: subs that started on or before the prior month-end AND were not
-		// cancelled before the prior month started (prune long-dead subs in SQL, matching
+		// over before the prior month started (prune long-dead subs in SQL, matching
 		// reconstruct_range(), instead of loading + discarding them).
 		$subs = self::load_subs_window( $provider_id, $baseline_end . ' 23:59:59', $baseline_start . ' 00:00:00' );
 		// Reuse the shared bundle from run_stage when supplied (avoids re-scanning the same
@@ -825,6 +830,18 @@ class SadAnalytics_Comparable_History {
 	}
 
 	/**
+	 * Make the next run_stage() of this provider rebuild every month, for a change that
+	 * moves the closed ones too.
+	 *
+	 * @since 1.3.5
+	 * @param int $provider_id Provider id.
+	 * @return void
+	 */
+	public static function require_full_rebuild( int $provider_id ): void {
+		delete_transient( self::TRANSIENT_LAST_FULL . $provider_id );
+	}
+
+	/**
 	 * Single-pass STAGE_HISTORY worker for one provider. Full rebuild on first run
 	 * / daily; current-month-only otherwise. Not cursor-resumable, by decision
 	 * rather than omission -- self-heals on retry instead.
@@ -842,10 +859,14 @@ class SadAnalytics_Comparable_History {
 	 *               stage model" -- cohorts became resumable this release
 	 *               (STAGE_COHORTS). history stays one-shot on its own
 	 *               measured grounds above, not by association with cohorts.
-	 * @param int $provider_id Provider row id.
+	 * @since 1.3.5  Takes the optional $inputs.
+	 * @param int        $provider_id Provider row id.
+	 * @param array|null $inputs      Optional pre-loaded SadAnalytics_Metrics_Calculator::load_history_inputs()
+	 *                                bundle (shared with calculate_all() by SadAnalytics_Recalc::recalc());
+	 *                                loaded here when null.
 	 * @return void
 	 */
-	public static function run_stage( int $provider_id ): void {
+	public static function run_stage( int $provider_id, ?array $inputs = null ): void {
 		$currency = sadanalytics_get_majority_currency();
 		// has_history() read ONCE here: $due and $first both derive from this
 		// single permanent signal, captured BEFORE reconstruct_range() writes the
@@ -860,7 +881,7 @@ class SadAnalytics_Comparable_History {
 		$first    = ! $has;
 		$months   = $due ? self::history_months( self::WINDOW_MONTHS ) : self::history_months( 1 );
 
-		$inputs = SadAnalytics_Metrics_Calculator::load_history_inputs( $provider_id );
+		$inputs = $inputs ?? SadAnalytics_Metrics_Calculator::load_history_inputs( $provider_id );
 		self::reconstruct_range( $provider_id, $months, $currency, $inputs );
 		self::compute_live_nrr( $provider_id, $currency, $inputs );
 		self::write_forward_snapshot( $provider_id, $currency );

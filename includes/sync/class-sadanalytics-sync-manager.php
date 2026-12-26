@@ -164,8 +164,8 @@ class SadAnalytics_Sync_Manager {
 	 * Fetch-batch hooks (customers/subscriptions/payments/invoices) dispatch each
 	 * resource page as a separate AS action. When the final invoice batch fires
 	 * sadanalytics_sync_fetch_completed, SadAnalytics_Post_Sync::start_from_hook() kicks off the staged
-	 * derive chain (detect -> metrics -> cohorts -> match), which then fires
-	 * sadanalytics_sync_completed when fully done.
+	 * derive chain (detect -> link -> match -> metrics -> cohorts -> history), which
+	 * then fires sadanalytics_sync_completed when fully done.
 	 *
 	 * The report-cache bump on sadanalytics_sync_completed (priority 30) lives in
 	 * SadAnalytics_Core::init_hooks() and is left untouched here.

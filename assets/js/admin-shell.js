@@ -339,6 +339,25 @@
 	}
 
 	/**
+	 * The review request: its Dismiss link and the X WordPress adds both store the
+	 * dismissal. It is kept once for the whole site, so it does not go through
+	 * initNoticeDismiss(), which stores one per user.
+	 *
+	 * @since 1.3.5
+	 */
+	function initReviewDismiss() {
+		$( document ).on( 'click', '#sadanalytics-dismiss-review, #sadanalytics-review-notice .notice-dismiss', function ( e ) {
+			if ( ! window.sadanalyticsSettings ) { return; } // The link then opens its own address.
+			e.preventDefault();
+			$.post( window.sadanalyticsSettings.ajaxUrl, {
+				action: 'sadanalytics_dismiss_review',
+				nonce:  window.sadanalyticsSettings.nonce
+			} );
+			$( '#sadanalytics-review-notice' ).fadeOut( 200 );
+		} );
+	}
+
+	/**
 	 * Trap keyboard focus inside a container element.
 	 *
 	 * Saves the previously focused element and intercepts Tab / Shift+Tab so
@@ -359,15 +378,13 @@
 
 		var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 		var _prev     = document.activeElement;
-		var _cached   = null; // cached once per trap activation; reset via container._sadanalyticsRefreshTrap()
 
+		// Collected on every Tab press, never cached: the customer drawer replaces its
+		// content after the trap is set.
 		function getFocusable() {
-			if ( null === _cached ) {
-				_cached = Array.prototype.slice.call( container.querySelectorAll( FOCUSABLE ) ).filter( function ( el ) {
-					return ! el.closest( '[hidden]' );
-				} );
-			}
-			return _cached;
+			return Array.prototype.slice.call( container.querySelectorAll( FOCUSABLE ) ).filter( function ( el ) {
+				return ! el.closest( '[hidden]' );
+			} );
 		}
 
 		function handler( e ) {
@@ -386,8 +403,6 @@
 		container.addEventListener( 'keydown', handler );
 		container._sadanalyticsTrapHandler = handler;
 		container._sadanalyticsTrapPrev    = _prev;
-		// Call after dynamic content updates (e.g. AJAX-loaded drawer body) to re-query focusable elements.
-		container._sadanalyticsRefreshTrap = function () { _cached = null; };
 
 		// Focus first focusable element.
 		var initial = getFocusable()[0];
@@ -575,9 +590,31 @@
 		document.documentElement.style.setProperty( '--sadanalytics-report-thead-top', ( stickyTop + header.offsetHeight ) + 'px' );
 	}
 
+	/**
+	 * Centre a header tab or sub-nav link in its row. On narrow screens the rows
+	 * scroll sideways (admin-shell.css); elsewhere this does nothing. It moves the
+	 * row only, never the page.
+	 *
+	 * @since 1.3.5
+	 * @param {HTMLElement} link
+	 */
+	function centerNavLink( link ) {
+		var row = link.parentNode;
+		row.scrollLeft += link.getBoundingClientRect().left - row.getBoundingClientRect().left - ( row.clientWidth - link.offsetWidth ) / 2;
+	}
+
 	$( function () {
 		initNoticeDismiss();
+		initReviewDismiss();
 		initSyncPill();
+
+		// Show the active link of each row, and any link the keyboard reaches. Not a
+		// clicked one: it would move away from under the pointer.
+		var $navLinks = $( '.sadanalytics-tab, .sadanalytics-subnav-item' );
+		$navLinks.filter( '.sadanalytics-is-active' ).each( function () { centerNavLink( this ); } );
+		$navLinks.on( 'focus', function () {
+			if ( this.matches( ':focus-visible' ) ) { centerNavLink( this ); }
+		} );
 
 		syncStickyHeaderOffset();
 		var sadanalyticsStickyResizeT;

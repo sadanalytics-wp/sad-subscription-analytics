@@ -503,38 +503,53 @@ class SadAnalytics_Metrics_Reader {
 	/**
 	 * Monthly series for an additive metric, SUMmed across active providers
 	 * (Stage 1.5.1). Valid only for additive amounts such as 'mrr'. Powers the
-	 * dashboard MRR trend + the Revenue report's true Ending-MRR seam.
+	 * dashboard MRR trend.
 	 *
 	 * @since 1.1.0
+	 * @since 1.3.5 Reads through get_aggregate_histories(); the Revenue report's Ending
+	 *              MRR reads that directly.
 	 * @param string $metric_key Additive metric key (e.g. 'mrr').
 	 * @param string $currency   Display (majority) currency.
 	 * @return array<int,array{period_start:string,value:int}>
 	 */
 	public function get_aggregate_history( string $metric_key, string $currency ): array {
+		return $this->get_aggregate_histories( array( $metric_key ), $currency )[ $metric_key ];
+	}
+
+	/**
+	 * Several get_aggregate_history() series, read in one query.
+	 *
+	 * @since 1.3.5
+	 * @param string[] $metric_keys Additive metric keys, at least one.
+	 * @param string   $currency    Display (majority) currency.
+	 * @return array<string,array<int,array{period_start:string,value:int}>> Every key
+	 *               asked for, each with its months in order; empty when nothing is stored.
+	 */
+	public function get_aggregate_histories( array $metric_keys, string $currency ): array {
 		global $wpdb;
 		// The active-provider subquery, written inline: SadAnalytics_Provider_Manager::ids_with_status_sql() says why.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT period_start, SUM(value) AS total
+				'SELECT metric_key, period_start, SUM(value) AS total
 				 FROM %i
-				 WHERE metric_key = %s
+				 WHERE metric_key IN ( ' . implode( ', ', array_fill( 0, count( $metric_keys ), '%s' ) ) . ' )
 				   AND currency = %s
 				   AND value IS NOT NULL
 				   AND provider_id IN ( SELECT id FROM %i WHERE status = %s )
-				 GROUP BY period_start
-				 ORDER BY period_start ASC",
-				SadAnalytics_DB_Helper::table( 'metrics' ),
-				$metric_key,
-				strtoupper( $currency ),
-				SadAnalytics_DB_Helper::table( 'providers' ),
-				SadAnalytics_Provider_Base::STATUS_ACTIVE
+				 GROUP BY metric_key, period_start
+				 ORDER BY metric_key ASC, period_start ASC',
+				array_merge(
+					array( SadAnalytics_DB_Helper::table( 'metrics' ) ),
+					array_values( $metric_keys ),
+					array( strtoupper( $currency ), SadAnalytics_DB_Helper::table( 'providers' ), SadAnalytics_Provider_Base::STATUS_ACTIVE )
+				)
 			),
 			ARRAY_A
 		);
-		$out = array();
+		$out = array_fill_keys( $metric_keys, array() );
 		foreach ( (array) $rows as $row ) {
-			$out[] = array(
+			$out[ $row['metric_key'] ][] = array(
 				'period_start' => (string) $row['period_start'],
 				'value'        => (int) $row['total'],
 			);

@@ -11,7 +11,7 @@
  * window for the New Customers MRR card, since 1.3.0): SadAnalytics_Report_Revenue::
  * compute_rows()'s 4 (started/reactivation, churned, one-off, amount-change
  * events) PLUS opening_mrr() and ending_mrr_map()'s
- * SadAnalytics_Metrics_Reader::get_aggregate_history().
+ * SadAnalytics_Metrics_Reader::get_aggregate_histories().
  * This is a documented dashboard-flow exception to the per-AJAX query budget.
  * The flow + churn bands compute the range AND a comparison window (default:
  * the equal-length previous period; overridable via an optional $compare
@@ -63,6 +63,9 @@ class SadAnalytics_Dashboard_Flow {
 	 *              movement engine over the comparison window, so the New
 	 *              Customers MRR card can compare. The other `mv_*` keys stay
 	 *              current-only. This adds the engine's queries to a cache miss.
+	 * @since 1.3.5 `new_customers` and `cash_new` leave out a customer who subscribed
+	 *              before the stored history began, unless the window reaches back to
+	 *              that subscription; their cash counts as returning.
 	 * @param string $start   Range start 'Y-m-d'.
 	 * @param string $end     Range end 'Y-m-d'.
 	 * @param array  $compare Optional comparison window {start:'Y-m-d', end:'Y-m-d',
@@ -152,16 +155,19 @@ class SadAnalytics_Dashboard_Flow {
 		// not first payment of any status -- otherwise a customer whose first
 		// charge declined is classified (new vs returning) by a payment that
 		// never actually succeeded.
+		// A customer who subscribed before the stored history began is dated by that
+		// subscription, because their first stored payment is not their first (@since 1.3.5).
 		// Revenue (SUM) expressions filter to majority currency; COUNT DISTINCT is all-currency.
-		$signed    = SadAnalytics_Payment_Status::signed_amount_sql( 'p.amount', 'p.refunded_amount' );
-		$succeeded = SadAnalytics_Payment_Status::SUCCEEDED;
+		$signed         = SadAnalytics_Payment_Status::signed_amount_sql( 'p.amount', 'p.refunded_amount' );
+		$succeeded      = SadAnalytics_Payment_Status::SUCCEEDED;
+		$before_history = SadAnalytics_List_Sql::started_before_history_subquery();
 		// Positional, matched to the placeholders below IN TEXTUAL ORDER (not
 		// logical grouping) -- $wpdb->prepare() has no named-placeholder form, so
 		// a misordered argument silently binds to the wrong column. One
 		// trailing comment per SELECT-expression / clause group exists so a
 		// future edit can check its insertion point without re-deriving the
 		// whole mapping by hand.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$signed} is SadAnalytics_Payment_Status::signed_amount_sql(), the shared net-of-refund amount, kept as one definition; the tables and every value are placeholders.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- {$signed} is SadAnalytics_Payment_Status::signed_amount_sql(), the shared net-of-refund amount, and {$before_history} is SadAnalytics_List_Sql::started_before_history_subquery(), the shared rule for who was already a customer, each kept as one definition; the statement's own tables and values are placeholders.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$r2 = $wpdb->get_row(
 			$wpdb->prepare(
@@ -173,7 +179,11 @@ class SadAnalytics_Dashboard_Flow {
 			SUM( CASE WHEN p.payment_date BETWEEN %s AND %s AND ( fp.first_dt < %s OR fp.first_dt IS NULL ) AND p.currency = %s THEN {$signed} ELSE 0 END ) AS pr_cash_ret,
 			COUNT( DISTINCT CASE WHEN p.payment_date BETWEEN %s AND %s AND fp.first_dt BETWEEN %s AND %s THEN p.customer_id END ) AS pr_new_cust
 			FROM %i p
-			LEFT JOIN ( SELECT customer_id, MIN(payment_date) AS first_dt FROM %i WHERE status = %s GROUP BY customer_id ) fp ON fp.customer_id = p.customer_id
+			LEFT JOIN (
+				SELECT paid.customer_id, COALESCE( bh.first_start, paid.first_paid ) AS first_dt
+				FROM ( SELECT customer_id, MIN(payment_date) AS first_paid FROM %i WHERE status = %s GROUP BY customer_id ) paid
+				LEFT JOIN {$before_history} bh ON bh.customer_id = paid.customer_id
+			) fp ON fp.customer_id = p.customer_id
 			WHERE ( ( p.payment_date BETWEEN %s AND %s ) OR ( p.payment_date BETWEEN %s AND %s ) )
 			  AND p.status = %s",
 				$cur_lo, $cur_hi, $cur_lo, $cur_hi, $majority,             // cur_cash_new
@@ -329,12 +339,13 @@ class SadAnalytics_Dashboard_Flow {
 
 	/**
 	 * Upcoming renewal cash + count for a forward window: active renewing
-	 * subscriptions (a status in SadAnalytics_Metrics_Calculator::ACTIVE_STATUSES,
-	 * paused included, AND not set to cancel at period end) whose current_period_end falls in
+	 * subscriptions (a status in SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES
+	 * AND not set to cancel at period end) whose current_period_end falls in
 	 * [$fwd_start,$fwd_end]. Combines all sources. The cash sums each charge in
 	 * the main currency only, unconverted; the count covers every currency.
 	 *
 	 * @since 1.1.0
+	 * @since 1.3.5 Leaves paused subscriptions out: nothing is collected from them.
 	 * @param string $fwd_start Forward window start 'Y-m-d'.
 	 * @param string $fwd_end   Forward window end 'Y-m-d'.
 	 * @return array { total_cents:int, count:int }
@@ -360,10 +371,10 @@ class SadAnalytics_Dashboard_Flow {
 				"SELECT COALESCE(SUM( CASE WHEN s.currency = %s THEN s.amount ELSE 0 END ),0) AS total_cents,
 				        COUNT(*) AS cnt
 				 FROM %i s
-				 WHERE s.status IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Metrics_Calculator::ACTIVE_STATUSES ), '%s' ) ) . ")
+				 WHERE s.status IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES ), '%s' ) ) . ")
 				   AND s.cancel_at_period_end = 0
 				   AND s.current_period_end BETWEEN %s AND %s",
-				array_merge( array( $majority, $subs ), SadAnalytics_Metrics_Calculator::ACTIVE_STATUSES, array( $lo, $hi ) )
+				array_merge( array( $majority, $subs ), SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES, array( $lo, $hi ) )
 			),
 			ARRAY_A
 		);

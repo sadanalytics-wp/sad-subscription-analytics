@@ -118,8 +118,9 @@ if ( $sadanalytics_is_configured ) {
 }
 
 // Scope aliases the band partials read (shared between first paint + AJAX render).
+$sadanalytics_shown_start  = SadAnalytics_Report_Range::shown_start( $sadanalytics_shared_preset, $sadanalytics_shared['start'] );
 $sadanalytics_range_preset = $sadanalytics_shared_preset;
-$sadanalytics_range_start  = $sadanalytics_shared['start'];
+$sadanalytics_range_start  = $sadanalytics_shown_start;
 $sadanalytics_range_end    = $sadanalytics_shared['end'];
 ?>
 <div class="wrap">
@@ -174,7 +175,7 @@ $sadanalytics_range_end    = $sadanalytics_shared['end'];
 			$sadanalytics_range_mode    = 'range';
 			$sadanalytics_range_forward = false;
 			$sadanalytics_range_preset  = $sadanalytics_shared_preset;
-			$sadanalytics_range_start   = $sadanalytics_shared['start'];
+			$sadanalytics_range_start   = $sadanalytics_shown_start;
 			$sadanalytics_range_end     = $sadanalytics_shared['end'];
 			?>
 			<div class="sadanalytics-shared-period" data-sadanalytics-shared-period>
@@ -219,7 +220,7 @@ $sadanalytics_range_end    = $sadanalytics_shared['end'];
 			$sadanalytics_range_mode     = 'range';
 			$sadanalytics_range_forward  = false;
 			$sadanalytics_range_preset   = $sadanalytics_shared_preset;
-			$sadanalytics_range_start    = $sadanalytics_shared['start'];
+			$sadanalytics_range_start    = $sadanalytics_shown_start;
 			$sadanalytics_range_end      = $sadanalytics_shared['end'];
 			$sadanalytics_compare_labels = 'month';
 			?>

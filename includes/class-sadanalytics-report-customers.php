@@ -1,6 +1,7 @@
 <?php
 /**
- * Customers report: every customer who has paid, combining all active providers.
+ * Customers report: every customer with a subscription or a payment on record,
+ * combining all active providers.
  * Range basis is the customer record's created_at (when SadAnalytics first saw them).
  *
  * Reuses SadAnalytics_List_Sql::customers_select_expressions() + build_customers_where()
@@ -46,7 +47,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		return array(
 			'title'   => __( 'Customers', 'sad-subscription-analytics' ),
 			'caption' => __( 'CUSTOMERS', 'sad-subscription-analytics' ),
-			'sub'     => __( 'Every customer who has ever paid: active, past due, paused, cancelled.', 'sad-subscription-analytics' ),
+			'sub'     => __( 'Every customer with a subscription or a payment on record: active, past due, paused or cancelled.', 'sad-subscription-analytics' ),
 		);
 	}
 
@@ -182,8 +183,8 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 * install: it advertises one day of history to a five-year-old business, at
 	 * the moment they are deciding whether to trust the figures.
 	 *
-	 * The first payment is the honest floor: this report is "every customer who
-	 * has ever paid", so the first payment is the first thing it can describe.
+	 * The first payment is the honest floor: stored payments are what a first sync
+	 * limits, so they say how far back the imported history goes.
 	 * Returns '' when nothing has been paid, which suppresses the caption
 	 * rather than naming a date the report cannot support.
 	 *
@@ -211,7 +212,7 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 
 	/**
 	 * Default to ALL customers, not active. The Customers report is the full base
-	 * ("every customer who has ever paid"), so its Total card must equal the
+	 * (every customer with a subscription or a payment on record), so its Total card must equal the
 	 * dashboard's customer count and stay stable across pagination. An active
 	 * default was applied client-side only (the toolbar posts it on every AJAX call,
 	 * but the URL-less first render does not), so the cards drifted from the all-up
@@ -370,8 +371,9 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	/**
 	 * Summary KPI cards: total customers, new in range, active, unmatched.
 	 *
-	 * One aggregate statement gives total, new-in-range (by first payment date),
-	 * active and unmatched.
+	 * One aggregate statement gives total, new-in-range (by first payment date, or by
+	 * subscription start for a customer older than the stored history), active and
+	 * unmatched.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.38 Routes the status filter through with_resolved_status()
@@ -380,6 +382,8 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 	 *               on any status input -- 'current' included.
 	 * @since 1.3.2  Always prepared, with no arguments too: the tables and the
 	 *               subscriber statuses are placeholders.
+	 * @since 1.3.5  A customer who subscribed before the stored history began is not
+	 *               new when that history starts.
 	 * @param array  $filters Sanitised filters.
 	 * @param string $start   Range start 'Y-m-d'.
 	 * @param string $end     Range end 'Y-m-d'.
@@ -430,6 +434,10 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		// the list beneath it is worse than +25% on a cached path.
 		$latest_status = SadAnalytics_List_Sql::latest_subscription_column( 'status' );
 
+		// New in range dates a customer who subscribed before the stored history began by
+		// that subscription, as the Dashboard's New customers card does (@since 1.3.5).
+		$before_history = SadAnalytics_List_Sql::started_before_history_subquery();
+
 		// Placeholder order follows the SQL: the range (when $new_expr carries it),
 		// the subscriber statuses, the two tables, then the filters' arguments.
 		// $where_args is built by appends in build_customers_where(), so it is a list.
@@ -441,9 +449,9 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 		$args = array_merge( $args, SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES, array( $cust, $pay ), $where_args );
 
 		// Total / Active / Unmatched are filter-scoped but all-time; New-in-range
-		// adds the first-payment-date window on top of the same filters. Always
+		// adds the first_dt window on top of the same filters. Always
 		// prepared: the statement always holds the tables and the status list.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $latest_status is SadAnalytics_List_Sql::latest_subscription_column(), the shared current-subscription rule, kept as one definition; $unmatched_expr wraps the shared SadAnalytics_List_Sql::UNMATCHED_SQL; $new_expr is one of this method's two literals; $where is the Customers WHERE from build_customers_where(), whose values are placeholders.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $latest_status is SadAnalytics_List_Sql::latest_subscription_column(), the shared current-subscription rule, kept as one definition; $unmatched_expr wraps the shared SadAnalytics_List_Sql::UNMATCHED_SQL; $new_expr is one of this method's two literals; $before_history is SadAnalytics_List_Sql::started_before_history_subquery(), the shared rule for who was already a customer; $where is the Customers WHERE from build_customers_where(), whose values are placeholders.
 		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
 				"SELECT
@@ -452,7 +460,11 @@ class SadAnalytics_Report_Customers extends SadAnalytics_Report {
 				COUNT(DISTINCT CASE WHEN {$latest_status} IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Metrics_Calculator::SUBSCRIBER_STATUSES ), '%s' ) ) . ") THEN c.id END) AS active_count,
 				{$unmatched_expr} AS unmatched
 			FROM %i c
-			LEFT JOIN ( SELECT customer_id, MIN(payment_date) AS first_dt FROM %i GROUP BY customer_id ) fp ON fp.customer_id = c.id
+			LEFT JOIN (
+				SELECT paid.customer_id, COALESCE( bh.first_start, paid.first_paid ) AS first_dt
+				FROM ( SELECT customer_id, MIN(payment_date) AS first_paid FROM %i GROUP BY customer_id ) paid
+				LEFT JOIN {$before_history} bh ON bh.customer_id = paid.customer_id
+			) fp ON fp.customer_id = c.id
 			WHERE 1=1
 			{$where}",
 				$args

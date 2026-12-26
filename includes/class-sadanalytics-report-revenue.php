@@ -21,8 +21,25 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 
-	/** Hard cap on enumerated months (defensive against a malformed range). */
+	/** Most months one table shows. A longer range, "All time" included, shows its last ones. */
 	const MAX_MONTHS = 120;
+
+	/**
+	 * The monthly MRR snapshot. In the current month it is the headline MRR.
+	 *
+	 * @since 1.3.5
+	 */
+	const SNAPSHOT_MRR = 'mrr';
+
+	/**
+	 * The stored series a past month's Ending MRR is taken from, the first that has the
+	 * month: the one the Dashboard's MRR chart plots, then the comparison's, then the
+	 * snapshot a sync left in that month.
+	 *
+	 * @since 1.3.5
+	 * @var string[]
+	 */
+	const ENDING_MRR_SERIES = array( SadAnalytics_Metrics_Calculator::METRIC_MRR_HISTORY_12M, SadAnalytics_Comparable_History::KEY_MRR, self::SNAPSHOT_MRR );
 
 	/**
 	 * Whether every row in the last compute_rows() run had a zero residual, in
@@ -115,9 +132,13 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	/**
 	 * Reconciliation residual for a month: the part of the MRR change not
 	 * explained by the attributed buckets. Equals
-	 * ending_mrr - prev_ending_mrr - net_new. With no prior month or no
-	 * aggregate snapshot it is 0 by construction (ending == running net-new).
-	 * Surfaces the historical expansion/contraction gap honestly.
+	 * ending_mrr - prev_ending_mrr - net_new. In a month with no stored MRR it is 0
+	 * by construction, because the ending is then the previous one plus net new.
+	 *
+	 * What it holds: subscriptions paused, resumed or gone unpaid, a cancellation
+	 * between the request (Churn) and the end of the paid period (MRR), trials that
+	 * have not paid (New counts them, MRR does not), and price changes made before
+	 * their amounts were recorded.
 	 *
 	 * @since 1.1.0
 	 * @param int $ending      This month's ending MRR (cents).
@@ -405,8 +426,9 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 *                    carrying from_amount/to_amount are attributable and the
 	 *                    residual lands in `unattributed`. Adjudicated at Q4.
 	 *   - net new      = new + reactivation + expansion - contraction - churn.
-	 *   - ending MRR   = the month's aggregate MRR snapshot, else the running
-	 *                    sum of net-new (accurate when all MRR originates in range).
+	 *   - ending MRR   = the stored MRR of the month (ending_mrr_map()), else the
+	 *                    month before it plus net new. Whatever the two disagree by
+	 *                    is the month's `unattributed`, so every row adds up.
 	 *   - one-off      = SUM(signed amount) of SUCCEEDED non-subscription
 	 *                    payments in M. Adjudicated at Q3.
 	 *
@@ -425,6 +447,9 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * @since 1.3.2  Q1 and Q4 run in their own seams, fetch_new_reactivation_rows()
 	 *               and fetch_value_change_rows(), so their SQL sits inside
 	 *               prepare(); Q2 and Q3 still run here.
+	 * @since 1.3.5  Past months end on the Dashboard chart's figure, a range that starts
+	 *               inside a month opens on that day, and "All time" has rows: from the
+	 *               first month with any data, MAX_MONTHS at most.
 	 * @param array  $filters Sanitised filters (unused in v1).
 	 * @param string $start   Range start 'Y-m-d'.
 	 * @param string $end     Range end 'Y-m-d'.
@@ -434,10 +459,12 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	public function compute_rows( array $filters, $start, $end, $group ) {
 		global $wpdb;
 
-		$months = $this->enumerate_months( $start, $end );
+		$all_time = SadAnalytics_Report_Range::starts_at_floor( $start );
+		$months   = $this->enumerate_months( $start, $end );
 		if ( empty( $months ) ) {
 			return array();
 		}
+		$start = max( $start, $months[0] . '-01' ); // Later when MAX_MONTHS cut the range.
 
 		$subs       = SadAnalytics_DB_Helper::table( 'subscriptions' );
 		$pays       = SadAnalytics_DB_Helper::table( 'payments' );
@@ -508,48 +535,40 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		$converted = self::convert_value_change_rows( $rows4, $converter );
 		$ec_map = self::expansion_contraction_map( $converted );
 
-		$ending_map = $this->ending_mrr_map( $months );
+		$ending_map = $this->ending_mrr_map( $end );
+		$movements  = array();
+		foreach ( $months as $ym ) {
+			$movements[ $ym ] = self::month_movement( $ym, $new_react, $ec_map, $churn );
+		}
 
-		// Seed the running base with the MRR that already existed before the window
-		// opened. Without this, a "This year" view of an account whose subscriptions
-		// started in prior years starts the running total at 0 and later dumps that
-		// pre-existing base into a single month as a spurious "Unattributed" jump.
-		// When the opening base is 0 (all history is inside the window) the loop is
-		// byte-for-byte unchanged from before.
-		$opening = $this->opening_mrr( $months[0], $converter );
+		// The MRR that already existed when the window opened, so that it is not booked
+		// into the first month as a change.
+		$opening = $this->opening_balance( $start, $ending_map, $movements[ $months[0] ]['net_new'], $converter );
 
-		$rows        = array();
-		$running     = $opening;
-		$prev_ending = ( $opening > 0 ) ? $opening : null;
+		$rows = array();
 		if ( $opening > 0 ) {
 			$open_row             = self::opening_row( $opening );
 			$open_row['currency'] = $majority;
 			$rows[]               = $open_row;
+		} elseif ( $all_time ) {
+			$months = self::from_first_data( $months, $new_react + $churn + $oneoff + $ec_map + array_filter( $ending_map ) );
 		}
+		$prev_ending = $opening;
 		foreach ( $months as $ym ) {
-			$new   = isset( $new_react[ $ym ] ) ? $new_react[ $ym ]['new'] : 0;
-			$react = isset( $new_react[ $ym ] ) ? $new_react[ $ym ]['react'] : 0;
-			$exp   = isset( $ec_map[ $ym ] ) ? $ec_map[ $ym ]['expansion'] : 0;
-			$con   = isset( $ec_map[ $ym ] ) ? $ec_map[ $ym ]['contraction'] : 0;
-			$chn   = isset( $churn[ $ym ] ) ? $churn[ $ym ] : 0;
-			$net   = self::net_new( $new, $react, $exp, $con, $chn );
-			$running += $net;
-			$ending  = array_key_exists( $ym, $ending_map ) ? (int) $ending_map[ $ym ] : $running;
-			$unattr  = ( null === $prev_ending ) ? 0 : self::unattributed( $ending, $prev_ending, $net );
+			$net         = $movements[ $ym ]['net_new'];
+			$ending      = $ending_map[ $ym ] ?? ( $prev_ending + $net );
+			$unattr      = self::unattributed( $ending, $prev_ending, $net );
 			$prev_ending = $ending;
 
-			$rows[] = array(
-				'month'        => date_i18n( 'F Y', strtotime( $ym . '-01 00:00:00 UTC' ) ),
-				'new_mrr'      => $new,
-				'reactivation' => $react,
-				'expansion'    => $exp,
-				'contraction'  => $con,
-				'churn'        => $chn,
-				'net_new'      => $net,
-				'ending_mrr'   => $ending,
-				'unattributed' => $unattr,
-				'one_off'      => isset( $oneoff[ $ym ] ) ? $oneoff[ $ym ] : 0,
-				'currency'     => $majority,
+			$rows[] = array_merge(
+				array( 'month' => date_i18n( 'F Y', strtotime( $ym . '-01 00:00:00 UTC' ) ) ),
+				$movements[ $ym ],
+				array(
+					'ending_mrr'   => $ending,
+					'unattributed' => $unattr,
+					'one_off'      => $oneoff[ $ym ] ?? 0,
+					'currency'     => $majority,
+				)
 			);
 		}
 
@@ -558,6 +577,49 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		$this->hide_adjustments_when_all_zero( $rows );
 
 		return $rows;
+	}
+
+	/**
+	 * One month's movement columns.
+	 *
+	 * @since 1.3.5 Out of compute_rows()'s loop.
+	 * @param string $ym        Month 'Y-m'.
+	 * @param array  $new_react fold_new_reactivation() output.
+	 * @param array  $ec_map    expansion_contraction_map() output.
+	 * @param array  $churn     fold_churn_by_month() output.
+	 * @return array<string,int> Cents by column key, net_new last.
+	 */
+	private static function month_movement( $ym, array $new_react, array $ec_map, array $churn ): array {
+		$new   = $new_react[ $ym ]['new'] ?? 0;
+		$react = $new_react[ $ym ]['react'] ?? 0;
+		$exp   = $ec_map[ $ym ]['expansion'] ?? 0;
+		$con   = $ec_map[ $ym ]['contraction'] ?? 0;
+		$chn   = $churn[ $ym ] ?? 0;
+		return array(
+			'new_mrr'      => $new,
+			'reactivation' => $react,
+			'expansion'    => $exp,
+			'contraction'  => $con,
+			'churn'        => $chn,
+			'net_new'      => self::net_new( $new, $react, $exp, $con, $chn ),
+		);
+	}
+
+	/**
+	 * The months from the first one with any data; none when there is no data.
+	 *
+	 * @since 1.3.5
+	 * @param string[] $months Ordered 'Y-m' months.
+	 * @param array    $data   Anything keyed by the 'Y-m' months that have data, other months too.
+	 * @return string[]
+	 */
+	private static function from_first_data( array $months, array $data ): array {
+		foreach ( $months as $i => $ym ) {
+			if ( isset( $data[ $ym ] ) ) {
+				return array_slice( $months, $i );
+			}
+		}
+		return array();
 	}
 
 	/**
@@ -576,6 +638,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 *               compute_rows() to run.
 	 * @since 1.3.2  Runs the statement itself, so its SQL sits inside prepare(): the
 	 *               two tables and the value-change event types are placeholders.
+	 * @since 1.3.5  Of two price changes in one second, the first stored is the first.
 	 * @param string $events_tbl Subscription-events table name.
 	 * @param string $subs       Subscriptions table name.
 	 * @param string $s_lo       Range start, 'Y-m-d H:i:s'.
@@ -601,7 +664,7 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 						  WHERE e.subscription_id = s.id
 						    AND e.event_type IN (" . implode( ',', array_fill( 0, count( SadAnalytics_Event_Type::VALUE_CHANGE_TYPES ), '%s' ) ) . ")
 						    AND JSON_EXTRACT(e.metadata, '$.from_amount') IS NOT NULL
-						  ORDER BY e.occurred_at ASC LIMIT 1 ),
+						  ORDER BY e.occurred_at ASC, e.id ASC LIMIT 1 ),
 						s.monthly_amount
 					) AS start_amount
 				FROM %i s
@@ -786,10 +849,9 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * @return void
 	 */
 	private function hide_adjustments_when_all_zero( array $rows ): void {
-		// Presentation only: an all-zero residual column is pure noise, and on
-		// a new install or any recent range it is always zero. The opening-
-		// balance row is excluded from the test -- it carries null movement
-		// columns by construction, not a computed zero.
+		// Presentation only: an all-zero residual column is pure noise. The
+		// opening-balance row is excluded from the test -- it carries null
+		// movement columns by construction, not a computed zero.
 		$this->hide_adjustments = true;
 		foreach ( $rows as $sadanalytics_row ) {
 			if ( ! array_key_exists( 'unattributed', $sadanalytics_row ) || null === $sadanalytics_row['unattributed'] ) {
@@ -808,9 +870,9 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 *
 	 * $rows lets a caller that already ran compute_rows() (e.g.
 	 * SadAnalytics_Ajax_Handler::query_report(), which needs the same rows for the rows
-	 * payload) pass them straight in, so the ~10-12-query monthly movement
-	 * engine runs once per render instead of twice. When omitted, compute_rows()
-	 * still runs internally so every other caller is unaffected.
+	 * payload) pass them straight in, so the monthly movement engine runs once
+	 * per render instead of twice. When omitted, compute_rows() still runs
+	 * internally so every other caller is unaffected.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.15 Accepts optional pre-computed $rows (B4.1).
@@ -846,10 +908,36 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	}
 
 	/**
+	 * The MRR the window opens with, in line with the stored figures where there are any.
+	 *
+	 * From the first of a month it is the month before's Ending MRR. From inside a month
+	 * it is that month's Ending MRR less its movements, so what happened earlier in the
+	 * month is not booked as an adjustment. With no stored figure it is opening_mrr(),
+	 * which runs either way because it also notes the currencies that have no rate.
+	 *
+	 * @since 1.3.5
+	 * @param string                          $start      Window start 'Y-m-d'.
+	 * @param array<string,int>               $ending_map ending_mrr_map() output.
+	 * @param int                             $net        Net new MRR of the first month.
+	 * @param SadAnalytics_Currency_Converter $converter  Shared converter instance.
+	 * @return int Cents (>= 0) in majority currency.
+	 */
+	private function opening_balance( $start, array $ending_map, $net, SadAnalytics_Currency_Converter $converter ): int {
+		$counted = $this->opening_mrr( $start, $converter );
+		$month   = substr( $start, 0, 7 );
+		if ( $month . '-01' === $start ) {
+			return $ending_map[ gmdate( 'Y-m', strtotime( $start . ' -1 month UTC' ) ) ] ?? $counted;
+		}
+		// New counts a trial that has not paid and Ending MRR does not, so the
+		// difference can be below zero.
+		return isset( $ending_map[ $month ] ) ? max( 0, $ending_map[ $month ] - $net ) : $counted;
+	}
+
+	/**
 	 * MRR (cents) carried into the window, converted to majority currency.
 	 *
 	 * SUM(monthly_amount) per currency of subscriptions that started before the
-	 * first month and were not cancelled before it. Each currency group is
+	 * window and were not cancelled before it. Each currency group is
 	 * converted to majority via $converter; unrated currencies are excluded
 	 * (recorded in the converter's excluded tally).
 	 *
@@ -867,14 +955,15 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	 * @since 1.2.27 Carries in paid-trialing subs via mrr_contributing_sql(), anchored at window start.
 	 * @since 1.2.33 Status test scoped to never-cancelled rows; a row cancelled on/after
 	 *               the anchor is admitted by date activity alone, not its current status.
-	 * @param string               $first_month First window month 'Y-m'.
+	 * @since 1.3.5  Anchored at the day the window starts, not the first of that month.
+	 * @param string               $start      Window start 'Y-m-d'.
 	 * @param SadAnalytics_Currency_Converter $converter  Shared converter instance.
 	 * @return int Cents (>= 0) in majority currency.
 	 */
-	private function opening_mrr( $first_month, SadAnalytics_Currency_Converter $converter ) {
+	private function opening_mrr( $start, SadAnalytics_Currency_Converter $converter ) {
 		global $wpdb;
 		$subs   = SadAnalytics_DB_Helper::table( 'subscriptions' );
-		$start  = substr( (string) $first_month, 0, 7 ) . '-01 00:00:00';
+		$start .= ' 00:00:00';
 		$mrr_in = SadAnalytics_Metrics_Calculator::mrr_statuses_in_sql();
 		// A7 + revenue-consistency: opening balance is MRR carried into the window,
 		// scoped to the contribution rule (active/past_due, plus trialing whose current
@@ -906,44 +995,47 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 	}
 
 	/**
-	 * Per-month aggregate ending-MRR snapshot map (ym => cents).
+	 * The stored Ending MRR of every month that has one, summed across active providers.
 	 *
-	 * Re-keys SadAnalytics_Metrics_Reader::get_aggregate_history()'s cross-provider MRR
-	 * series by 'Y-m'. That method HAS landed; this block described it in the
-	 * future tense long after it shipped. A month absent from the series is not
-	 * an error -- compute_rows() selects on array_key_exists() and falls back to
-	 * the running net-new sum for that month.
+	 * For a past month, the first of ENDING_MRR_SERIES that has it, so wherever the
+	 * Dashboard's MRR chart has a figure it is that one. For the current month, the
+	 * headline MRR only. A month with no figure is not an error: compute_rows() then adds
+	 * the month's net new to the month before.
+	 *
+	 * A past month's figure is the MRR at its end, and the headline is today's. So a month
+	 * the window ends inside, on a day before today, has none.
 	 *
 	 * @since 1.1.0
-	 * @param string[] $months Ordered 'Y-m' months.
-	 * @return array<string,int>
+	 * @since 1.3.5 Reads the rebuilt history before the snapshot, and takes the window's
+	 *              end instead of its months.
+	 * @param string $end Window end 'Y-m-d'.
+	 * @return array<string,int> Cents by 'Y-m'.
 	 */
-	private function ending_mrr_map( array $months ) {
-		if ( ! method_exists( 'SadAnalytics_Metrics_Reader', 'get_aggregate_history' ) ) {
-			return array();
+	private function ending_mrr_map( $end ) {
+		$series  = ( new SadAnalytics_Metrics_Reader() )->get_aggregate_histories( self::ENDING_MRR_SERIES, sadanalytics_get_majority_currency() );
+		$current = gmdate( 'Y-m' );
+		$map     = array();
+		foreach ( self::ENDING_MRR_SERIES as $key ) {
+			foreach ( $series[ $key ] as $point ) {
+				$ym = substr( $point['period_start'], 0, 7 );
+				if ( ! isset( $map[ $ym ] ) && ( $ym !== $current || self::SNAPSHOT_MRR === $key ) ) {
+					$map[ $ym ] = $point['value'];
+				}
+			}
 		}
-		// get_aggregate_history() is an INSTANCE method returning a list of
-		// { period_start:'Y-m-01', value } summed across active providers. Re-key it
-		// by 'Y-m' so compute_rows() can look up the true ending MRR per month.
-		$reader = new SadAnalytics_Metrics_Reader();
-		$series = $reader->get_aggregate_history( 'mrr', sadanalytics_get_majority_currency() );
-		$map    = array();
-		foreach ( (array) $series as $point ) {
-			if ( ! isset( $point['period_start'] ) ) {
-				continue;
-			}
-			$ym = substr( (string) $point['period_start'], 0, 7 );
-			if ( '' !== $ym ) {
-				$map[ $ym ] = (int) $point['value'];
-			}
+		if ( $end < min( gmdate( 'Y-m-t', strtotime( $end . ' UTC' ) ), gmdate( 'Y-m-d' ) ) ) {
+			unset( $map[ substr( $end, 0, 7 ) ] );
 		}
 		return $map;
 	}
 
 	/**
-	 * Enumerate the 'Y-m' months spanning [$start, $end] inclusive.
+	 * Enumerate the 'Y-m' months spanning [$start, $end] inclusive, the last MAX_MONTHS
+	 * of them at most.
 	 *
 	 * @since 1.1.0
+	 * @since 1.3.5 Accepts 1970-01-01, whose timestamp is 0, and drops the first months
+	 *              of a range that is too long rather than the last.
 	 * @param string $start 'Y-m-d'.
 	 * @param string $end   'Y-m-d'.
 	 * @return string[]
@@ -952,14 +1044,13 @@ class SadAnalytics_Report_Revenue extends SadAnalytics_Report {
 		$out = array();
 		$cur = strtotime( substr( (string) $start, 0, 7 ) . '-01 00:00:00 UTC' );
 		$lim = strtotime( substr( (string) $end, 0, 7 ) . '-01 00:00:00 UTC' );
-		if ( ! $cur || ! $lim || $cur > $lim ) {
+		if ( false === $cur || false === $lim ) {
 			return $out;
 		}
-		$guard = 0;
-		while ( $cur <= $lim && $guard < self::MAX_MONTHS ) {
+		$cur = max( $cur, strtotime( '-' . ( self::MAX_MONTHS - 1 ) . ' months', $lim ) );
+		while ( $cur <= $lim ) {
 			$out[] = gmdate( 'Y-m', $cur );
-			$cur    = strtotime( '+1 month', $cur );
-			++$guard;
+			$cur   = strtotime( '+1 month', $cur );
 		}
 		return $out;
 	}

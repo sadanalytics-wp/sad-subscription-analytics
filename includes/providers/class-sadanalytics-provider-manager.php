@@ -175,6 +175,31 @@ class SadAnalytics_Provider_Manager {
 	}
 
 	/**
+	 * Provider row ids of get_active_providers(), in its order. Empty when there are
+	 * none or the read failed.
+	 *
+	 * ⚠ REGISTERED-AND-ACTIVE INSTANCES, not active rows: an active row whose
+	 * provider_type has no registered class is not in it, and a provider the
+	 * `sadanalytics_active_providers` filter adds is, once it has a row id.
+	 * SadAnalytics_Metrics_Calculator::active_provider_ids() answers the opposite
+	 * question. Say which population you need before you use either.
+	 *
+	 * @since 1.3.5 Was SadAnalytics_Ajax_Handler::active_provider_ids().
+	 * @return int[]
+	 */
+	public function get_active_provider_ids(): array {
+		$providers = $this->get_active_providers();
+		$ids       = array();
+		foreach ( is_wp_error( $providers ) ? array() : $providers as $provider ) {
+			$provider_id = (int) $provider->get_provider_id();
+			if ( $provider_id > 0 ) {
+				$ids[] = $provider_id;
+			}
+		}
+		return $ids;
+	}
+
+	/**
 	 * Get the first active provider whose type is onboarding-supported
 	 * (i.e. a credential-based provider the wizard knows how to connect).
 	 *

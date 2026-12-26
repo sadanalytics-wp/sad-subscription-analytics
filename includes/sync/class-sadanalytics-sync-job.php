@@ -101,7 +101,7 @@ class SadAnalytics_Sync_Job {
 	const TYPE_INCREMENTAL = 'incremental';
 
 	/**
-	 * Fetch finished; derived post-sync work (detect/metrics/cohorts/match) is running.
+	 * Fetch finished; derived post-sync work (detect/link/match/metrics/cohorts/history) is running.
 	 *
 	 * @since 1.1.0
 	 */

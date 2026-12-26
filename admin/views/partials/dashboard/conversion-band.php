@@ -32,9 +32,15 @@ $sadanalytics_role_labels   = array();
 foreach ( $sadanalytics_conv_roles as $sadanalytics_role_slug ) {
 	$sadanalytics_role_labels[] = isset( $sadanalytics_eligible_map[ $sadanalytics_role_slug ] ) ? $sadanalytics_eligible_map[ $sadanalytics_role_slug ] : $sadanalytics_role_slug;
 }
-$sadanalytics_roles_text = $sadanalytics_role_labels
-	? implode( ', ', $sadanalytics_role_labels )
-	: __( 'no trial role selected', 'sad-subscription-analytics' );
+if ( ! $sadanalytics_role_labels ) {
+	$sadanalytics_roles_text = __( 'No trial role is selected.', 'sad-subscription-analytics' );
+} elseif ( 1 === count( $sadanalytics_role_labels ) ) {
+	/* translators: %s: name of the WordPress role selected as the trial role. */
+	$sadanalytics_roles_text = sprintf( __( 'WordPress users with the %s role.', 'sad-subscription-analytics' ), $sadanalytics_role_labels[0] );
+} else {
+	/* translators: %s: comma-separated list of the WordPress role names selected as trial roles. */
+	$sadanalytics_roles_text = sprintf( __( 'WordPress users with one of these roles: %s.', 'sad-subscription-analytics' ), implode( ', ', $sadanalytics_role_labels ) );
+}
 
 $sadanalytics_customers_url = admin_url( 'admin.php?page=' . SadAnalytics_Admin_Pages::SLUG_CONVERSIONS );
 ?>
@@ -64,12 +70,7 @@ $sadanalytics_customers_url = admin_url( 'admin.php?page=' . SadAnalytics_Admin_
 			<div class="sadanalytics-metric">
 				<div class="sadanalytics-metric-label"><?php esc_html_e( 'Trial accounts', 'sad-subscription-analytics' ); ?><?php sadanalytics_metric_tip( 'trial-accounts' ); ?></div>
 				<div class="sadanalytics-metric-value"><?php echo esc_html( number_format_i18n( $sadanalytics_conv_denom ) ); ?></div>
-				<div class="sadanalytics-metric-sub">
-					<?php
-					/* translators: %s: comma-separated list of WordPress role names selected as trial roles. */
-					echo esc_html( sprintf( __( 'WordPress users with the %s role.', 'sad-subscription-analytics' ), $sadanalytics_roles_text ) );
-					?>
-				</div>
+				<div class="sadanalytics-metric-sub"><?php echo esc_html( $sadanalytics_roles_text ); ?></div>
 			</div>
 			<div class="sadanalytics-metric">
 				<div class="sadanalytics-metric-label"><?php esc_html_e( 'Converted to paid', 'sad-subscription-analytics' ); ?><?php sadanalytics_metric_tip( 'converted-to-paid' ); ?></div>

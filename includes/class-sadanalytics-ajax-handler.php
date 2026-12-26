@@ -673,9 +673,7 @@ class SadAnalytics_Ajax_Handler {
 		// One recalc per active provider when the purge or the new rates moved
 		// the figures.
 		if ( $exempt_removed > 0 || true === $rates ) {
-			foreach ( self::active_provider_ids() as $recalc_pid ) {
-				SadAnalytics_Recalc::enqueue_recalc( $recalc_pid );
-			}
+			SadAnalytics_Recalc::enqueue_active_providers();
 			SadAnalytics_Report_Cache::bump_version();
 		}
 
@@ -977,7 +975,8 @@ class SadAnalytics_Ajax_Handler {
 
 		// Pool cancellation reasons across ALL active providers, not a single
 		// "primary" provider, to match the combined Retention page.
-		$ids = self::active_provider_ids();
+		$manager = sadanalytics()->provider_manager;
+		$ids     = $manager ? $manager->get_active_provider_ids() : array();
 		if ( empty( $ids ) ) {
 			wp_send_json_success( array(
 				'reasons'        => array(),
@@ -1034,35 +1033,6 @@ class SadAnalytics_Ajax_Handler {
 			'provider_total' => $total_count,
 			'provider_name'  => __( 'All providers', 'sad-subscription-analytics' ),
 		) );
-	}
-
-	/**
-	 * Ordered ids of all active providers (empty when none / manager unavailable).
-	 *
-	 * ⚠ REGISTERED-AND-ACTIVE INSTANCES, not active rows. It walks
-	 * SadAnalytics_Provider_Manager::get_active_providers(), which skips an active row
-	 * whose provider_type has no registered class and passes its result through
-	 * the `sadanalytics_active_providers` filter, so a filter-injected virtual provider
-	 * is included. SadAnalytics_Metrics_Calculator::active_provider_ids() shares this
-	 * name and answers the opposite question — say which population you need
-	 * before reusing either.
-	 *
-	 * @since 1.2.0
-	 * @return int[]
-	 */
-	private static function active_provider_ids(): array {
-		$providers = sadanalytics()->provider_manager ? sadanalytics()->provider_manager->get_active_providers() : array();
-		if ( is_wp_error( $providers ) || empty( $providers ) ) {
-			return array();
-		}
-		$ids = array();
-		foreach ( $providers as $provider ) {
-			$pid = (int) $provider->get_provider_id();
-			if ( $pid > 0 ) {
-				$ids[] = $pid;
-			}
-		}
-		return $ids;
 	}
 
 	/**
@@ -1247,10 +1217,10 @@ class SadAnalytics_Ajax_Handler {
 	/**
 	 * Generic report-data endpoint (Stage 1.5.1). Returns { summary_html,
 	 * rows_html, pagination_html, total }. Up to 3 cached queries — a documented
-	 * exception to the AJAX query budget: list + count cached together under the
-	 * row key; the summary is cached separately under a page/group-independent
-	 * key (so pagination + group-by changes reuse it). Short result sets skip the
-	 * count query entirely.
+	 * exception to the AJAX query budget, each cached on its own: the page's rows;
+	 * the row count with the table's totals, shared by every page and sort; the
+	 * summary, shared by every page, sort and grouping. A first page that is not
+	 * full holds every row, so the count and the totals then need no query.
 	 *
 	 * @since 1.1.0
 	 * @return void
@@ -1278,7 +1248,7 @@ class SadAnalytics_Ajax_Handler {
 		$rows_only = ! empty( $_POST['rows_only'] );
 
 		$result = self::query_report( $report, $filters, $page, $rows_only );
-		self::send_report_response( $report, $result, $page );
+		self::send_report_response( $report, $result );
 	}
 
 	/**
@@ -1414,7 +1384,7 @@ class SadAnalytics_Ajax_Handler {
 		$$scope_key        = $band;
 		$sadanalytics_dash_currency = sadanalytics_get_majority_currency();
 		$sadanalytics_range_preset  = $range['preset'];
-		$sadanalytics_range_start   = $range['start'];
+		$sadanalytics_range_start   = SadAnalytics_Report_Range::shown_start( $range['preset'], $range['start'] );
 		$sadanalytics_range_end     = $range['end'];
 		ob_start();
 		include SADANALYTICS_PLUGIN_DIR . 'admin/views/partials/dashboard/' . $partial;
@@ -1480,7 +1450,7 @@ class SadAnalytics_Ajax_Handler {
 			$deltas[ $delta_key ] = sadanalytics_render_delta( array(
 				'current'     => isset( $rate['current'] ) ? $rate['current'] : null,
 				'baseline'    => isset( $rate['baseline'] ) ? $rate['baseline'] : null,
-				'is_currency' => false,
+				'is_rate'     => true,
 				'good_up'     => true,
 				'key'         => $delta_key,
 			) );
@@ -1595,14 +1565,19 @@ class SadAnalytics_Ajax_Handler {
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.34 Documents $rows_only and the full payload shape.
+	 * @since 1.3.5  Returns `totals`: the table's totals cover every matching row,
+	 *               not the page. Returns `per_page` and `page` for the pager.
 	 * @param SadAnalytics_Report $report    Report instance.
 	 * @param array      $filters   Sanitised filters.
 	 * @param int        $page      1-based page.
 	 * @param bool       $rows_only Group-expand row fetch: skips the summary,
 	 *                              the excluded note and the all-time caption,
 	 *                              all of which the caller discards.
-	 * @return array { rows, total, group, start, end, currency, summary,
-	 *                 all_time_since, excluded_note, sort_key, sort_dir }
+	 * @return array { rows, total, totals, per_page, page, group, start, end, currency,
+	 *                 summary, all_time_since, excluded_note, sort_key, sort_dir }, plus
+	 *               `collapsible` for the accordion. `total` is the row (or group)
+	 *               count; `totals` holds the money totals of every matching row
+	 *               (SadAnalytics_Report::column_totals()).
 	 */
 	public static function query_report( SadAnalytics_Report $report, array $filters, int $page, bool $rows_only = false ): array {
 		global $wpdb;
@@ -1629,7 +1604,7 @@ class SadAnalytics_Ajax_Handler {
 		// rows_only (a group-expand fetch that discards summary_html) skips the whole
 		// summary()/excluded/all-time computation + its transient writes: seeding an
 		// empty array makes the cold-compute block below no-op. The flat list still
-		// runs its own COUNT for `total` (the expand's "View all" needs it).
+		// reads its totals (the expand's "View all" needs the count).
 		$summary        = $rows_only ? array() : SadAnalytics_Report_Cache::get( $report->id() . ':summary', $summary_parts );
 		// The excluded-currency note is computed as a side-effect of summary() /
 		// compute_rows() populating $report->last_excluded. Cache it alongside the
@@ -1644,19 +1619,17 @@ class SadAnalytics_Ajax_Handler {
 		// report is unaffected since $computed_rows stays null for it.
 		$computed_rows = null;
 		// SELECT-based reports whose summary() shows an in-range row-count card
-		// (e.g. Conversions) used to run that COUNT independently, then run it
-		// AGAIN as the list's own total-rows COUNT further down when the page is
-		// full -- materializing the same FROM three times on one cold render.
-		// Precompute it once here (only for reports that opt in via
-		// needs_total_for_summary()) and reuse it for the list total below (B4.2).
-		$precomputed_total = null;
+		// (e.g. Conversions, via needs_total_for_summary()) take that count from the
+		// table's totals, read here once and reused for the table below, so the same
+		// FROM is not materialized again for one card (B4.2).
+		$totals = null;
 		if ( ! is_array( $summary ) ) {
 			if ( ! $report->produces_rows() ) {
 				$computed_rows = $report->compute_rows( $filters, $dates['start'], $dates['end'], $group );
 			} elseif ( $report->needs_total_for_summary() ) {
-				$precomputed_total = $report->count_in_range( $filters, $dates['start'], $dates['end'] );
+				$totals = self::report_totals( $report, $filters, $ctx, $scope );
 			}
-			$summary = $report->summary( $filters, $dates['start'], $dates['end'], $computed_rows, $precomputed_total );
+			$summary = $report->summary( $filters, $dates['start'], $dates['end'], $computed_rows, ( null !== $totals ) ? $totals['count'] : null );
 			/**
 			 * Filters a report's summary KPI cards before caching/rendering.
 			 *
@@ -1676,6 +1649,11 @@ class SadAnalytics_Ajax_Handler {
 			? (string) $excluded_cache['note']
 			: '';
 
+		// A report that computes its rows (Revenue) returns all of them, whatever page a
+		// link asks for: that is one page, however long, with one cache entry.
+		if ( ! $report->produces_rows() ) {
+			$page = 1;
+		}
 		$cache_parts = array_merge( $scope, array( '_p' => $page, '_g' => $group, '_s' => $dates['start'], '_e' => $dates['end'] ) );
 		// Fold the resolved sort into the ROW-LIST cache key only (Task 23) — a
 		// sorted request must never be served a differently-sorted cached
@@ -1692,7 +1670,9 @@ class SadAnalytics_Ajax_Handler {
 		// Single return tail — stamps the resolved context onto any payload.
 		// $excluded_note is a local captured from the cache so the note survives
 		// warm-summary cache hits (where $report->last_excluded would be empty).
-		$finish = static function ( array $payload ) use ( $group, $dates, $currency, $summary, $all_time_since, $excluded_note, $sort ) {
+		$finish = static function ( array $payload ) use ( $report, $page, $group, $dates, $currency, $summary, $all_time_since, $excluded_note, $sort ) {
+			$payload['per_page']       = $report->produces_rows() ? SadAnalytics_Report::PAGE_SIZE : count( $payload['rows'] );
+			$payload['page']           = $page;
 			$payload['group']          = $group;
 			$payload['start']          = $dates['start'];
 			$payload['end']            = $dates['end'];
@@ -1707,21 +1687,15 @@ class SadAnalytics_Ajax_Handler {
 
 		// Collapsible accordion: date groupings AND tenure bands return per-group
 		// aggregate rows (label, count, true totals) instead of individual rows. All
-		// groups (no pagination). Cached under a ':agg' key that folds in the rates
-		// stamp (audit A8) so a rate refresh invalidates converted totals. Expansion
-		// is a separate flat request (date groups only; tenure bands are static, see
+		// groups (no pagination), built from the cached totals. Expansion is a
+		// separate flat request (date groups only; tenure bands are static, see
 		// table-collapsible.php). Assumes the report exposes a money `sum` column
 		// (all reports with a collapsible dimension do); a future one without would
 		// aggregate to an empty list.
 		if ( $report->produces_rows() && SadAnalytics_Report_Group::is_collapsible_dimension( $group, $report ) ) {
-			$agg_parts = array_merge( $scope, array( '_g' => $group, '_s' => $dates['start'], '_e' => $dates['end'] ) );
-			$agg       = SadAnalytics_Report_Cache::get( $report->id() . ':agg', $agg_parts );
-			if ( ! is_array( $agg ) ) {
-				$rows = $report->group_aggregates( $filters, $dates['start'], $dates['end'], $group );
-				$agg  = array( 'rows' => $rows, 'total' => count( $rows ), 'collapsible' => true );
-				SadAnalytics_Report_Cache::set( $report->id() . ':agg', $agg_parts, $agg );
-			}
-			return $finish( $agg );
+			$totals = ( null !== $totals ) ? $totals : self::report_totals( $report, $filters, $ctx, $scope );
+			$rows   = $report->group_aggregates( $filters, $dates['start'], $dates['end'], $group, $totals );
+			return $finish( array( 'rows' => $rows, 'total' => count( $rows ), 'totals' => $totals, 'collapsible' => true ) );
 		}
 
 		$cached = SadAnalytics_Report_Cache::get( $report->id(), $cache_parts );
@@ -1734,7 +1708,7 @@ class SadAnalytics_Ajax_Handler {
 		// compute_rows() for this same request (B4.1) instead of running it again.
 		if ( ! $report->produces_rows() ) {
 			$rows    = ( null !== $computed_rows ) ? $computed_rows : $report->compute_rows( $filters, $dates['start'], $dates['end'], $group );
-			$payload = array( 'rows' => $rows, 'total' => count( $rows ) );
+			$payload = array( 'rows' => $rows, 'total' => count( $rows ), 'totals' => $report->row_totals( $rows ) );
 			SadAnalytics_Report_Cache::set( $report->id(), $cache_parts, $payload );
 			return $finish( $payload );
 		}
@@ -1753,9 +1727,11 @@ class SadAnalytics_Ajax_Handler {
 
 		list( $where, $args ) = $report->build_where( $filters, $dates['start'], $dates['end'] );
 		/**
-		 * Filters a report's WHERE clause + bound args before the list SELECT, so
-		 * another plugin can scope rows (e.g. a source/segment restriction). The clause is
-		 * appended after "WHERE 1=1"; args must stay aligned with its placeholders.
+		 * Filters a report's WHERE clause + bound args before the list SELECT and
+		 * before the statement that reads the table's totals and row count
+		 * (SadAnalytics_Report::column_totals()), so another plugin can scope rows
+		 * (e.g. a source/segment restriction). The clause is appended after
+		 * "WHERE 1=1"; args must stay aligned with its placeholders.
 		 *
 		 * @since 1.1.0
 		 * @param array  $where_args [ string $clause, array $args ].
@@ -1769,10 +1745,13 @@ class SadAnalytics_Ajax_Handler {
 		// returns '' whenever a group is active, since $sort['key'] is already
 		// '' in that case), falling back to the report's primary date column
 		// (default_order) when no user sort applies, then id DESC as the stable
-		// pagination tiebreaker.
+		// pagination tiebreaker. HEX(): the database sorts 'Gold' and 'gold' as one
+		// value; without it their rows mix, and the table, which takes them for two
+		// groups as column_totals() does, prints each subtotal over and over.
 		$user_order = $report->resolve_order( $sort['key'], $sort['dir'] );
 		$order      = implode( ', ', array_filter( array(
 			$grp_sql['order_by'],
+			( '' !== $grp_sql['select'] ) ? 'HEX(grp_key)' : '',
 			( '' !== $user_order ) ? $user_order : $report->default_order(),
 			'id DESC',
 		) ) );
@@ -1785,25 +1764,41 @@ class SadAnalytics_Ajax_Handler {
 		$rows = is_array( $rows ) ? $rows : array();
 		$num  = count( $rows );
 
-		// Skip the COUNT query on a short batch — the total is already known.
-		// Only a full page needs COUNT. count_expression() lets 1:N-join reports
-		// override COUNT(*) with COUNT(DISTINCT ...). $precomputed_total (B4.2)
-		// is the exact same query, already run above for the summary card on this
-		// same cold render -- reuse it instead of running a second/third COUNT.
-		if ( null !== $precomputed_total ) {
-			$total = $precomputed_total;
-		} elseif ( $num < SadAnalytics_Report::PAGE_SIZE ) {
-			$total = $offset + $num;
-		} else {
-			// Same query count_in_range() runs (build_where() + from_sql(GROUP_NONE)
-			// + count_expression()); from_sql() never varies by group dimension, so
-			// this is identical to the hand-built COUNT it replaces.
-			$total = $report->count_in_range( $filters, $dates['start'], $dates['end'] );
+		// The table's totals and the row count cover every matching row. A first page
+		// that is not full holds them all, so they are added up from it; otherwise
+		// one statement reads both, unless the summary above already did (B4.2).
+		if ( null === $totals ) {
+			$totals = ( 0 === $offset && $num < SadAnalytics_Report::PAGE_SIZE )
+				? $report->row_totals( $rows )
+				: self::report_totals( $report, $filters, $ctx, $scope );
 		}
 
-		$payload = array( 'rows' => $rows, 'total' => $total );
+		$payload = array( 'rows' => $rows, 'total' => $totals['count'], 'totals' => $totals );
 		SadAnalytics_Report_Cache::set( $report->id(), $cache_parts, $payload );
 		return $finish( $payload );
+	}
+
+	/**
+	 * A report's totals over every matching row, read once per filter, range and
+	 * group. They depend on neither the page nor the sort, so they are cached apart
+	 * from the rows: turning a page or sorting reads only its rows.
+	 *
+	 * @since 1.3.5
+	 * @param SadAnalytics_Report $report  Report being queried.
+	 * @param array      $filters Sanitised filters.
+	 * @param array      $ctx     Resolved context (SadAnalytics_Report::resolve_context()).
+	 * @param array      $scope   build_cache_scope().
+	 * @return array SadAnalytics_Report::column_totals().
+	 */
+	private static function report_totals( SadAnalytics_Report $report, array $filters, array $ctx, array $scope ): array {
+		$dates  = $ctx['dates'];
+		$parts  = array_merge( $scope, array( '_g' => $ctx['group'], '_s' => $dates['start'], '_e' => $dates['end'] ) );
+		$totals = SadAnalytics_Report_Cache::get( $report->id() . ':totals', $parts );
+		if ( ! is_array( $totals ) ) {
+			$totals = $report->column_totals( $filters, $dates['start'], $dates['end'], $ctx['group'] );
+			SadAnalytics_Report_Cache::set( $report->id() . ':totals', $parts, $totals );
+		}
+		return $totals;
 	}
 
 	/**
@@ -1898,10 +1893,9 @@ class SadAnalytics_Ajax_Handler {
 	 * @since 1.1.0
 	 * @param SadAnalytics_Report $report Report instance.
 	 * @param array      $result query_report() output (includes the cached summary).
-	 * @param int        $page   Current page.
 	 * @return void
 	 */
-	private static function send_report_response( SadAnalytics_Report $report, array $result, int $page ): void {
+	private static function send_report_response( SadAnalytics_Report $report, array $result ): void {
 		// Single source of truth: this scope is assembled the SAME way as the
 		// first render (admin/views/report-page.php), via
 		// SadAnalytics_Page_Data::report_scope_from_result(), so the two paths cannot
@@ -1916,6 +1910,7 @@ class SadAnalytics_Ajax_Handler {
 		$sadanalytics_rows           = $sadanalytics_scope['sadanalytics_rows'];
 		$sadanalytics_group          = $sadanalytics_scope['sadanalytics_group'];
 		$sadanalytics_currency       = $sadanalytics_scope['sadanalytics_currency'];
+		$sadanalytics_totals         = $sadanalytics_scope['sadanalytics_totals'];
 		$sadanalytics_summary        = $sadanalytics_scope['sadanalytics_summary'];
 		$sadanalytics_all_time_since = $sadanalytics_scope['sadanalytics_all_time_since'];
 		$sadanalytics_excluded_note  = $sadanalytics_scope['sadanalytics_excluded_note'];
@@ -1949,8 +1944,8 @@ class SadAnalytics_Ajax_Handler {
 			ob_start();
 			sadanalytics_pagination( array(
 				'total'      => $result['total'],
-				'per_page'   => SadAnalytics_Report::PAGE_SIZE,
-				'current'    => $page,
+				'per_page'   => $result['per_page'],
+				'current'    => $result['page'],
 				'base_url'   => admin_url( 'admin.php?page=' . sanitize_key( $report->id() ) ),
 				'param_name' => SadAnalytics_Admin_Pages::URL_PARAM_PAGED,
 			) );
@@ -2316,6 +2311,8 @@ class SadAnalytics_Ajax_Handler {
 	 *               cancelled subscription, and their rows still feed the insights
 	 *               and the reasons rollup. q1 and q2 now select only the columns
 	 *               the payload is built from.
+	 * @since 1.3.5  Adds the customer's provider_name; has_detected speaks of the
+	 *               listed subscriptions only.
 	 * @return void
 	 */
 	public static function handle_get_customer_detail(): void {
@@ -2350,6 +2347,7 @@ class SadAnalytics_Ajax_Handler {
 					c.provider_customer_id, c.referral_source,
 					COALESCE(u.display_name, '') AS wp_display_name,
 					COALESCE(pr.provider_type, '') AS provider_type,
+					COALESCE(pr.label, '') AS provider_label,
 					(SELECT {$ltv_sum} FROM %i p2 WHERE p2.customer_id = c.id) AS ltv_cents,
 					(SELECT COUNT(*) FROM %i p4
 					  WHERE p4.customer_id = c.id AND p4.status = %s
@@ -2392,6 +2390,7 @@ class SadAnalytics_Ajax_Handler {
 				'name'                 => (string) ( $first['name'] ?? '' ),
 				'provider_id'          => (int) $first['provider_id'],
 				'provider_type'        => (string) $first['provider_type'],
+				'provider_name'        => (string) $first['provider_label'] ?: (string) $first['provider_type'],
 				'provider_customer_id' => (string) $first['provider_customer_id'],
 				'wp_user_id'           => $first['wp_user_id'] ? (int) $first['wp_user_id'] : null,
 				'wp_display_name'      => (string) $first['wp_display_name'],
@@ -2400,11 +2399,11 @@ class SadAnalytics_Ajax_Handler {
 				'ltv_display'          => sadanalytics_format_currency( (int) $first['ltv_cents'], (string) $first['customer_currency'] ?: 'USD' ),
 			)
 		);
-		// These three only build the two URLs; the drawer shows none of them.
+		// add_customer_urls() needs these three; the drawer shows none of them.
 		unset( $customer['provider_id'], $customer['provider_customer_id'], $customer['wp_user_id'] );
 
-		// Every subscription feeds the insights and has_detected. Active ones are
-		// also listed; cancelled ones are not, and also feed the reasons rollup.
+		// Every subscription feeds the insights. Active ones are also listed, and
+		// feed has_detected; cancelled ones are not, and feed the reasons rollup.
 		$active_subs    = array();
 		$cancelled_subs = array();
 		$has_detected   = false;
@@ -2412,10 +2411,6 @@ class SadAnalytics_Ajax_Handler {
 		foreach ( $rows as $r ) {
 			if ( null === $r['sub_id'] ) {
 				continue; // LEFT JOIN sentinel — customer has no subs.
-			}
-			$is_detected = ( SadAnalytics_Subscription_Source::DETECTED === $r['sub_source'] );
-			if ( $is_detected ) {
-				$has_detected = true;
 			}
 			$cancel_at      = $r['cancel_at'] ? (string) $r['cancel_at'] : null;
 			$all_sub_rows[] = array(
@@ -2436,6 +2431,8 @@ class SadAnalytics_Ajax_Handler {
 			// character-identical to this one, so the set could never change
 			// the outcome: a fifth copy of ACTIVE_STATUSES, spelled with
 			// constants so no literal scan could see it, deciding nothing.
+			$is_detected   = ( SadAnalytics_Subscription_Source::DETECTED === $r['sub_source'] );
+			$has_detected  = $has_detected || $is_detected;
 			$active_subs[] = array(
 				'id'                     => (int) $r['sub_id'],
 				'plan_name'              => (string) $r['plan_name'],
@@ -2468,15 +2465,16 @@ class SadAnalytics_Ajax_Handler {
 	}
 
 	/**
-	 * Add the two derived URL fields to a shaped customer row.
+	 * Add the two derived URL fields to a shaped customer row, and the connected
+	 * provider's own name.
 	 *
 	 * ⚠ THE BLOCK THIS CAME FROM MUTATES $customer, AND THAT IS THE WHOLE
 	 * POINT -- the method itself does not: it takes the row by value and
-	 * returns it. Both fields are written INTO the row, which the response
+	 * returns it. The fields are written INTO the row, which the response
 	 * assembly then sends. An earlier dataflow scan reported the block as
 	 * assigning nothing (it counted a subscript write as a read), and
 	 * extracting it as a `void` method taking $customer BY VALUE would have
-	 * dropped both fields from the drawer with every suite green.
+	 * dropped them from the drawer with every suite green.
 	 *
 	 * ⚠ This is also the one shaper that CAN issue a query:
 	 * get_provider_instance() reads the providers table on a memo miss. It is
@@ -2484,8 +2482,13 @@ class SadAnalytics_Ajax_Handler {
 	 * handle_get_customer_detail()'s docblock counts on top of q1 and q2.
 	 *
 	 * @since 1.2.34
-	 * @param array $customer Shaped customer row.
-	 * @return array The same row with wp_edit_url and provider_customer_url set.
+	 * @since 1.3.5 Sets provider_name, the name the provider mark and link show.
+	 * @param array $customer Shaped customer row. Its provider_name is the stored label,
+	 *                        or the type without one, and stays when no provider class is
+	 *                        there to give a name, as in
+	 *                        SadAnalytics_Admin_Pages::provider_options().
+	 * @return array The same row with wp_edit_url and provider_customer_url set, and
+	 *               provider_name from the provider itself where there is one.
 	 */
 	private static function add_customer_urls( array $customer ): array {
 		// Both URLs go through esc_url_raw(), which refuses unsafe schemes such as
@@ -2495,11 +2498,13 @@ class SadAnalytics_Ajax_Handler {
 			? esc_url_raw( (string) get_edit_user_link( $customer['wp_user_id'] ) )
 			: '';
 
-		// Provider customer URL (Stripe Dashboard etc.).
+		// Provider customer URL (Stripe Dashboard etc.), and the provider's display
+		// name for its mark and link.
 		$customer['provider_customer_url'] = '';
-		if ( '' !== $customer['provider_customer_id'] && $customer['provider_id'] > 0 ) {
-			$provider = sadanalytics()->provider_manager->get_provider_instance( $customer['provider_id'] );
-			if ( $provider ) {
+		$provider                          = $customer['provider_id'] > 0 ? sadanalytics()->provider_manager->get_provider_instance( $customer['provider_id'] ) : null;
+		if ( $provider ) {
+			$customer['provider_name'] = (string) $provider->get_name() ?: $customer['provider_name'];
+			if ( '' !== $customer['provider_customer_id'] ) {
 				$customer['provider_customer_url'] = esc_url_raw( (string) $provider->get_customer_url( $customer['provider_customer_id'] ) );
 			}
 		}

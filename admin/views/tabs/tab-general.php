@@ -132,7 +132,7 @@ $sadanalytics_referral_sources = isset( $sadanalytics_referral_source_list ) && 
 	</div>
 
 	<p class="sadanalytics-set-desc">
-		<?php esc_html_e( 'SadAnalytics Pro is a separate paid plugin that adds CSV export, an upcoming payments report, manual payments, access control and membership-plugin connectors.', 'sad-subscription-analytics' ); ?>
-		<a href="<?php echo esc_url( sadanalytics_pro_url() ); ?>"><?php esc_html_e( 'About SadAnalytics Pro', 'sad-subscription-analytics' ); ?></a>
+		<?php esc_html_e( 'Sad Subscription Analytics Pro is a separate paid plugin that adds CSV export, an upcoming payments report, manual payments, access control and membership-plugin connectors.', 'sad-subscription-analytics' ); ?>
+		<a href="<?php echo esc_url( sadanalytics_pro_url() ); ?>"><?php esc_html_e( 'About Sad Subscription Analytics Pro', 'sad-subscription-analytics' ); ?></a>
 	</p>
 </div>

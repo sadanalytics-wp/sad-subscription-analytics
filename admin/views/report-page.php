@@ -39,6 +39,7 @@ $sadanalytics_report_filters = SadAnalytics_Ajax_Handler::collect_get_filters( a
 $sadanalytics_ctx           = $sadanalytics_report->resolve_context( $sadanalytics_report_filters );
 $sadanalytics_range_preset  = $sadanalytics_ctx['preset'];
 $sadanalytics_range_start   = isset( $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_START ] ) ? $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_START ] : '';
+$sadanalytics_range_start   = SadAnalytics_Report_Range::shown_start( $sadanalytics_range_preset, $sadanalytics_range_start );
 $sadanalytics_range_end     = isset( $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_END ] ) ? $sadanalytics_report_filters[ SadAnalytics_Admin_Pages::URL_PARAM_END ] : '';
 $sadanalytics_range_forward = $sadanalytics_report->is_forward();
 $sadanalytics_group_current = $sadanalytics_ctx['group'];
@@ -50,13 +51,14 @@ $sadanalytics_page     = max( 1, (int) ( isset( $sadanalytics_report_filters[ Sa
 // cannot drift in what they give the partials.
 $sadanalytics_result = $sadanalytics_is_configured
 	? SadAnalytics_Ajax_Handler::query_report( $sadanalytics_report, $sadanalytics_report_filters, $sadanalytics_page )
-	: array( 'rows' => array(), 'total' => 0 );
+	: array( 'rows' => array(), 'total' => 0, 'per_page' => SadAnalytics_Report::PAGE_SIZE, 'page' => 1 );
 
 $sadanalytics_scope = SadAnalytics_Page_Data::report_scope_from_result( $sadanalytics_report, $sadanalytics_result );
 
 $sadanalytics_rows           = $sadanalytics_scope['sadanalytics_rows'];
 $sadanalytics_group          = $sadanalytics_scope['sadanalytics_group'];
 $sadanalytics_currency       = $sadanalytics_scope['sadanalytics_currency'];
+$sadanalytics_totals         = $sadanalytics_scope['sadanalytics_totals'];
 $sadanalytics_summary        = $sadanalytics_scope['sadanalytics_summary'];
 $sadanalytics_all_time_since = $sadanalytics_scope['sadanalytics_all_time_since'];
 $sadanalytics_excluded_note  = $sadanalytics_scope['sadanalytics_excluded_note'];
@@ -107,8 +109,8 @@ $sadanalytics_labels   = $sadanalytics_scope['sadanalytics_labels'];
 				if ( empty( $sadanalytics_result['collapsible'] ) ) {
 					sadanalytics_pagination( array(
 						'total'      => $sadanalytics_result['total'],
-						'per_page'   => SadAnalytics_Report::PAGE_SIZE,
-						'current'    => $sadanalytics_page,
+						'per_page'   => $sadanalytics_result['per_page'],
+						'current'    => $sadanalytics_result['page'],
 						'base_url'   => admin_url( 'admin.php?page=' . $sadanalytics_report->id() ),
 						'param_name' => SadAnalytics_Admin_Pages::URL_PARAM_PAGED,
 						'query_args' => $sadanalytics_report_filters,

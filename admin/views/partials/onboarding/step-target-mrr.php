@@ -12,11 +12,18 @@
  *
  * @package Sad_Subscription_Analytics
  * @since 1.2.30
+ * @since 1.3.5 The box opens with the saved target.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+// The saved target, printed as the Dashboard's target box prints it: empty when none
+// is set, so the placeholder shows. (The Settings field prints 0.00 then.)
+$sadanalytics_onboarding_settings = get_option( SadAnalytics_Core::OPTION_SETTINGS, array() );
+$sadanalytics_onboarding_target   = (int) ( $sadanalytics_onboarding_settings['target_mrr'] ?? 0 );
+$sadanalytics_onboarding_value    = ( $sadanalytics_onboarding_target > 0 ) ? sadanalytics_cents_to_input_value( $sadanalytics_onboarding_target, sadanalytics_get_majority_currency() ) : '';
 ?>
 <section class="sadanalytics-onboarding-step"
 	data-step="<?php echo esc_attr( SadAnalytics_Onboarding_State::STEP_TARGET_MRR ); ?>"
@@ -49,6 +56,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				inputmode="decimal"
 				autocomplete="off"
 				spellcheck="false"
+				value="<?php echo esc_attr( $sadanalytics_onboarding_value ); ?>"
 				placeholder="<?php esc_attr_e( '0.00', 'sad-subscription-analytics' ); ?>">
 			<span class="sadanalytics-onboarding-field-hint">
 				<?php esc_html_e( 'Enter the amount in your own currency. Leave it blank (or 0) and skip if you would rather not set one now.', 'sad-subscription-analytics' ); ?>

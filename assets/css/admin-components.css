@@ -992,7 +992,10 @@
 	z-index: 1000;
 	left: 50%;
 	bottom: calc(100% + 8px);
-	transform: translateX(-50%) translateY(4px);
+	/* Centred with translate, which the transition leaves out: when a tablet is turned
+	   across the breakpoint below, an animated shift leaves the page too wide until a reload. */
+	translate: -50% 0;
+	transform: translateY(4px);
 	width: max-content;
 	max-width: 250px;
 	padding: 8px 10px;
@@ -1024,7 +1027,14 @@
 .sadanalytics-tip:focus-within .sadanalytics-tip-bubble {
 	opacity: 1;
 	visibility: visible;
-	transform: translateX(-50%) translateY(0);
+	transform: none;
+}
+/* Phones and narrow windows (WordPress's own breakpoint): beside its mark a bubble can
+   reach past the edge of the screen, and a hidden one still makes the page that wide.
+   There it opens along the bottom of the screen instead. */
+@media (max-width: 782px) {
+	.sadanalytics-tip-bubble { position: fixed; left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; translate: none; }
+	.sadanalytics-tip-bubble::after { content: none; }
 }
 
 /*

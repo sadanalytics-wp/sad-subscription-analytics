@@ -111,7 +111,7 @@ class SadAnalytics_Page_Data {
 		// via plan/amount-change events), not the 'mrr' metric which only stores the
 		// current month -- otherwise the trend reads "not enough history" until a year
 		// of monthly snapshots accumulates.
-		$out['sadanalytics_mrr_history'] = $reader->get_aggregate_history( 'mrr_history_12m', $currency );
+		$out['sadanalytics_mrr_history'] = $reader->get_aggregate_history( SadAnalytics_Metrics_Calculator::METRIC_MRR_HISTORY_12M, $currency );
 
 		// Comparable-periods hero deltas (cached read; 0 warm queries).
 		$cmp_basis             = SadAnalytics_Report_Range::CMP_PREVIOUS;
@@ -139,11 +139,7 @@ class SadAnalytics_Page_Data {
 	 * SadAnalytics_Dashboard_Flow itself -- the last `new` of a query object left in any
 	 * view (review section 8.2, phase-5 Task 52). SadAnalytics_Dashboard_Flow is a query
 	 * object in the sense that matters: flow(), churn() and upcoming() each query
-	 * on a cache miss (its class docblock holds the counts). The one instantiation still in a view,
-	 * SadAnalytics_Currency_Converter in report/table-grouped.php, was examined and
-	 * deliberately left -- it adds no query (its rate table comes from the
-	 * force-autoloaded sadanalytics_exchange_rates option) and it is built once, above
-	 * that partial's row loop.
+	 * on a cache miss (its class docblock holds the counts).
 	 *
 	 * ⚠ THE WINDOWS ARE ARGUMENTS, NOT RESOLVED HERE, and that is the point.
 	 * They are view state: the backward range comes from the viewing user's
@@ -273,13 +269,14 @@ class SadAnalytics_Page_Data {
 	 * avoid. Separate from report() so the AJAX path, which already holds a
 	 * result, does not run the query a second time.
 	 *
-	 * Deliberately excludes `total` and `collapsible`: both call sites branch
-	 * on / read those directly off the raw query_report() result instead of
-	 * through this scope (the collapsible check picks which table partial to
-	 * include; total also feeds the AJAX JSON response alongside it), so
-	 * adding them here would just be unread output.
+	 * Deliberately excludes `total`, `per_page`, `page` and `collapsible`: both
+	 * call sites read those directly off the raw query_report() result (the
+	 * first three feed the pager, `total` the AJAX JSON response too, and the
+	 * collapsible check picks which table partial to include), so adding them
+	 * here would just be unread output.
 	 *
 	 * @since 1.2.33
+	 * @since 1.3.5 Includes `sadanalytics_totals`.
 	 * @param SadAnalytics_Report $report Report engine.
 	 * @param array      $result query_report() return value.
 	 * @return array Scope variables keyed by name.
@@ -289,6 +286,7 @@ class SadAnalytics_Page_Data {
 			'sadanalytics_rows'           => isset( $result['rows'] ) ? $result['rows'] : array(),
 			'sadanalytics_group'          => isset( $result['group'] ) ? $result['group'] : '',
 			'sadanalytics_currency'       => isset( $result['currency'] ) ? $result['currency'] : '',
+			'sadanalytics_totals'         => isset( $result['totals'] ) ? $result['totals'] : array(),
 			'sadanalytics_summary'        => isset( $result['summary'] ) ? $result['summary'] : array(),
 			'sadanalytics_all_time_since' => isset( $result['all_time_since'] ) ? (string) $result['all_time_since'] : '',
 			'sadanalytics_excluded_note'  => isset( $result['excluded_note'] ) ? (string) $result['excluded_note'] : '',

@@ -220,10 +220,10 @@ class SadAnalytics_Exempt_Accounts {
 	 * Customer id => stored email for every row matching the list.
 	 *
 	 * The comparison forces `COLLATE utf8mb4_unicode_ci` into the IN clause,
-	 * the same pattern SadAnalytics_User_Matcher::match_all() uses for the identical
-	 * problem: case-insensitive matching guaranteed regardless of the
-	 * column's own collation on the target site. LOWER() remains avoided, per
-	 * house rule.
+	 * so case-insensitive matching is guaranteed regardless of the column's own
+	 * collation on the target site. No index is lost to it, because the column has
+	 * none; SadAnalytics_User_Matcher::match_all() has one to keep. LOWER() remains
+	 * avoided, per house rule.
 	 *
 	 * ⚠⚠ THAT COLLATION IS A PRE-FILTER, NOT THE MATCH, and the PHP pass below
 	 * is what makes the match exact. `utf8mb4_unicode_ci` is a full Unicode

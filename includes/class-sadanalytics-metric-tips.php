@@ -46,7 +46,7 @@ class SadAnalytics_Metric_Tips {
 			'mrr'                 => __( 'Monthly recurring revenue: the predictable revenue your active subscriptions bill each month. One-off and lifetime payments are not included.', 'sad-subscription-analytics' ),
 			'active-subscribers'  => __( 'Subscriptions that are currently active, trialing, or past due. Paused and cancelled subscriptions are excluded.', 'sad-subscription-analytics' ),
 			'avg-ltv'             => __( 'Average lifetime value: the total revenue a typical customer brings in over their whole relationship with you.', 'sad-subscription-analytics' ),
-			'customers'           => __( 'Everyone who has ever paid you at least once, whatever their current status.', 'sad-subscription-analytics' ),
+			'customers'           => __( 'Everyone with a subscription or a payment on record, even if they cancelled or the payment failed.', 'sad-subscription-analytics' ),
 			'at-risk-mrr'         => __( 'Monthly recurring revenue from subscriptions whose payment has failed and has not yet been recovered.', 'sad-subscription-analytics' ),
 
 			// Retention strip / revenue retention.
@@ -56,7 +56,7 @@ class SadAnalytics_Metric_Tips {
 
 			// Flow band ("What changed").
 			'cash-collected'      => __( 'The actual money received in this period (all successful charges minus refunds), including one-off and annual payments. This is cash in the door, not recurring run-rate.', 'sad-subscription-analytics' ),
-			'new-customers'       => __( 'Customers whose first-ever payment landed inside this period.', 'sad-subscription-analytics' ),
+			'new-customers'       => __( 'Customers who made their first payment in this period. If someone subscribed before your stored payments begin, they count on the day they subscribed instead.', 'sad-subscription-analytics' ),
 			'cancellations'       => __( 'Subscriptions that cancelled in this period, split into voluntary (chose to leave) and involuntary (failed payment).', 'sad-subscription-analytics' ),
 			'new-customers-mrr'   => __( 'The monthly recurring revenue added by new subscriptions that started in this period. It is a per-month figure and excludes one-off sales, so it is much smaller than new cash collected.', 'sad-subscription-analytics' ),
 
@@ -92,7 +92,7 @@ class SadAnalytics_Metric_Tips {
 			'reactivations-count' => __( 'Customers who cancelled earlier and came back with a new subscription in the range.', 'sad-subscription-analytics' ),
 			'reactivated-mrr'     => __( 'Monthly recurring revenue from customers who came back in the range. Counted separately from new MRR.', 'sad-subscription-analytics' ),
 			'total-customers'     => __( 'Every customer matching your current filters, counted across all dates rather than the selected range.', 'sad-subscription-analytics' ),
-			'new-in-range'        => __( 'Customers whose first payment landed inside the selected range.', 'sad-subscription-analytics' ),
+			'new-in-range'        => __( 'Customers who made their first payment in the selected range. If someone subscribed before your stored payments begin, they count on the day they subscribed instead.', 'sad-subscription-analytics' ),
 			'active-count'        => __( 'Customers whose current subscription is active, trialing or past due.', 'sad-subscription-analytics' ),
 			'unmatched'           => __( 'Paying customers whose email does not match a WordPress user account.', 'sad-subscription-analytics' ),
 			'gross-revenue'       => __( 'Total successful payment volume in the range, before refunds.', 'sad-subscription-analytics' ),
@@ -108,7 +108,7 @@ class SadAnalytics_Metric_Tips {
 			'conv-wp-rate'        => __( 'Of the trial-role WordPress signups in the selected range, the share that have converted so far. Recent ranges read low because new signups have not had time to convert.', 'sad-subscription-analytics' ),
 
 			// Report column headers.
-			'revenue-adjustments' => __( 'The difference between your measured MRR and the movements we can explain. Usually plan changes made before SadAnalytics started recording upgrade and downgrade amounts. This shrinks over time.', 'sad-subscription-analytics' ),
+			'revenue-adjustments' => __( 'The part of the month\'s change in MRR that the other columns don\'t show. Usually it comes from subscriptions that were paused or resumed, from cancellations (Churn counts them on the day they were requested, while MRR keeps them until the paid period ends) and from trials that have not paid yet.', 'sad-subscription-analytics' ),
 		);
 
 		return self::$cached;
